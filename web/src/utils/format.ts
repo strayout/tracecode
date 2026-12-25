@@ -16,9 +16,10 @@ export function formatCny(val: number | undefined | null, digits = 2): string {
 export function formatDuration(sec: number | undefined | null): string {
   if (sec === undefined || sec === null || Number.isNaN(sec)) return "—";
   if (sec < 60) return `${sec.toFixed(1)}s`;
-  const m = Math.floor(sec / 60);
-  const s = sec - m * 60;
-  return `${m}m ${s.toFixed(0)}s`;
+  const totalSec = Math.round(sec);
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}m ${s}s`;
 }
 
 export function formatMs(ms: number | undefined | null): string {

@@ -65,3 +65,15 @@ def test_mcp_stdio_repo_intel_and_policy_and_degradation():
         assert pe.evaluate(ToolCall(id="p3", name="mcp__repo_intel__unknown_tool")).action == "ask"
     finally:
         mgr.close_all()
+
+
+def test_mcp_python_placeholder_expands_without_env(monkeypatch):
+    monkeypatch.delenv("PYTHON", raising=False)
+    mgr = McpManager(request_timeout_sec=10.0)
+    try:
+        ok = mgr.connect_server("repo_intel", "${PYTHON}", [SERVER_SCRIPT])
+        assert ok is True
+        assert mgr.get_status()["connected_count"] == 1
+        assert mgr.get_status()["degraded_count"] == 0
+    finally:
+        mgr.close_all()

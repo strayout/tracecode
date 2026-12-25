@@ -1,0 +1,25 @@
+{
+  "run_id": "v2_02_multi_module_refactor__text",
+  "task_id": "v2_02_multi_module_refactor",
+  "mode": "text",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "pricing/discounts.py",
+    "pricing/engine.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 5,
+  "total_tokens": 19094,
+  "cached_prompt_tokens": 11904,
+  "estimated_cost_cny": 0.308434,
+  "duration_sec": 51.152,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "...                                                                      [100%]\n3 passed in 0.05s",
+  "hidden_output": ".......                                                                  [100%]\n7 passed in 0.06s",
+  "config_fingerprint": "e5dc789967167e70f1d9"
+}

@@ -111,6 +111,8 @@ def test_benchmark_runner_three_modes_cache_and_report(tmp_path: Path):
         sandbox_factory=LocalTempSandbox,
         settings=settings,
         output_dir=tmp_path,
+        max_steps=4,
+        max_tokens=10000,
     )
     assert cached2 is True
 

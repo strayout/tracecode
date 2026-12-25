@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+import time
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -209,7 +210,12 @@ class RedisEventBus:
 
         # Phase 2: live tail via blocking XREAD with heartbeat on timeout.
         def _xread_once(after_id: str):
-            return self._client.xread({key: after_id}, count=64, block=5000)
+            try:
+                return self._client.xread({key: after_id}, count=64, block=5000)
+            except Exception as exc:
+                if "timeout" in type(exc).__name__.lower() or "timeout" in str(exc).lower():
+                    return []
+                raise
 
         idle_cycles = 0
         while True:
@@ -238,14 +244,27 @@ class RedisEventBus:
         pass
 
     def wait_approval(self, approval_id: str, timeout_sec: float = 180.0) -> ApprovalDecision | None:
-        res = self._client.blpop(self._approval_list_key(approval_id), timeout=max(1, int(timeout_sec)))
-        if not res:
-            return None
-        _k, raw = res
-        try:
-            return ApprovalDecision.model_validate_json(raw)
-        except Exception:
-            return None
+        deadline = time.monotonic() + max(1.0, float(timeout_sec))
+        key = self._approval_list_key(approval_id)
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return None
+            wait_s = max(1, min(2, int(remaining) or 1))
+            try:
+                res = self._client.blpop(key, timeout=wait_s)
+            except Exception as exc:
+                # WSL2 / redis-py short socket read timeouts must not abort a live HITL wait.
+                if "timeout" in type(exc).__name__.lower() or "timeout" in str(exc).lower():
+                    continue
+                raise
+            if not res:
+                continue
+            _k, raw = res
+            try:
+                return ApprovalDecision.model_validate_json(raw)
+            except Exception:
+                return None
 
     def resolve_approval(self, approval_id: str, decision: ApprovalDecision) -> bool:
         acquired = self._client.set(self._approval_done_key(approval_id), "1", nx=True, ex=3600)

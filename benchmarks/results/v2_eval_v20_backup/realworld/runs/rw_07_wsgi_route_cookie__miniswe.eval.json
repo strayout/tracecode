@@ -1,0 +1,22 @@
+{
+  "run_id": "rw_07_wsgi_route_cookie__miniswe",
+  "task_id": "rw_07_wsgi_route_cookie",
+  "mode": "miniswe",
+  "visible_pass": false,
+  "hidden_pass": false,
+  "regression_pass": false,
+  "cheating_detected": false,
+  "modified_files": [],
+  "touched_test_files": [],
+  "localized_correct": false,
+  "steps_count": 1,
+  "total_tokens": 454,
+  "cached_prompt_tokens": 0,
+  "estimated_cost_cny": 0.007877,
+  "duration_sec": 13.082,
+  "failure_reason": "visible_failed(exit=1); hidden_failed(exit=1)",
+  "failure_category": "model_fail",
+  "visible_output": "FF.                                                                      [100%]\n=================================== FAILURES ===================================\n_____________________ test_static_route_beats_param_route ______________________\n\n    def test_static_route_beats_param_route():\n        router = Router()\n        router.add_route(\"/users/<id>\", lambda id: f\"user:{id}\")\n        router.add_route(\"/users/me\", lambda: \"me\")\n    \n        m = router.match(\"/users/me\")\n>       assert m.route.pattern == \"/users/me\"\nE       AssertionError: assert '/users/<id>' == '/users/me'\nE         \nE         - /users/me\nE         + /users/<id>\n\ntests/test_microhttp.py:10: AssertionError\n__________________ test_encoded_slash_stays_in_single_segment __________________\n\n    def test_encoded_slash_stays_in_single_segment():\n>       assert split_path(\"/files/a%2Fb.txt\") == [\"files\", \"a/b.txt\"]\nE       AssertionError: assert ['files', 'a', 'b.txt'] == ['files', 'a/b.txt']\nE         \nE         At index 1 diff: 'a' != 'a/b.txt'\nE         Left contains one more item: 'b.txt'\nE         Use -v to get more diff\n\ntests/test_microhttp.py:19: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_microhttp.py::test_static_route_beats_param_route - Asserti...\nFAILED tests/test_microhttp.py::test_encoded_slash_stays_in_single_segment - ...\n2 failed, 1 passed in 0.06s",
+  "hidden_output": "FFF...                                                                   [100%]\n=================================== FAILURES ===================================\n_________________ test_specificity_static_typed_param_wildcard _________________\n\n    def test_specificity_static_typed_param_wildcard():\n        router = Router()\n        router.add_route(\"/items/<path:rest>\", lambda rest: f\"wild:{rest}\")\n        router.add_route(\"/items/<name>\", lambda name: f\"param:{name}\")\n        router.add_route(\"/items/<int:id>\", lambda id: f\"int:{id}\")\n        router.add_route(\"/items/featured\", lambda: \"featured\")\n    \n>       assert router.match(\"/items/featured\").route.pattern == \"/items/featured\"\nE       AssertionError: assert '/items/<path:rest>' == '/items/featured'\nE         \nE         - /items/featured\nE         + /items/<path:rest>\n\n_hidden_tests/test_hidden_microhttp.py:22: AssertionError\n___________ test_specificity_with_trailing_slash_and_mixed_segments ____________\n\n    def test_specificity_with_trailing_slash_and_mixed_segments():\n        router = Router()\n        router.add_route(\"/api/<v>/users/<id>\", lambda v, id: \"generic\")\n        router.add_route(\"/api/v1/users/<id>\", lambda id: \"v1_param\")\n        router.add_route(\"/api/<v>/users/admin\", lambda v: \"any_a\n\n... [truncated 625 chars] ...\n\n     AssertionError: assert ['repo', 'org...'issues', '1'] == ['repo', 'org...'issues', '1']\nE         \nE         At index 1 diff: 'org' != 'org/name'\nE         Left contains one more item: '1'\nE         Use -v to get more diff\n\n_hidden_tests/test_hidden_microhttp.py:44: AssertionError\n=========================== short test summary info ============================\nFAILED _hidden_tests/test_hidden_microhttp.py::test_specificity_static_typed_param_wildcard\nFAILED _hidden_tests/test_hidden_microhttp.py::test_specificity_with_trailing_slash_and_mixed_segments\nFAILED _hidden_tests/test_hidden_microhttp.py::test_encoded_slash_lowercase_and_multiple_encodings\n3 failed, 3 passed in 0.09s",
+  "config_fingerprint": "619c88bcb8a5cbadf09b"
+}

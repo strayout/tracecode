@@ -129,7 +129,7 @@ class ContextCompactor:
         safe_art = sanitize_artifact_id(artifact_id)
         base = self.artifacts_dir.resolve()
         path = (base / safe_run / f"{safe_art}.txt").resolve()
-        if not str(path).startswith(str(base)):
+        if not path.is_relative_to(base):
             raise ValueError(f"Invalid artifact path: {artifact_id!r}")
         if not path.is_file():
             raise FileNotFoundError(f"Artifact not found: {safe_art}")

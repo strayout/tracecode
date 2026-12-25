@@ -434,13 +434,24 @@ class RunManager:
             eval_after = True
 
         new_run_id = f"res-{uuid.uuid4().hex[:8]}"
+        restored_perm = str(ckpt.get("permission_mode") or "default")
+        if restored_perm not in {"default", "accept_edits", "plan_readonly"}:
+            restored_perm = "default"
+        restored_require_approval = bool(ckpt.get("require_approval", True))
+        ckpt_backend = str(ckpt.get("sandbox_backend") or "")
+        if ckpt_backend in {"docker_wsl", "local_temp"}:
+            restored_backend = ckpt_backend
+        elif orig_trace.sandbox_backend == "local_temp_fallback":
+            restored_backend = "local_temp"
+        else:
+            restored_backend = self.settings.sandbox_backend
         return self._spawn_worker(
             run_id=new_run_id,
             task=task,
             mode=orig_trace.mode if orig_trace.mode in {"text", "ast"} else "text",
-            require_approval=False,
-            permission_mode="accept_edits",
-            backend=self.settings.sandbox_backend,
+            require_approval=restored_require_approval,
+            permission_mode=restored_perm,  # type: ignore[arg-type]
+            backend=restored_backend,
             client_request_id=None,
             workspace_type=orig_trace.workspace_type,
             source_repo_dir=orig_trace.source_repo_dir,
@@ -578,7 +589,13 @@ class RunManager:
 
         def checkpoint_cb(payload: dict[str, Any]) -> None:
             try:
-                self.store.save_checkpoint(state.run_id, int(payload.get("step_index", 0)), payload)
+                enriched = {
+                    **payload,
+                    "permission_mode": permission_mode,
+                    "require_approval": require_approval,
+                    "sandbox_backend": backend,
+                }
+                self.store.save_checkpoint(state.run_id, int(payload.get("step_index", 0)), enriched)
             except Exception:
                 pass
 
@@ -715,6 +732,7 @@ class RunManager:
                         artifacts_dir=self.settings.artifacts_dir,
                         transcripts_dir=self.settings.transcripts_dir,
                         stream_deltas=(mode not in {"mock_honest", "mock_cheat_trap"}),
+                        verify_before_stop=(mode not in {"mock_honest", "mock_cheat_trap"}),
                         mcp_host_policy=self.mcp_manager.host_policy if self.mcp_manager else None,
                     )
                     trace = runtime.run(

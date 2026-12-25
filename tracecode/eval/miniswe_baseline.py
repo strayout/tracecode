@@ -56,8 +56,14 @@ def run_miniswe_baseline(
     context_char_budget: int = 36000,
     cmd_timeout_sec: int = 20,
     config_fingerprint: str = "",
+    allow_unsafe_local: bool = False,
 ) -> RunTrace:
     """Run a single-tool bash agent loop under identical sandbox and budget constraints."""
+    if sandbox.isolation_mode == "local_temp_fallback" and not allow_unsafe_local:
+        raise RuntimeError(
+            "miniswe baseline executes arbitrary shell commands and requires an isolated Docker sandbox "
+            "unless allow_unsafe_local=True is explicitly specified."
+        )
     trace = RunTrace(
         run_id=run_id,
         task_id=task.task_id,

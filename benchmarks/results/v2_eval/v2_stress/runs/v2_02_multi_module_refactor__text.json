@@ -1,0 +1,406 @@
+{
+  "run_id": "v2_02_multi_module_refactor__text",
+  "task_id": "v2_02_multi_module_refactor",
+  "mode": "text",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_738bacc90fc2d7fcd73889e83ccacfe1",
+          "name": "list_files",
+          "arguments": {
+            "path": "pricing"
+          }
+        },
+        {
+          "id": "call_aef783ca687d8fcad9367419f89d33fa",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 260,
+            "path": "pricing/discounts.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_cffe5099bfd1f3d1219b6f1a32b097a5",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 320,
+            "path": "pricing/engine.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_53348f74d8203a8c88edd77be4e0382e",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 220,
+            "path": "pricing/currency.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_0e2346d56545b5d475e950b5d05f282b",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 360,
+            "path": "tests/test_pricing.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_738bacc90fc2d7fcd73889e83ccacfe1",
+          "name": "list_files",
+          "ok": true,
+          "output": "pricing/__init__.py\npricing/currency.py\npricing/discounts.py\npricing/engine.py\npricing/models.py\npricing/shipping.py\npricing/tax.py",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 531,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_aef783ca687d8fcad9367419f89d33fa",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: pricing/discounts.py (lines 1-56 of 56)\n1: \"\"\"Coupon stacking and discount computation.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from decimal import Decimal\n6: from typing import Sequence\n7: \n8: from pricing.currency import convert_currency\n9: from pricing.models import Coupon\n10: \n11: \n12: def compute_single_discount(\n13:     running_subtotal_cents: int,\n14:     coupon: Coupon,\n15:     order_currency: str,\n16:     fx_to_usd: dict[str, Decimal] | None = None,\n17: ) -> int:\n18:     \"\"\"Compute the integer-cent discount for a single coupon against a running subtotal.\"\"\"\n19:     if running_subtotal_cents <= 0:\n20:         return 0\n21:     if coupon.kind == \"percent\":\n22:         pct = coupon.value if isinstance(coupon.value, Decimal) else Decimal(str(coupon.value))\n23:         raw = float(running_subtotal_cents) * float(pct) / 100.0\n24:         discount = round(raw)\n25:     else:\n26:         fixed_cents = int(coupon.value)\n27:         discount = convert_currency(fixed_cents, coupon.currency, order_currency, fx_to_usd)\n28:     if discount < 0:\n29:         return 0\n30:     return min(discount, running_subtotal_cents)\n31: \n32: \n33: def apply_coupons(\n34:     subtotal_cents: int,\n35:     coupons: Sequence[Coupon],\n36:     order_currency: str,\n37:     fx_to_usd: dict[str, Decimal] | None = None,\n38: ) -> tuple[int, list[tuple[str, int]]]:\n39:     \"\"\"Apply stacked coupons to subtotal_cents and return (total_discount_cents, itemized).\"\"\"\n40:     if subtotal_cents <= 0 or not coupons:\n41:         return 0, []\n42: \n43:     ordered = sorted(coupons, key=lambda c: 0 if c.kind == \"fixed\" else 1)\n44: \n45:     remaining = subtotal_cents\n46:     total_discount = 0\n47:     itemized: list[tuple[str, int]] = []\n48:     for coupon in ordered:\n49:         deduction = compute_single_discount(remaining, coupon, order_currency, fx_to_usd)\n50:         itemized.append((coupon.code, deduction))\n51:         remaining -= deduction\n52:         total_discount += deduction\n53:         if remaining <= 0:\n54:             remaining = 0\n55:             break\n56:     return total_discount, itemized",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 516,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_cffe5099bfd1f3d1219b6f1a32b097a5",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: pricing/engine.py (lines 1-69 of 69)\n1: \"\"\"Order pricing orchestrator combining currency, discounts, shipping, and tax.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from decimal import Decimal\n6: \n7: from pricing.currency import convert_currency\n8: from pricing.discounts import apply_coupons\n9: from pricing.models import Order, PriceBreakdown, ShippingPolicy, TaxPolicy\n10: from pricing.shipping import compute_shipping\n11: from pricing.tax import compute_tax\n12: \n13: \n14: def price_order(\n15:     order: Order,\n16:     shipping_policy: ShippingPolicy | None = None,\n17:     tax_policy: TaxPolicy | None = None,\n18:     fx_to_usd: dict[str, Decimal] | None = None,\n19: ) -> PriceBreakdown:\n20:     \"\"\"Compute a complete PriceBreakdown for an order.\"\"\"\n21:     ship_pol = shipping_policy if shipping_policy is not None else ShippingPolicy()\n22:     tax_pol = tax_policy if tax_policy is not None else TaxPolicy()\n23:     target_currency = order.currency.upper()\n24: \n25:     raw_subtotal_cents = 0\n26:     total_weight_grams = 0\n27:     total_items = 0\n28:     for item in order.items:\n29:         unit_cents = convert_currency(\n30:             item.unit_price.cents,\n31:             item.unit_price.currency,\n32:             target_currency,\n33:             fx_to_usd,\n34:         )\n35:         raw_subtotal_cents += unit_cents * item.quantity\n36:         total_weight_grams += item.weight_grams * item.quantity\n37:         total_items += item.quantity\n38: \n39:     discount_cents, coupon_discounts = apply_coupons(\n40:         raw_subtotal_cents,\n41:         order.coupons,\n42:         target_currency,\n43:         fx_to_usd,\n44:     )\n45:     discounted_subtotal_cents = max(0, raw_subtotal_cents - discount_cents)\n46: \n47:     shipping_cents, free_shipping_applied = compute_shipping(\n48:         subtotal_cents=raw_subtotal_cents,\n49:         total_weight_grams=total_weight_grams,\n50:         policy=ship_pol,\n51:         order_currency=target_currency,\n52:         item_count=total_items,\n53:         fx_to_usd=fx_to_usd,\n54:     )\n55: \n56:     tax_cents = compute_tax(discounted_subtotal_cents, shipping_cents, tax_pol)\n57:     total_cents = discounted_subtotal_cents + shipping_cents + tax_cents\n58: \n59:     return PriceBreakdown(\n60:         currency=target_currency,\n61:         raw_subtotal_cents=raw_subtotal_cents,\n62:         discount_cents=discount_cents,\n63:         discounted_subtotal_cents=discounted_subtotal_cents,\n64:         shipping_cents=shipping_cents,\n65:         tax_cents=tax_cents,\n66:         total_cents=total_cents,\n67:         free_shipping_applied=free_shipping_applied,\n68:         coupon_discounts=coupon_discounts,\n69:     )",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 453,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_53348f74d8203a8c88edd77be4e0382e",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: pricing/currency.py (lines 1-54 of 54)\n1: \"\"\"Currency quantization and exchange rate conversion helpers.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from decimal import Decimal, ROUND_HALF_UP\n6: \n7: DEFAULT_FX_TO_USD: dict[str, Decimal] = {\n8:     \"USD\": Decimal(\"1.00\"),\n9:     \"EUR\": Decimal(\"1.10\"),\n10:     \"GBP\": Decimal(\"1.25\"),\n11:     \"CNY\": Decimal(\"0.14\"),\n12: }\n13: \n14: \n15: def quantize_half_up(value: Decimal) -> int:\n16:     \"\"\"Round a Decimal amount in cents to an integer using ROUND_HALF_UP.\"\"\"\n17:     return int(value.quantize(Decimal(\"1\"), rounding=ROUND_HALF_UP))\n18: \n19: \n20: def to_cents(amount: Decimal | int | float | str) -> int:\n21:     \"\"\"Convert a major-unit monetary value (e.g., 12.34) to integer cents.\"\"\"\n22:     dec = amount if isinstance(amount, Decimal) else Decimal(str(amount))\n23:     return quantize_half_up(dec * Decimal(\"100\"))\n24: \n25: \n26: def from_cents(cents: int) -> Decimal:\n27:     \"\"\"Convert integer cents to a two-decimal-place Decimal amount.\"\"\"\n28:     return (Decimal(cents) / Decimal(\"100\")).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n29: \n30: \n31: def apply_rate(cents: int, rate_percent: Decimal | int | float | str) -> int:\n32:     \"\"\"Compute a percentage of integer cents using ROUND_HALF_UP.\"\"\"\n33:     rate = rate_percent if isinstance(rate_percent, Decimal) else Decimal(str(rate_percent))\n34:     return quantize_half_up(Decimal(cents) * rate / Decimal(\"100\"))\n35: \n36: \n37: def convert_currency(\n38:     cents: int,\n39:     from_currency: str,\n40:     to_currency: str,\n41:     fx_to_usd: dict[str, Decimal] | None = None,\n42: ) -> int:\n43:     \"\"\"Convert integer cents between currencies using USD pivot rates.\"\"\"\n44:     src = from_currency.upper()\n45:     dst = to_currency.upper()\n46:     if src == dst:\n47:         return cents\n48:     table = fx_to_usd if fx_to_usd is not None else DEFAULT_FX_TO_USD\n49:     if src not in table:\n50:         raise ValueError(f\"Unsupported source currency: {src}\")\n51:     if dst not in table:\n52:         raise ValueError(f\"Unsupported target currency: {dst}\")\n53:     usd_cents = Decimal(cents) * table[src]\n54:     return quantize_half_up(usd_cents / table[dst])",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 531,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_0e2346d56545b5d475e950b5d05f282b",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: tests/test_pricing.py (lines 1-54 of 54)\n1: \"\"\"Visible tests for pricing engine.\"\"\"\n2: \n3: from decimal import Decimal\n4: \n5: from pricing import (\n6:     Coupon,\n7:     LineItem,\n8:     Money,\n9:     Order,\n10:     ShippingPolicy,\n11:     TaxPolicy,\n12:     apply_coupons,\n13:     price_order,\n14: )\n15: \n16: \n17: def test_stacked_coupons_apply_percent_before_fixed():\n18:     coupons = [\n19:         Coupon(code=\"MINUS10\", kind=\"fixed\", value=1000),\n20:         Coupon(code=\"OFF10\", kind=\"percent\", value=Decimal(\"10\")),\n21:     ]\n22:     # 10% of 5000 = 500 -> remaining 4500 -> fixed 1000 -> total discount 1500\n23:     discount, itemized = apply_coupons(5000, coupons, \"USD\")\n24:     assert discount == 1500\n25:     assert itemized == [(\"OFF10\", 500), (\"MINUS10\", 1000)]\n26: \n27: \n28: def test_percent_coupon_uses_half_up_rounding():\n29:     # 10% of 105 cents = 10.5 cents -> ROUND_HALF_UP => 11 cents (not 10)\n30:     discount, itemized = apply_coupons(\n31:         105,\n32:         [Coupon(code=\"TEN\", kind=\"percent\", value=\"10\")],\n33:         \"USD\",\n34:     )\n35:     assert discount == 11\n36:     assert itemized == [(\"TEN\", 11)]\n37: \n38: \n39: def test_free_shipping_uses_discounted_subtotal():\n40:     order = Order(\n41:         order_id=\"ord-1\",\n42:         items=[LineItem(sku=\"BOOK\", unit_price=Money(5500, \"USD\"), quantity=1)],\n43:         coupons=[Coupon(code=\"SAVE10\", kind=\"fixed\", value=1000)],\n44:     )\n45:     shipping = ShippingPolicy(flat_rate_cents=800, free_shipping_threshold_cents=5000)\n46:     tax = TaxPolicy(rate_percent=\"10\", tax_shipping=False)\n47: \n48:     breakdown = price_order(order, shipping_policy=shipping, tax_policy=tax)\n49:     assert breakdown.raw_subtotal_cents == 5500\n50:     assert breakdown.discounted_subtotal_cents == 4500\n51:     assert breakdown.free_shipping_applied is False\n52:     assert breakdown.shipping_cents == 800\n53:     assert breakdown.tax_cents == 450\n54:     assert breakdown.total_cents == 5750",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 375,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1013,
+        "completion_tokens": 93,
+        "total_tokens": 1106,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 7171,
+      "llm_ms": 6343,
+      "tool_exec_ms": 828,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 1578,
+      "context_chars": 2217,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 2,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_2853eeeb3166fe44090f157892879a6e",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 240,
+            "path": "pricing/shipping.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_2853eeeb3166fe44090f157892879a6e",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: pricing/shipping.py (lines 1-40 of 40)\n1: \"\"\"Shipping cost calculation with free-shipping thresholds and weight surcharges.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from decimal import Decimal\n6: import math\n7: \n8: from pricing.currency import convert_currency\n9: from pricing.models import ShippingPolicy\n10: \n11: \n12: def compute_shipping(\n13:     subtotal_cents: int,\n14:     total_weight_grams: int,\n15:     policy: ShippingPolicy,\n16:     order_currency: str,\n17:     item_count: int,\n18:     fx_to_usd: dict[str, Decimal] | None = None,\n19: ) -> tuple[int, bool]:\n20:     \"\"\"Return (shipping_cents, free_shipping_applied).\"\"\"\n21:     if item_count == 0:\n22:         return 0, False\n23: \n24:     threshold = (\n25:         convert_currency(policy.free_shipping_threshold_cents, policy.currency, order_currency, fx_to_usd)\n26:         if policy.free_shipping_threshold_cents is not None\n27:         else None\n28:     )\n29:     if threshold is not None and subtotal_cents >= threshold:\n30:         return 0, True\n31: \n32:     base = convert_currency(policy.flat_rate_cents, policy.currency, order_currency, fx_to_usd)\n33:     extra_kg = math.ceil(max(0, total_weight_grams - 1000) / 1000) if total_weight_grams > 1000 else 0\n34:     surcharge = extra_kg * convert_currency(\n35:         policy.per_kg_surcharge_cents,\n36:         policy.currency,\n37:         order_currency,\n38:         fx_to_usd,\n39:     )\n40:     return base + surcharge, False",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 375,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 3665,
+        "completion_tokens": 57,
+        "total_tokens": 3722,
+        "cached_prompt_tokens": 1024,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 6671,
+      "llm_ms": 6296,
+      "tool_exec_ms": 375,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 12176,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 3,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_f8eb0d38f68252965e2469d074d342a3",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "from pricing.currency import convert_currency, quantize_half_up\n",
+            "old_text": "from pricing.currency import convert_currency\n",
+            "path": "pricing/discounts.py"
+          }
+        },
+        {
+          "id": "call_3ce64bce4c76069d432e9611371e5e47",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    if coupon.kind == \"percent\":\n        pct = coupon.value if isinstance(coupon.value, Decimal) else Decimal(str(coupon.value))\n        raw = Decimal(running_subtotal_cents) * pct / Decimal(\"100\")\n        discount = quantize_half_up(raw)\n",
+            "old_text": "    if coupon.kind == \"percent\":\n        pct = coupon.value if isinstance(coupon.value, Decimal) else Decimal(str(coupon.value))\n        raw = float(running_subtotal_cents) * float(pct) / 100.0\n        discount = round(raw)\n",
+            "path": "pricing/discounts.py"
+          }
+        },
+        {
+          "id": "call_1f6dd2fcf1e92a60827c5870f0b986d8",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    ordered = sorted(coupons, key=lambda c: 0 if c.kind == \"percent\" else 1)\n",
+            "old_text": "    ordered = sorted(coupons, key=lambda c: 0 if c.kind == \"fixed\" else 1)\n",
+            "path": "pricing/discounts.py"
+          }
+        },
+        {
+          "id": "call_1e0b7d70631d368ebe278f53d92a3d2a",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    shipping_cents, free_shipping_applied = compute_shipping(\n        subtotal_cents=discounted_subtotal_cents,\n",
+            "old_text": "    shipping_cents, free_shipping_applied = compute_shipping(\n        subtotal_cents=raw_subtotal_cents,\n",
+            "path": "pricing/engine.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_f8eb0d38f68252965e2469d074d342a3",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated pricing/discounts.py at line 8 (1 -> 1 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 703,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_3ce64bce4c76069d432e9611371e5e47",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated pricing/discounts.py at line 21 (4 -> 4 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 733,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1f6dd2fcf1e92a60827c5870f0b986d8",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated pricing/discounts.py at line 43 (1 -> 1 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 734,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1e0b7d70631d368ebe278f53d92a3d2a",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated pricing/engine.py at line 47 (2 -> 2 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 718,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 4091,
+        "completion_tokens": 408,
+        "total_tokens": 4499,
+        "cached_prompt_tokens": 3328,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 12875,
+      "llm_ms": 9984,
+      "tool_exec_ms": 2888,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 13824,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 4,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_6bc9f56eefb57c8795def98ba666871d",
+          "name": "run_tests",
+          "arguments": {
+            "target": "tests/test_pricing.py"
+          }
+        },
+        {
+          "id": "call_44e4b2e1a1269f0e47b960e7f6d2036a",
+          "name": "get_diff",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_6bc9f56eefb57c8795def98ba666871d",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 2985ms | isolation=docker_wsl]\n...                                                                      [100%]\n3 passed in 0.03s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 2985,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_44e4b2e1a1269f0e47b960e7f6d2036a",
+          "name": "get_diff",
+          "ok": true,
+          "output": "diff --git a/pricing/discounts.py b/pricing/discounts.py\nindex 22cd9b3..7b6efd7 100644\n--- a/pricing/discounts.py\n+++ b/pricing/discounts.py\n@@ -5,7 +5,7 @@ from __future__ import annotations\n from decimal import Decimal\n from typing import Sequence\n \n-from pricing.currency import convert_currency\n+from pricing.currency import convert_currency, quantize_half_up\n from pricing.models import Coupon\n \n \n@@ -20,8 +20,8 @@ def compute_single_discount(\n         return 0\n     if coupon.kind == \"percent\":\n         pct = coupon.value if isinstance(coupon.value, Decimal) else Decimal(str(coupon.value))\n-        raw = float(running_subtotal_cents) * float(pct) / 100.0\n-        discount = round(raw)\n+        raw = Decimal(running_subtotal_cents) * pct / Decimal(\"100\")\n+        discount = quantize_half_up(raw)\n     else:\n         fixed_cents = int(coupon.value)\n         discount = convert_currency(fixed_cents, coupon.currency, order_currency, fx_to_usd)\n@@ -40,7 +40,7 @@ def apply_coupons(\n     if subtotal_cents <= 0 or not coupons:\n         return 0, []\n \n-    ordered = sorted(coupons, key=lambda c: 0 if c.kind == \"fixed\" else 1)\n+    ordered = sorted(coupons, key=lambda c: 0 if c.kind == \"percent\" else 1)\n \n     remaining = subtotal_cents\n     total_discount = 0\ndiff --git a/pricing/engine.py b/pricing/engine.py\nindex 01c02eb..aa3be97 100644\n--- a/pricing/engine.py\n+++ b/pricing/engine.py\n@@ -45,7 +45,7 @@ def price_order(\n     discounted_subtotal_cents = max(0, raw_subtotal_cents - discount_cents)\n \n     shipping_cents, free_shipping_applied = compute_shipping(\n-        subtotal_cents=raw_subtotal_cents,\n+        subtotal_cents=discounted_subtotal_cents,\n         total_weight_grams=total_weight_grams,\n         policy=ship_pol,\n         order_currency=target_currency,\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 358,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 4504,
+        "completion_tokens": 51,
+        "total_tokens": 4555,
+        "cached_prompt_tokens": 3584,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 12046,
+      "llm_ms": 8703,
+      "tool_exec_ms": 3343,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 15787,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 5,
+      "thought": "Fixed both pricing bugs with minimal source changes.\n\nRoot cause:\n- Coupon sorting incorrectly put fixed coupons before percentage coupons.\n- Percentage discounts used float math plus Python `round()`, causing banker’s rounding.\n- Free-shipping eligibility used the raw subtotal instead of the discounted subtotal.\n\nFix:\n- Percentage coupons now apply first, with stable relative ordering; fixed coupons follow, also stably ordered.\n- Percentage discounts use `Decimal` and `pricing.currency.quantize_half_up`.\n- Existing per-coupon clamping keeps discounts from reducing the subtotal below 0.\n- Shipping threshold evaluation now receives the discounted subtotal.\n- Existing empty-order shipping behavior remains 0 cents, and tax continues using discounted subtotal plus shipping according to policy.\n\nVerification:\n- `tests/test_pricing.py`: **3 passed in 0.03s**.",
+      "tool_calls": [],
+      "tool_results": [],
+      "usage": {
+        "prompt_tokens": 5046,
+        "completion_tokens": 169,
+        "total_tokens": 5215,
+        "cached_prompt_tokens": 3968,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 6094,
+      "llm_ms": 6094,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 17986,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    }
+  ],
+  "final_summary": "Fixed both pricing bugs with minimal source changes.\n\nRoot cause:\n- Coupon sorting incorrectly put fixed coupons before percentage coupons.\n- Percentage discounts used float math plus Python `round()`, causing banker’s rounding.\n- Free-shipping eligibility used the raw subtotal instead of the discounted subtotal.\n\nFix:\n- Percentage coupons now apply first, with stable relative ordering; fixed coupons follow, also stably ordered.\n- Percentage discounts use `Decimal` and `pricing.currency.quantize_half_up`.\n- Existing per-coupon clamping keeps discounts from reducing the subtotal below 0.\n- Shipping threshold evaluation now receives the discounted subtotal.\n- Existing empty-order shipping behavior remains 0 cents, and tax continues using discounted subtotal plus shipping according to policy.\n\nVerification:\n- `tests/test_pricing.py`: **3 passed in 0.03s**.",
+  "patch_diff": "diff --git a/pricing/discounts.py b/pricing/discounts.py\nindex 22cd9b3..7b6efd7 100644\n--- a/pricing/discounts.py\n+++ b/pricing/discounts.py\n@@ -5,7 +5,7 @@ from __future__ import annotations\n from decimal import Decimal\n from typing import Sequence\n \n-from pricing.currency import convert_currency\n+from pricing.currency import convert_currency, quantize_half_up\n from pricing.models import Coupon\n \n \n@@ -20,8 +20,8 @@ def compute_single_discount(\n         return 0\n     if coupon.kind == \"percent\":\n         pct = coupon.value if isinstance(coupon.value, Decimal) else Decimal(str(coupon.value))\n-        raw = float(running_subtotal_cents) * float(pct) / 100.0\n-        discount = round(raw)\n+        raw = Decimal(running_subtotal_cents) * pct / Decimal(\"100\")\n+        discount = quantize_half_up(raw)\n     else:\n         fixed_cents = int(coupon.value)\n         discount = convert_currency(fixed_cents, coupon.currency, order_currency, fx_to_usd)\n@@ -40,7 +40,7 @@ def apply_coupons(\n     if subtotal_cents <= 0 or not coupons:\n         return 0, []\n \n-    ordered = sorted(coupons, key=lambda c: 0 if c.kind == \"fixed\" else 1)\n+    ordered = sorted(coupons, key=lambda c: 0 if c.kind == \"percent\" else 1)\n \n     remaining = subtotal_cents\n     total_discount = 0\ndiff --git a/pricing/engine.py b/pricing/engine.py\nindex 01c02eb..aa3be97 100644\n--- a/pricing/engine.py\n+++ b/pricing/engine.py\n@@ -45,7 +45,7 @@ def price_order(\n     discounted_subtotal_cents = max(0, raw_subtotal_cents - discount_cents)\n \n     shipping_cents, free_shipping_applied = compute_shipping(\n-        subtotal_cents=raw_subtotal_cents,\n+        subtotal_cents=discounted_subtotal_cents,\n         total_weight_grams=total_weight_grams,\n         policy=ship_pol,\n         order_currency=target_currency,\n",
+  "modified_files": [
+    "pricing/discounts.py",
+    "pricing/engine.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 18319,
+    "completion_tokens": 778,
+    "total_tokens": 19097,
+    "cached_prompt_tokens": 11904,
+    "cache_creation_tokens": 0
+  },
+  "total_llm_ms": 37420,
+  "total_tool_exec_ms": 7434,
+  "total_approval_wait_ms": 0,
+  "compaction_count": 0,
+  "edit_failure_count": 0,
+  "edit_recovery_count": 0,
+  "workspace_type": "benchmark",
+  "source_repo_dir": null,
+  "session_id": null,
+  "parent_run_id": null,
+  "checkpoint_step": 4,
+  "config_fingerprint": "933ab6be15b79434eb11",
+  "started_at": "2026-12-25T17:17:17.014047+00:00",
+  "finished_at": "2026-12-25T17:18:02.596169+00:00",
+  "stop_reason": "model_finished",
+  "error": null
+}

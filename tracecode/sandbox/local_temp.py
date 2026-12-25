@@ -40,10 +40,13 @@ def _force_rmtree(path: Path) -> None:
 def _ignore_excluded(directory: str, names: list[str]) -> set[str]:
     ignored: set[str] = set()
     for n in names:
+        p = Path(directory) / n
+        if p.is_symlink():
+            ignored.add(n)
+            continue
         if n in EXCLUDED_DIRS or should_exclude_path(n):
             ignored.add(n)
             continue
-        p = Path(directory) / n
         if p.is_file():
             try:
                 if p.stat().st_size > MAX_PACKAGED_FILE_BYTES:
@@ -72,7 +75,7 @@ class LocalTempSandbox(SandboxBackend):
         norm = validate_rel_path(rel_path, allow_dot=allow_dot)
         ws = self.workspace_dir.resolve()
         candidate = (ws / norm).resolve() if norm != "." else ws
-        if candidate != ws and not str(candidate).startswith(str(ws) + os.sep):
+        if candidate != ws and not candidate.is_relative_to(ws):
             raise ValueError(f"Path escape rejected: {rel_path!r}")
         return candidate
 

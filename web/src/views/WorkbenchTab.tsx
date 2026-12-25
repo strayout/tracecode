@@ -36,6 +36,7 @@ import type {
 import { DiffViewer } from "../components/DiffViewer";
 import { EvalCard } from "../components/EvalCard";
 import { ToolCallCard } from "../components/ToolCallCard";
+import { apiUrl } from "../utils/api";
 import {
   compactionLabel,
   computeCacheHitRate,
@@ -157,7 +158,7 @@ export function WorkbenchTab({
   useEffect(() => {
     if (!isLiveConnected) return;
     let cancelled = false;
-    fetch("/api/projects")
+    fetch(apiUrl("/api/projects"))
       .then((res) => (res.ok ? res.json() : null))
       .then((data: LocalProject[] | null) => {
         if (cancelled || !data || data.length === 0) return;
@@ -168,7 +169,7 @@ export function WorkbenchTab({
       })
       .catch(() => {});
 
-    fetch("/api/runs")
+    fetch(apiUrl("/api/runs"))
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !Array.isArray(data)) return;
@@ -197,7 +198,7 @@ export function WorkbenchTab({
     if (localMatch && activeRunId !== live.liveRunId) return;
 
     let cancelled = false;
-    fetch(`/api/runs/${encodeURIComponent(activeRunId)}`)
+    fetch(apiUrl(`/api/runs/${encodeURIComponent(activeRunId)}`))
       .then((res) => (res.ok ? res.json() : null))
       .then((data: RunDetailResponse | null) => {
         if (cancelled || !data?.trace) return;
@@ -220,7 +221,7 @@ export function WorkbenchTab({
       return;
     }
     let cancelled = false;
-    fetch(`/api/runs/${encodeURIComponent(activeRunId)}/artifacts`)
+    fetch(apiUrl(`/api/runs/${encodeURIComponent(activeRunId)}/artifacts`))
       .then((res) => (res.ok ? res.json() : []))
       .then((list: ArtifactSummary[]) => {
         if (!cancelled && Array.isArray(list)) setArtifacts(list);
@@ -388,11 +389,15 @@ export function WorkbenchTab({
       s.tool_calls.forEach((tc, i) => {
         if (tc.name === "run_tests") {
           const res = s.tool_results.find((r) => r.tool_call_id === tc.id) ?? s.tool_results[i];
+          const outStr = res ? (res.ok ? res.output : res.error || res.output) : "(等待输出)";
+          const testPassed = Boolean(
+            res && res.ok && !/^\[TIMEOUT\b/.test(outStr) && /^\[EXIT=0\b/.test(outStr)
+          );
           logs.push({
             step: s.step_index,
-            ok: res ? res.ok : false,
+            ok: testPassed,
             target: String(tc.arguments?.target ?? "(default suite)"),
-            output: res ? (res.ok ? res.output : res.error || res.output) : "(等待输出)",
+            output: outStr,
           });
         }
       });
@@ -426,7 +431,7 @@ export function WorkbenchTab({
     setImporting(true);
     setImportError(null);
     try {
-      const resp = await fetch("/api/projects", {
+      const resp = await fetch(apiUrl("/api/projects"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -510,7 +515,7 @@ export function WorkbenchTab({
     setApplyBusy(true);
     setApplyFeedback(null);
     try {
-      const resp = await fetch(`/api/runs/${encodeURIComponent(trace.run_id)}/apply-preview`);
+      const resp = await fetch(apiUrl(`/api/runs/${encodeURIComponent(trace.run_id)}/apply-preview`));
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
       setApplyPreview(data as ApplyPreviewState);
@@ -526,7 +531,7 @@ export function WorkbenchTab({
     setApplyBusy(true);
     setApplyFeedback(null);
     try {
-      const resp = await fetch(`/api/runs/${encodeURIComponent(trace.run_id)}/apply`, {
+      const resp = await fetch(apiUrl(`/api/runs/${encodeURIComponent(trace.run_id)}/apply`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
@@ -551,7 +556,7 @@ export function WorkbenchTab({
     setApplyBusy(true);
     setApplyFeedback(null);
     try {
-      const resp = await fetch(`/api/runs/${encodeURIComponent(trace.run_id)}/rollback`, {
+      const resp = await fetch(apiUrl(`/api/runs/${encodeURIComponent(trace.run_id)}/rollback`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),

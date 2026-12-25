@@ -27,8 +27,11 @@ def build_tool_registry(
     offload_large_outputs: bool = True,
     extra_tools: list[ToolDef] | None = None,
     include_write_file: bool = True,
+    max_output_chars: int = 6000,
+    use_tool_output_limits: bool = True,
 ) -> ToolRegistry:
     registry = ToolRegistry(
+        max_output_chars=max_output_chars,
         compactor=compactor,
         run_id=run_id,
         offload_large_outputs=offload_large_outputs,
@@ -44,6 +47,7 @@ def build_tool_registry(
         compactor=compactor,
         run_id=run_id,
         include_write_file=include_write_file,
+        use_tool_output_limits=use_tool_output_limits,
     ):
         registry.register(t)
     if enable_ast:

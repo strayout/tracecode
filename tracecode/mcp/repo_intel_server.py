@@ -48,10 +48,23 @@ def _iter_py_files(root: Path):
                 yield Path(r) / f
 
 
-def _handle_project_outline(args: dict[str, Any]) -> str:
-    root = Path(str(args.get("repo_dir", ""))).resolve()
+def _validate_repo_dir(raw_dir: str) -> Path:
+    p = Path(raw_dir)
+    if p.is_symlink():
+        raise PermissionError(f"Symlink repository root rejected: {raw_dir!r}")
+    root = p.resolve()
     if not root.is_dir():
         raise FileNotFoundError(f"Directory not found: {root}")
+    allowed_env = os.environ.get("TRACECODE_MCP_ALLOWED_ROOTS", "").strip()
+    if allowed_env:
+        allowed_roots = [Path(x).resolve() for x in allowed_env.split(os.pathsep) if x.strip()]
+        if not any(root == ar or root.is_relative_to(ar) for ar in allowed_roots):
+            raise PermissionError(f"Repository root outside TRACECODE_MCP_ALLOWED_ROOTS: {root}")
+    return root
+
+
+def _handle_project_outline(args: dict[str, Any]) -> str:
+    root = _validate_repo_dir(str(args.get("repo_dir", "")))
     py_count = 0
     total_loc = 0
     test_files: list[str] = []
@@ -80,10 +93,8 @@ def _handle_project_outline(args: dict[str, Any]) -> str:
 
 
 def _handle_search_symbols(args: dict[str, Any]) -> str:
-    root = Path(str(args.get("repo_dir", ""))).resolve()
+    root = _validate_repo_dir(str(args.get("repo_dir", "")))
     query = str(args.get("query", "")).strip().lower()
-    if not root.is_dir():
-        raise FileNotFoundError(f"Directory not found: {root}")
     hits: list[str] = []
     for p in _iter_py_files(root):
         rel = p.relative_to(root).as_posix()

@@ -7,7 +7,7 @@ import threading
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from tracecode.sandbox.base import SandboxBackend, is_test_path, validate_rel_path
+from tracecode.sandbox.base import SandboxBackend, is_test_path, should_exclude_path, validate_rel_path
 from tracecode.tools.registry import ToolDef
 
 if TYPE_CHECKING:
@@ -202,6 +202,7 @@ def make_filesystem_tools(
     compactor: ContextCompactor | None = None,
     run_id: str | None = None,
     include_write_file: bool = True,
+    use_tool_output_limits: bool = True,
 ) -> list[ToolDef]:
     rf_state = read_file_state if read_file_state is not None else ReadFileState()
 
@@ -223,6 +224,8 @@ def make_filesystem_tools(
         needle = query if case_sensitive else query.lower()
         matches: list[str] = []
         for rel in sandbox.list_files(norm):
+            if should_exclude_path(rel):
+                continue
             if rel.endswith((".png", ".jpg", ".pyc", ".so", ".dll", ".zip", ".npy", ".npz")):
                 continue
             try:
@@ -249,6 +252,8 @@ def make_filesystem_tools(
         content = sandbox.read_file(norm)
         lines = content.splitlines()
         total = len(lines)
+        if total > 0 and start_line > total:
+            raise ValueError(f"start_line {start_line} exceeds file length {total} for {norm}.")
         is_partial = (start_line > 1) or (end_line < total)
         # Always record the full file sha256 so edit staleness checks stay exact.
         rf_state.record_read(norm, content, is_partial=is_partial)
@@ -347,6 +352,11 @@ def make_filesystem_tools(
             exists = False
         if exists:
             _validate_edit_target(norm, existing_content, verb="overwriting")
+        elif enforce_read_before_edit and rf_state.get(norm) is not None:
+            raise ValueError(
+                f"ERR_STALE_FILE: '{norm}' was previously read but no longer exists on disk. "
+                "Verify workspace state before writing."
+            )
         sandbox.write_file(norm, content)
         rf_state.record_read(norm, content, is_partial=False)
         verb = "Overwrote" if exists else "Created"
@@ -400,7 +410,7 @@ def make_filesystem_tools(
             handler=read_file_handler,
             read_only=True,
             concurrency_safe=True,
-            output_limit=18000,
+            output_limit=(18000 if use_tool_output_limits else None),
         ),
         ToolDef(
             name="replace_in_file",
@@ -470,7 +480,7 @@ def make_filesystem_tools(
                 handler=read_artifact_handler,
                 read_only=True,
                 concurrency_safe=True,
-                output_limit=18000,
+                output_limit=(18000 if use_tool_output_limits else None),
             )
         )
 

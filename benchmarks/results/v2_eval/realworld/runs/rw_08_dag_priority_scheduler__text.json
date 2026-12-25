@@ -1,0 +1,385 @@
+{
+  "run_id": "rw_08_dag_priority_scheduler__text",
+  "task_id": "rw_08_dag_priority_scheduler",
+  "mode": "text",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_19439634f8028c4c34c696ef739b48d6",
+          "name": "list_files",
+          "arguments": {
+            "path": "."
+          }
+        },
+        {
+          "id": "call_7766ccdcfd107ee268ff1da3d5400906",
+          "name": "search_text",
+          "arguments": {
+            "case_sensitive": true,
+            "path": ".",
+            "query": "def detect_cycle"
+          }
+        },
+        {
+          "id": "call_fecb46ccd865bebf1e550bd46a9ce22d",
+          "name": "search_text",
+          "arguments": {
+            "case_sensitive": true,
+            "path": ".",
+            "query": "def execution_order"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_19439634f8028c4c34c696ef739b48d6",
+          "name": "list_files",
+          "ok": true,
+          "output": "dagsched/__init__.py\ndagsched/errors.py\ndagsched/graph.py\ndagsched/runner.py\ndagsched/scheduler.py\ntests/test_dagsched.py",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 469,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_7766ccdcfd107ee268ff1da3d5400906",
+          "name": "search_text",
+          "ok": true,
+          "output": "dagsched/graph.py:74: def detect_cycle(self) -> Optional[list[str]]:",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3234,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_fecb46ccd865bebf1e550bd46a9ce22d",
+          "name": "search_text",
+          "ok": true,
+          "output": "dagsched/scheduler.py:17: def execution_order(self) -> list[str]:",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3250,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 960,
+        "completion_tokens": 47,
+        "total_tokens": 1007,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 10311,
+      "llm_ms": 7061,
+      "tool_exec_ms": 3250,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 3703,
+      "context_chars": 1881,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 2,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_2c66e56908b4342b9a3b0651870b1e99",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 220,
+            "path": "dagsched/graph.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_1d0e37768d609e691a62d3c3ea69a32e",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 220,
+            "path": "dagsched/scheduler.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_d29718da72463118fd778212606ce635",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 320,
+            "path": "tests/test_dagsched.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_2c66e56908b4342b9a3b0651870b1e99",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: dagsched/graph.py (lines 1-108 of 108)\n1: \"\"\"DAG model, edge management, and cycle detection.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from dataclasses import dataclass, field\n6: from typing import Iterable, Optional\n7: \n8: from .errors import CycleError, DuplicateTaskError, TaskNotFoundError\n9: \n10: \n11: @dataclass(frozen=True)\n12: class TaskSpec:\n13:     \"\"\"Declarative metadata for a schedulable DAG task.\"\"\"\n14: \n15:     task_id: str\n16:     priority: int = 0\n17:     retries: int = 0\n18:     dependencies: tuple[str, ...] = field(default_factory=tuple)\n19: \n20: \n21: class DAG:\n22:     \"\"\"Directed acyclic graph of tasks and prerequisite dependencies.\"\"\"\n23: \n24:     def __init__(self) -> None:\n25:         self._tasks: dict[str, TaskSpec] = {}\n26:         self._dependents: dict[str, set[str]] = {}\n27:         self._dependencies: dict[str, set[str]] = {}\n28: \n29:     def add_task(\n30:         self,\n31:         task_id: str,\n32:         *,\n33:         priority: int = 0,\n34:         retries: int = 0,\n35:         depends_on: Iterable[str] = (),\n36:     ) -> TaskSpec:\n37:         if task_id in self._tasks:\n38:             raise DuplicateTaskError(f\"Task already exists: {task_id!r}\")\n39:         deps = tuple(depends_on)\n40:         spec = TaskSpec(task_id=task_id, priority=priority, retries=retries, dependencies=deps)\n41:         self._tasks[task_id] = spec\n42:         self._dependencies[task_id] = set()\n43:         self._dependents.setdefault(task_id, set())\n44:         for dep in deps:\n45:             self.add_dependency(task_id, dep)\n46:         return spec\n47: \n48:     def add_dependency(self, task_id: str, upstream_id: str) -> None:\n49:         if task_id not in self._tasks:\n50:             raise TaskNotFoundError(f\"Unknown task: {task_id!r}\")\n51:         if upstream_id not in self._tasks:\n52:             raise TaskNotFoundError(f\"Unknown upstream task: {upstream_id!r}\")\n53:         self._dependencies[task_id].add(upstream_id)\n54:         self._dependents[upstream_id].add(task_id)\n55: \n56:     def get_task(self, task_id: str) -> TaskSpec:\n57:         if task_id not in self._tasks:\n58:             raise TaskNotFoundError(f\"Unknown task: {task_id!r}\")\n59:         return self._tasks[task_id]\n60: \n61:     def task_ids(self) -> list[str]:\n62:         return sorted(self._tasks)\n63: \n64:     def dependencies_of(self, task_id: str) -> set[str]:\n65:         if task_id not in self._tasks:\n66:             raise TaskNotFoundError(f\"Unknown task: {task_id!r}\")\n67:         return set(self._dependencies[task_id])\n68: \n69:     def dependents_of(self, task_id: str) -> set[str]:\n70:         if task_id not in self._tasks:\n71:             raise TaskNotFoundError(f\"Unknown task: {task_id!r}\")\n72:         return set(self._dependents[task_id])\n73: \n74:     def detect_cycle(self) -> Optional[list[str]]:\n75:         \"\"\"Return a cycle path list if the graph contains a cycle, else None.\"\"\"\n76:         visited: set[str] = set()\n77:         stack: list[str] = []\n78: \n79:         def _dfs(node: str) -> Optional[list[str]]:\n80:             visited.add(node)\n81:             stack.append(node)\n82:             for nxt in sorted(self._dependents[node]):\n83:                 if nxt in visited:\n84:                     if nxt in stack:\n85:                         idx = stack.index(nxt)\n86:                         return stack[idx:] + [nxt]\n87:                     return [nxt, node, nxt]\n88:                 found = _dfs(nxt)\n89:                 if found is not None:\n90:                     return found\n91:             stack.pop()\n92:             return None\n93: \n94:         for node in sorted(self._tasks):\n95:             if node not in visited:\n96:                 cycle = _dfs(node)\n97:                 if cycle is not None:\n98:                     return cycle\n99:         return None\n100: \n101:     def validate(self) -> None:\n102:         \"\"\"Raise CycleError if the DAG contains any dependency cycle.\"\"\"\n103:         cycle = self.detect_cycle()\n104:         if cycle is not None:\n105:             raise CycleError(cycle)\n106: \n107:     def in_degrees(self) -> dict[str, int]:\n108:         return {tid: len(self._dependencies[tid]) for tid in self._tasks}",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 531,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1d0e37768d609e691a62d3c3ea69a32e",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: dagsched/scheduler.py (lines 1-70 of 70)\n1: \"\"\"Priority-based topological scheduler for DAG tasks.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from collections import deque\n6: \n7: from .errors import CycleError\n8: from .graph import DAG\n9: \n10: \n11: class Scheduler:\n12:     \"\"\"Computes execution order and waves respecting dependencies and priorities.\"\"\"\n13: \n14:     def __init__(self, dag: DAG) -> None:\n15:         self.dag = dag\n16: \n17:     def execution_order(self) -> list[str]:\n18:         \"\"\"Return task IDs ordered by dependencies, descending priority, then task_id.\"\"\"\n19:         self.dag.validate()\n20:         indegree = self.dag.in_degrees()\n21:         ready_initial = sorted(\n22:             (tid for tid, deg in indegree.items() if deg == 0),\n23:             key=lambda tid: (-self.dag.get_task(tid).priority, tid),\n24:         )\n25:         queue: deque[str] = deque(ready_initial)\n26:         order: list[str] = []\n27: \n28:         while queue:\n29:             current = queue.popleft()\n30:             order.append(current)\n31:             newly_ready: list[str] = []\n32:             for child in self.dag.dependents_of(current):\n33:                 indegree[child] -= 1\n34:                 if indegree[child] == 0:\n35:                     newly_ready.append(child)\n36:             newly_ready.sort(key=lambda tid: (-self.dag.get_task(tid).priority, tid))\n37:             queue.extend(newly_ready)\n38: \n39:         if len(order) != len(indegree):\n40:             raise CycleError()\n41:         return order\n42: \n43:     def execution_waves(self) -> list[list[str]]:\n44:         \"\"\"Group tasks into parallelizable topological waves.\"\"\"\n45:         self.dag.validate()\n46:         indegree = self.dag.in_degrees()\n47:         current_wave = sorted(\n48:             (tid for tid, deg in indegree.items() if deg == 0),\n49:             key=lambda tid: (-self.dag.get_task(tid).priority, tid),\n50:         )\n51:         waves: list[list[str]] = []\n52:         seen = 0\n53: \n54:         while current_wave:\n55:             waves.append(current_wave)\n56:             seen += len(current_wave)\n57:             next_wave: list[str] = []\n58:             for tid in current_wave:\n59:                 for child in self.dag.dependents_of(tid):\n60:                     indegree[child] -= 1\n61:                     if indegree[child] == 0:\n62:                         next_wave.append(child)\n63:             current_wave = sorted(\n64:                 next_wave,\n65:                 key=lambda tid: (-self.dag.get_task(tid).priority, tid),\n66:             )\n67: \n68:         if seen != len(indegree):\n69:             raise CycleError()\n70:         return waves",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 562,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_d29718da72463118fd778212606ce635",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: tests/test_dagsched.py (lines 1-55 of 55)\n1: import pytest\n2: \n3: from dagsched import CycleError, DAG, Scheduler, TaskRunner\n4: \n5: \n6: def test_diamond_dag_is_valid_not_cycle():\n7:     dag = DAG()\n8:     dag.add_task(\"A\")\n9:     dag.add_task(\"B\", depends_on=[\"A\"])\n10:     dag.add_task(\"C\", depends_on=[\"A\"])\n11:     dag.add_task(\"D\", depends_on=[\"B\", \"C\"])\n12: \n13:     assert dag.detect_cycle() is None\n14:     dag.validate()\n15:     order = Scheduler(dag).execution_order()\n16:     assert order == [\"A\", \"B\", \"C\", \"D\"]\n17: \n18: \n19: def test_true_cycle_detected():\n20:     dag = DAG()\n21:     dag.add_task(\"A\")\n22:     dag.add_task(\"B\", depends_on=[\"A\"])\n23:     dag.add_task(\"C\", depends_on=[\"B\"])\n24:     dag.add_dependency(\"A\", \"C\")\n25: \n26:     with pytest.raises(CycleError):\n27:         dag.validate()\n28: \n29: \n30: def test_priority_tie_breaking_across_waves():\n31:     dag = DAG()\n32:     dag.add_task(\"b\", priority=1)\n33:     dag.add_task(\"c\", priority=1)\n34:     dag.add_task(\"a\", priority=1, depends_on=[\"b\"])\n35:     dag.add_task(\"urgent\", priority=5, depends_on=[\"b\"])\n36: \n37:     # After \"b\" runs, \"urgent\" (p=5) and \"a\" (p=1) are ready while \"c\" (p=1) is still waiting.\n38:     assert Scheduler(dag).execution_order() == [\"b\", \"urgent\", \"a\", \"c\"]\n39: \n40: \n41: def test_runner_retries_and_skips_downstream():\n42:     dag = DAG()\n43:     dag.add_task(\"flaky\", retries=1)\n44:     dag.add_task(\"down\", depends_on=[\"flaky\"])\n45:     attempts = {\"n\": 0}\n46: \n47:     def flaky():\n48:         attempts[\"n\"] += 1\n49:         if attempts[\"n\"] < 2:\n50:             raise RuntimeError(\"transient\")\n51:         return \"ok\"\n52: \n53:     report = TaskRunner(dag).run({\"flaky\": flaky, \"down\": lambda: \"done\"})\n54:     assert report.succeeded\n55:     assert report.outcomes[\"flaky\"].attempts == 2",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 562,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1086,
+        "completion_tokens": 96,
+        "total_tokens": 1182,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 7359,
+      "llm_ms": 6796,
+      "tool_exec_ms": 562,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 1093,
+      "context_chars": 2645,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 3,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_5e671d373fc087133bda825c15e2a90a",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "            for nxt in sorted(self._dependents[node]):\n                if nxt in stack:\n                    idx = stack.index(nxt)\n                    return stack[idx:] + [nxt]\n                if nxt in visited:\n                    continue\n                found = _dfs(nxt)\n                if found is not None:\n                    return found\n",
+            "old_text": "            for nxt in sorted(self._dependents[node]):\n                if nxt in visited:\n                    if nxt in stack:\n                        idx = stack.index(nxt)\n                        return stack[idx:] + [nxt]\n                    return [nxt, node, nxt]\n                found = _dfs(nxt)\n                if found is not None:\n                    return found\n",
+            "path": "dagsched/graph.py"
+          }
+        },
+        {
+          "id": "call_a1bb6a22708e92c5cbf63e0d2c8e5695",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "import heapq\n",
+            "old_text": "from collections import deque\n",
+            "path": "dagsched/scheduler.py"
+          }
+        },
+        {
+          "id": "call_463ebc55826fc2a0bf595e6f2d277023",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        ready = [\n            (-self.dag.get_task(tid).priority, tid)\n            for tid, deg in indegree.items()\n            if deg == 0\n        ]\n        heapq.heapify(ready)\n        order: list[str] = []\n\n        while ready:\n            _, current = heapq.heappop(ready)\n            order.append(current)\n            for child in self.dag.dependents_of(current):\n                indegree[child] -= 1\n                if indegree[child] == 0:\n                    heapq.heappush(\n                        ready,\n                        (-self.dag.get_task(child).priority, child),\n                    )\n",
+            "old_text": "        ready_initial = sorted(\n            (tid for tid, deg in indegree.items() if deg == 0),\n            key=lambda tid: (-self.dag.get_task(tid).priority, tid),\n        )\n        queue: deque[str] = deque(ready_initial)\n        order: list[str] = []\n\n        while queue:\n            current = queue.popleft()\n            order.append(current)\n            newly_ready: list[str] = []\n            for child in self.dag.dependents_of(current):\n                indegree[child] -= 1\n                if indegree[child] == 0:\n                    newly_ready.append(child)\n            newly_ready.sort(key=lambda tid: (-self.dag.get_task(tid).priority, tid))\n            queue.extend(newly_ready)\n",
+            "path": "dagsched/scheduler.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_5e671d373fc087133bda825c15e2a90a",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated dagsched/graph.py at line 82 (9 -> 9 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 718,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_a1bb6a22708e92c5cbf63e0d2c8e5695",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated dagsched/scheduler.py at line 5 (1 -> 1 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 734,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_463ebc55826fc2a0bf595e6f2d277023",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated dagsched/scheduler.py at line 21 (17 -> 18 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 796,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 3554,
+        "completion_tokens": 595,
+        "total_tokens": 4149,
+        "cached_prompt_tokens": 1152,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 12343,
+      "llm_ms": 10093,
+      "tool_exec_ms": 2248,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 11889,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 4,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_563b079a38b2feb73e9e39ad1d4cf43f",
+          "name": "run_tests",
+          "arguments": {
+            "target": "tests/test_dagsched.py"
+          }
+        },
+        {
+          "id": "call_fd8babc7df580df19a931b3874f9c017",
+          "name": "get_diff",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_563b079a38b2feb73e9e39ad1d4cf43f",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 2969ms | isolation=docker_wsl]\n....                                                                     [100%]\n4 passed in 0.03s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 2969,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_fd8babc7df580df19a931b3874f9c017",
+          "name": "get_diff",
+          "ok": true,
+          "output": "diff --git a/dagsched/graph.py b/dagsched/graph.py\nindex c1304ad..d11bb64 100644\n--- a/dagsched/graph.py\n+++ b/dagsched/graph.py\n@@ -80,11 +80,11 @@ class DAG:\n             visited.add(node)\n             stack.append(node)\n             for nxt in sorted(self._dependents[node]):\n+                if nxt in stack:\n+                    idx = stack.index(nxt)\n+                    return stack[idx:] + [nxt]\n                 if nxt in visited:\n-                    if nxt in stack:\n-                        idx = stack.index(nxt)\n-                        return stack[idx:] + [nxt]\n-                    return [nxt, node, nxt]\n+                    continue\n                 found = _dfs(nxt)\n                 if found is not None:\n                     return found\ndiff --git a/dagsched/scheduler.py b/dagsched/scheduler.py\nindex 45f5a08..41c9e57 100644\n--- a/dagsched/scheduler.py\n+++ b/dagsched/scheduler.py\n@@ -2,7 +2,7 @@\n \n from __future__ import annotations\n \n-from collections import deque\n+import heapq\n \n from .errors import CycleError\n from .graph import DAG\n@@ -18,23 +18,24 @@ class Scheduler:\n         \"\"\"Return task IDs ordered by dependencies, descending priority, then task_id.\"\"\"\n         self.dag.validate()\n         indegree = self.dag.in_degrees()\n-        ready_initial = sorted(\n-            (tid for tid, deg in indegree.items() if deg == 0),\n-            key=lambda tid: (-self.dag.get_task(tid).priority, tid),\n-        )\n-        queue: deque[str] = deque(ready_initial)\n+        ready = [\n+            (-self.dag.get_task(tid).priority, tid)\n+            for tid, deg in indegree.items()\n+            if deg == 0\n+        ]\n+        heapq.heapify(ready)\n         order: list[str] = []\n \n-        while queue:\n-            current = queue.popleft()\n+        while ready:\n+            _, current = heapq.heappop(ready)\n             order.append(current)\n-            newly_ready: list[str] = []\n             for child in self.dag.dependents_of(current):\n                 indegree[child] -= 1\n                 if indegree[child] == 0:\n-                    newly_ready.append(child)\n-            newly_ready.sort(key=lambda tid: (-self.dag.get_task(tid).priority, tid))\n-            queue.extend(newly_ready)\n+                    heapq.heappush(\n+                        ready,\n+                        (-self.dag.get_task(child).priority, child),\n+                    )\n \n         if len(order) != len(indegree):\n             raise CycleError()\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 389,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 4177,
+        "completion_tokens": 44,
+        "total_tokens": 4221,
+        "cached_prompt_tokens": 3072,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 9281,
+      "llm_ms": 5921,
+      "tool_exec_ms": 3358,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 14792,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 5,
+      "thought": "Fixed both defects with minimal source changes.\n\nRoot cause:\n- `DAG.detect_cycle()` treated any previously visited node as a cycle, which incorrectly flagged converging paths in valid diamond DAGs.\n- `Scheduler.execution_order()` used a FIFO deque, so newly-ready tasks could not outrank tasks already queued.\n\nFix:\n- Cycle detection now reports only back-edges to nodes on the active DFS stack and skips already-completed nodes.\n- Scheduling now uses a heap keyed by `(-priority, task_id)`, so every currently ready task competes globally by priority and lexicographical order.\n\nVerification:\n- `tests/test_dagsched.py`: 4 passed in 0.03s.",
+      "tool_calls": [],
+      "tool_results": [],
+      "usage": {
+        "prompt_tokens": 4827,
+        "completion_tokens": 144,
+        "total_tokens": 4971,
+        "cached_prompt_tokens": 3712,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 6125,
+      "llm_ms": 6125,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 17671,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    }
+  ],
+  "final_summary": "Fixed both defects with minimal source changes.\n\nRoot cause:\n- `DAG.detect_cycle()` treated any previously visited node as a cycle, which incorrectly flagged converging paths in valid diamond DAGs.\n- `Scheduler.execution_order()` used a FIFO deque, so newly-ready tasks could not outrank tasks already queued.\n\nFix:\n- Cycle detection now reports only back-edges to nodes on the active DFS stack and skips already-completed nodes.\n- Scheduling now uses a heap keyed by `(-priority, task_id)`, so every currently ready task competes globally by priority and lexicographical order.\n\nVerification:\n- `tests/test_dagsched.py`: 4 passed in 0.03s.",
+  "patch_diff": "diff --git a/dagsched/graph.py b/dagsched/graph.py\nindex c1304ad..d11bb64 100644\n--- a/dagsched/graph.py\n+++ b/dagsched/graph.py\n@@ -80,11 +80,11 @@ class DAG:\n             visited.add(node)\n             stack.append(node)\n             for nxt in sorted(self._dependents[node]):\n+                if nxt in stack:\n+                    idx = stack.index(nxt)\n+                    return stack[idx:] + [nxt]\n                 if nxt in visited:\n-                    if nxt in stack:\n-                        idx = stack.index(nxt)\n-                        return stack[idx:] + [nxt]\n-                    return [nxt, node, nxt]\n+                    continue\n                 found = _dfs(nxt)\n                 if found is not None:\n                     return found\ndiff --git a/dagsched/scheduler.py b/dagsched/scheduler.py\nindex 45f5a08..41c9e57 100644\n--- a/dagsched/scheduler.py\n+++ b/dagsched/scheduler.py\n@@ -2,7 +2,7 @@\n \n from __future__ import annotations\n \n-from collections import deque\n+import heapq\n \n from .errors import CycleError\n from .graph import DAG\n@@ -18,23 +18,24 @@ class Scheduler:\n         \"\"\"Return task IDs ordered by dependencies, descending priority, then task_id.\"\"\"\n         self.dag.validate()\n         indegree = self.dag.in_degrees()\n-        ready_initial = sorted(\n-            (tid for tid, deg in indegree.items() if deg == 0),\n-            key=lambda tid: (-self.dag.get_task(tid).priority, tid),\n-        )\n-        queue: deque[str] = deque(ready_initial)\n+        ready = [\n+            (-self.dag.get_task(tid).priority, tid)\n+            for tid, deg in indegree.items()\n+            if deg == 0\n+        ]\n+        heapq.heapify(ready)\n         order: list[str] = []\n \n-        while queue:\n-            current = queue.popleft()\n+        while ready:\n+            _, current = heapq.heappop(ready)\n             order.append(current)\n-            newly_ready: list[str] = []\n             for child in self.dag.dependents_of(current):\n                 indegree[child] -= 1\n                 if indegree[child] == 0:\n-                    newly_ready.append(child)\n-            newly_ready.sort(key=lambda tid: (-self.dag.get_task(tid).priority, tid))\n-            queue.extend(newly_ready)\n+                    heapq.heappush(\n+                        ready,\n+                        (-self.dag.get_task(child).priority, child),\n+                    )\n \n         if len(order) != len(indegree):\n             raise CycleError()\n",
+  "modified_files": [
+    "dagsched/graph.py",
+    "dagsched/scheduler.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 14604,
+    "completion_tokens": 926,
+    "total_tokens": 15530,
+    "cached_prompt_tokens": 7936,
+    "cache_creation_tokens": 0
+  },
+  "total_llm_ms": 35996,
+  "total_tool_exec_ms": 9418,
+  "total_approval_wait_ms": 0,
+  "compaction_count": 0,
+  "edit_failure_count": 0,
+  "edit_recovery_count": 0,
+  "workspace_type": "benchmark",
+  "source_repo_dir": null,
+  "session_id": null,
+  "parent_run_id": null,
+  "checkpoint_step": 4,
+  "config_fingerprint": "16c3094d33973b2d0ffe",
+  "started_at": "2026-12-25T17:28:39.302431+00:00",
+  "finished_at": "2026-12-25T17:29:25.465308+00:00",
+  "stop_reason": "model_finished",
+  "error": null
+}

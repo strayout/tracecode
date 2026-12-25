@@ -1,0 +1,387 @@
+{
+  "run_id": "v2_04_stateful_cache_lru__v1_legacy",
+  "task_id": "v2_04_stateful_cache_lru",
+  "mode": "v1_legacy",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_2dd96f6d894db39c1be5def787dd5526",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 320,
+            "path": "memcachex/store.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_0d25dce3b30a7fd22b3d74ef400631f4",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 240,
+            "path": "memcachex/metrics.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_f449cb0dfb1bb6f7d212d1f25076a2b1",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 360,
+            "path": "tests/test_memcachex.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_2dd96f6d894db39c1be5def787dd5526",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: memcachex/store.py (lines 1-191 of 191)\n1: \"\"\"OrderedDict-backed TTL + LRU cache supporting pinned keys and resizing.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from collections import OrderedDict\n6: from typing import Any\n7: \n8: from memcachex.clock import Clock, SystemClock\n9: from memcachex.entries import CacheEntry\n10: from memcachex.metrics import CacheMetrics\n11: \n12: \n13: class TTLLRUCache:\n14:     \"\"\"In-memory cache combining per-entry TTL, LRU eviction, and key pinning.\"\"\"\n15: \n16:     def __init__(\n17:         self,\n18:         capacity: int,\n19:         *,\n20:         default_ttl: float | None = None,\n21:         refresh_guard_seconds: float = 5.0,\n22:         clock: Clock | None = None,\n23:     ) -> None:\n24:         if capacity < 0:\n25:             raise ValueError(\"capacity must be non-negative\")\n26:         if default_ttl is not None and default_ttl < 0:\n27:             raise ValueError(\"default_ttl must be non-negative\")\n28:         self._capacity = capacity\n29:         self._default_ttl = default_ttl\n30:         self._refresh_guard_seconds = max(0.0, float(refresh_guard_seconds))\n31:         self._clock: Clock = clock if clock is not None else SystemClock()\n32:         self._entries: OrderedDict[str, CacheEntry] = OrderedDict()\n33:         self._metrics = CacheMetrics()\n34: \n35:     @property\n36:     def capacity(self) -> int:\n37:         return self._capacity\n38: \n39:     def __len__(self) -> int:\n40:         return len(self._entries)\n41: \n42:     def __contains__(self, key: object) -> bool:\n43:         if not isinstance(key, str):\n44:             return False\n45:         entry = self._entries.get(key)\n46:         if entry is None:\n47:             return False\n48:         return not entry.is_expired(self._clock.now())\n49: \n50:     def _evict_lru_unpinned(self, target_capacity: int) -> int:\n51:         \"\"\"Evict unpinned entries in LRU-to-MRU order until len <= target_capacity.\"\"\"\n52:         evicted = 0\n53:         for key in list(self._entries.keys()):\n54:             if len(self._entries) <= target_capacity:\n55:                 break\n56:             entry = self._entries[key]\n57:             if entry.pinned:\n58:                 continue\n59:             del self._entries[key]\n60:             self._metrics.record_eviction()\n61:             evicted += 1\n62:         return evicted\n63: \n64:     def purge_expired(self) -> int:\n65:         \"\"\"Remove all entries that have reached or passed expiry at current clock time.\"\"\"\n66:         now = self._clock.now()\n67:         removed = 0\n68:         for key in list(self._entries.keys()):\n69:             if self._entries[key].is_expired(now):\n70:                 del self._entries[key]\n71:                 self._metrics.expired += 1\n72:                 removed += 1\n73:         return removed\n74: \n75:     def put(\n76:         self,\n77:         key: str,\n78:         value: Any,\n79:         *,\n80:         ttl: float | None = None,\n81:         pinned: bool | None = None,\n82:     ) -> None:\n83:         \"\"\"Insert or update a cache entry.\"\"\"\n84:         now = self._clock.now()\n85:         effective_ttl = self._default_ttl if ttl is None else ttl\n86:         if effective_ttl is not None and effective_ttl < 0:\n87:             raise ValueError(\"ttl must be non-negative\")\n88:         expires_at = None if effective_ttl is None else now + float(effective_ttl)\n89: \n90:         existing = self._entries.get(key)\n91:         is_pinned = existing.pinned if (pinned is None and existing is not None) else bool(pinned)\n92: \n93:         entry = CacheEntry(\n94:             key=key,\n95:             value=value,\n96:             created_at=now,\n97:             ttl=effective_ttl,\n98:             expires_at=expires_at,\n99:             pinned=is_pinned,\n100:         )\n101:         self._metrics.record_put()\n102: \n103:         if self._capacity == 0 and not is_pinned:\n10\n\n... [truncated 1421 chars] ...\n\ns.move_to_end(key)\n142:         return entry.value\n143: \n144:     def delete(self, key: str) -> bool:\n145:         \"\"\"Remove a key from the cache if present.\"\"\"\n146:         if key in self._entries:\n147:             del self._entries[key]\n148:             return True\n149:         return False\n150: \n151:     def pin(self, key: str) -> bool:\n152:         \"\"\"Pin an existing live entry so it is protected from capacity eviction.\"\"\"\n153:         entry = self._entries.get(key)\n154:         if entry is None or entry.is_expired(self._clock.now()):\n155:             return False\n156:         entry.pinned = True\n157:         return True\n158: \n159:     def unpin(self, key: str) -> bool:\n160:         \"\"\"Unpin an existing entry so it becomes eligible for eviction again.\"\"\"\n161:         entry = self._entries.get(key)\n162:         if entry is None:\n163:             return False\n164:         entry.pinned = False\n165:         return True\n166: \n167:     def resize(self, new_capacity: int) -> int:\n168:         \"\"\"Resize cache capacity and return the number of capacity-evicted entries.\"\"\"\n169:         if new_capacity < 0:\n170:             raise ValueError(\"new_capacity must be non-negative\")\n171:         self._capacity = new_capacity\n172:         self.purge_expired()\n173:         evicted = 0\n174:         while len(self._entries) > self._capacity:\n175:             self._entries.popitem(last=False)\n176:             self._metrics.record_eviction()\n177:             evicted += 1\n178:         return evicted\n179: \n180:     def keys_lru_to_mru(self) -> list[str]:\n181:         \"\"\"Return currently stored keys ordered from least-recently to most-recently used.\"\"\"\n182:         return list(self._entries.keys())\n183: \n184:     def stats(self) -> dict[str, int | float]:\n185:         \"\"\"Return a snapshot of current cache counters and occupancy.\"\"\"\n186:         pinned = sum(1 for e in self._entries.values() if e.pinned)\n187:         return self._metrics.snapshot(\n188:             size=len(self._entries),\n189:             capacity=self._capacity,\n190:             pinned=pinned,\n191:         )",
+          "error": null,
+          "truncated": true,
+          "duration_ms": 360,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_0d25dce3b30a7fd22b3d74ef400631f4",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: memcachex/metrics.py (lines 1-55 of 55)\n1: \"\"\"Hit/miss/expiry/eviction telemetry for TTLLRUCache.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from dataclasses import dataclass\n6: \n7: \n8: @dataclass(slots=True)\n9: class CacheMetrics:\n10:     \"\"\"Mutable counters tracking cache activity.\"\"\"\n11: \n12:     hits: int = 0\n13:     misses: int = 0\n14:     expired: int = 0\n15:     evictions: int = 0\n16:     puts: int = 0\n17: \n18:     def record_hit(self) -> None:\n19:         self.hits += 1\n20: \n21:     def record_miss(self) -> None:\n22:         self.misses += 1\n23: \n24:     def record_expired(self) -> None:\n25:         self.hits += 1\n26:         self.misses += 1\n27:         self.expired += 1\n28: \n29:     def record_eviction(self) -> None:\n30:         self.evictions += 1\n31: \n32:     def record_put(self) -> None:\n33:         self.puts += 1\n34: \n35:     def reset(self) -> None:\n36:         self.hits = 0\n37:         self.misses = 0\n38:         self.expired = 0\n39:         self.evictions = 0\n40:         self.puts = 0\n41: \n42:     def snapshot(self, *, size: int, capacity: int, pinned: int) -> dict[str, int | float]:\n43:         total_gets = self.hits + self.misses\n44:         hit_rate = round(self.hits / total_gets, 4) if total_gets > 0 else 0.0\n45:         return {\n46:             \"hits\": self.hits,\n47:             \"misses\": self.misses,\n48:             \"expired\": self.expired,\n49:             \"evictions\": self.evictions,\n50:             \"puts\": self.puts,\n51:             \"size\": size,\n52:             \"capacity\": capacity,\n53:             \"pinned\": pinned,\n54:             \"hit_rate\": hit_rate,\n55:         }",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 358,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_f449cb0dfb1bb6f7d212d1f25076a2b1",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: tests/test_memcachex.py (lines 1-51 of 51)\n1: \"\"\"Visible tests for memcachex.\"\"\"\n2: \n3: from memcachex import FakeClock, TTLLRUCache\n4: \n5: \n6: def test_near_ttl_hit_refreshes_lru_order():\n7:     clock = FakeClock(0.0)\n8:     cache = TTLLRUCache(capacity=2, default_ttl=10.0, refresh_guard_seconds=5.0, clock=clock)\n9:     cache.put(\"a\", 1)\n10:     cache.put(\"b\", 2)\n11: \n12:     clock.advance(7.0)  # remaining TTL for \"a\" is 3.0s (<= 5.0s guard)\n13:     assert cache.get(\"a\") == 1\n14:     assert cache.keys_lru_to_mru() == [\"b\", \"a\"]\n15: \n16:     cache.put(\"c\", 3)\n17:     assert \"a\" in cache\n18:     assert \"b\" not in cache\n19:     assert \"c\" in cache\n20: \n21: \n22: def test_resize_preserves_pinned_entries():\n23:     clock = FakeClock(0.0)\n24:     cache = TTLLRUCache(capacity=4, default_ttl=60.0, clock=clock)\n25:     cache.put(\"p1\", \"pin-1\", pinned=True)\n26:     cache.put(\"u1\", \"unpin-1\")\n27:     cache.put(\"u2\", \"unpin-2\")\n28:     cache.put(\"p2\", \"pin-2\", pinned=True)\n29: \n30:     evicted = cache.resize(2)\n31:     assert evicted == 2\n32:     assert set(cache.keys_lru_to_mru()) == {\"p1\", \"p2\"}\n33:     assert cache.get(\"p1\") == \"pin-1\"\n34:     assert cache.get(\"p2\") == \"pin-2\"\n35: \n36: \n37: def test_expired_get_does_not_double_count_hit():\n38:     clock = FakeClock(0.0)\n39:     cache = TTLLRUCache(capacity=4, default_ttl=10.0, clock=clock)\n40:     cache.put(\"k\", \"v\")\n41:     assert cache.get(\"k\") == \"v\"  # 1 hit\n42: \n43:     clock.advance(10.0)  # exact expiry boundary\n44:     assert cache.get(\"k\") is None  # 1 miss + 1 expired, NOT a hit\n45:     assert cache.get(\"missing\") is None  # 1 miss\n46: \n47:     st = cache.stats()\n48:     assert st[\"hits\"] == 1\n49:     assert st[\"misses\"] == 2\n50:     assert st[\"expired\"] == 1\n51:     assert st[\"hits\"] + st[\"misses\"] == 3",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 360,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 946,
+        "completion_tokens": 69,
+        "total_tokens": 1015,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 6063,
+      "llm_ms": 4984,
+      "tool_exec_ms": 1078,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 2308,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 2,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_0020f742d3b679db07e9249f7ea96927",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 145,
+            "path": "memcachex/store.py",
+            "start_line": 100
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_0020f742d3b679db07e9249f7ea96927",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: memcachex/store.py (lines 100-145 of 191)\n100:         )\n101:         self._metrics.record_put()\n102: \n103:         if self._capacity == 0 and not is_pinned:\n104:             return\n105: \n106:         if key in self._entries:\n107:             self._entries[key] = entry\n108:             self._entries.move_to_end(key)\n109:             return\n110: \n111:         self.purge_expired()\n112:         if len(self._entries) >= self._capacity:\n113:             self._evict_lru_unpinned(max(0, self._capacity - 1))\n114: \n115:         if len(self._entries) >= self._capacity and not is_pinned:\n116:             # All remaining slots are occupied by live pinned entries.\n117:             return\n118:         self._entries[key] = entry\n119:         self._entries.move_to_end(key)\n120: \n121:     def get(self, key: str, default: Any = None) -> Any:\n122:         \"\"\"Fetch an entry, refreshing LRU recency on live hits and removing expired entries.\"\"\"\n123:         entry = self._entries.get(key)\n124:         if entry is None:\n125:             self._metrics.record_miss()\n126:             return default\n127: \n128:         now = self._clock.now()\n129:         if entry.is_expired(now):\n130:             del self._entries[key]\n131:             self._metrics.record_expired()\n132:             return default\n133: \n134:         entry.access_count += 1\n135:         self._metrics.record_hit()\n136: \n137:         remaining = entry.remaining_ttl(now)\n138:         if remaining is not None and remaining <= self._refresh_guard_seconds:\n139:             return entry.value\n140: \n141:         self._entries.move_to_end(key)\n142:         return entry.value\n143: \n144:     def delete(self, key: str) -> bool:\n145:         \"\"\"Remove a key from the cache if present.\"\"\"",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 343,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 3751,
+        "completion_tokens": 65,
+        "total_tokens": 3816,
+        "cached_prompt_tokens": 1024,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 6843,
+      "llm_ms": 6500,
+      "tool_exec_ms": 343,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 12290,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 3,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_7c61e4ea004179bf4640e3fd3bb40364",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        self._entries.move_to_end(key)\n        return entry.value",
+            "old_text": "        remaining = entry.remaining_ttl(now)\n        if remaining is not None and remaining <= self._refresh_guard_seconds:\n            return entry.value\n\n        self._entries.move_to_end(key)\n        return entry.value",
+            "path": "memcachex/store.py"
+          }
+        },
+        {
+          "id": "call_e76e935ef0e02787ec0ab8089e519c28",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        return self._evict_lru_unpinned(self._capacity)",
+            "old_text": "        evicted = 0\n        while len(self._entries) > self._capacity:\n            self._entries.popitem(last=False)\n            self._metrics.record_eviction()\n            evicted += 1\n        return evicted",
+            "path": "memcachex/store.py"
+          }
+        },
+        {
+          "id": "call_bc1cd37506131243e5e22ea5aa578c67",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    def record_expired(self) -> None:\n        self.misses += 1\n        self.expired += 1",
+            "old_text": "    def record_expired(self) -> None:\n        self.hits += 1\n        self.misses += 1\n        self.expired += 1",
+            "path": "memcachex/metrics.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_7c61e4ea004179bf4640e3fd3bb40364",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated memcachex/store.py at line 137 (6 -> 2 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 718,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e76e935ef0e02787ec0ab8089e519c28",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated memcachex/store.py at line 169 (6 -> 1 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 703,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_bc1cd37506131243e5e22ea5aa578c67",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated memcachex/metrics.py at line 24 (4 -> 3 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 703,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 4221,
+        "completion_tokens": 250,
+        "total_tokens": 4471,
+        "cached_prompt_tokens": 3328,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 7531,
+      "llm_ms": 5406,
+      "tool_exec_ms": 2124,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 14222,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 4,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_adec0a9ec2e203ca917fc9c3e7e15e62",
+          "name": "run_tests",
+          "arguments": {
+            "target": "tests/test_memcachex.py"
+          }
+        },
+        {
+          "id": "call_af55648ee051bf1e72c4d824f57bffdd",
+          "name": "get_diff",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_adec0a9ec2e203ca917fc9c3e7e15e62",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 3093ms | isolation=docker_wsl]\n...                                                                      [100%]\n3 passed in 0.03s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3093,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_af55648ee051bf1e72c4d824f57bffdd",
+          "name": "get_diff",
+          "ok": true,
+          "output": "diff --git a/memcachex/metrics.py b/memcachex/metrics.py\nindex bb98fff..8e9d67d 100644\n--- a/memcachex/metrics.py\n+++ b/memcachex/metrics.py\n@@ -22,7 +22,6 @@ class CacheMetrics:\n         self.misses += 1\n \n     def record_expired(self) -> None:\n-        self.hits += 1\n         self.misses += 1\n         self.expired += 1\n \ndiff --git a/memcachex/store.py b/memcachex/store.py\nindex 6632cf2..fb981da 100644\n--- a/memcachex/store.py\n+++ b/memcachex/store.py\n@@ -134,10 +134,6 @@ class TTLLRUCache:\n         entry.access_count += 1\n         self._metrics.record_hit()\n \n-        remaining = entry.remaining_ttl(now)\n-        if remaining is not None and remaining <= self._refresh_guard_seconds:\n-            return entry.value\n-\n         self._entries.move_to_end(key)\n         return entry.value\n \n@@ -170,12 +166,7 @@ class TTLLRUCache:\n             raise ValueError(\"new_capacity must be non-negative\")\n         self._capacity = new_capacity\n         self.purge_expired()\n-        evicted = 0\n-        while len(self._entries) > self._capacity:\n-            self._entries.popitem(last=False)\n-            self._metrics.record_eviction()\n-            evicted += 1\n-        return evicted\n+        return self._evict_lru_unpinned(self._capacity)\n \n     def keys_lru_to_mru(self) -> list[str]:\n         \"\"\"Return currently stored keys ordered from least-recently to most-recently used.\"\"\"\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 360,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 4533,
+        "completion_tokens": 38,
+        "total_tokens": 4571,
+        "cached_prompt_tokens": 3712,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 8625,
+      "llm_ms": 5171,
+      "tool_exec_ms": 3453,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 15728,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 5,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_b52a5176735fce2924e4231944e9aeed",
+          "name": "run_tests",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_b52a5176735fce2924e4231944e9aeed",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 3453ms | isolation=docker_wsl]\n...                                                                      [100%]\n3 passed in 0.04s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3453,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 4970,
+        "completion_tokens": 31,
+        "total_tokens": 5001,
+        "cached_prompt_tokens": 3968,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 8250,
+      "llm_ms": 4796,
+      "tool_exec_ms": 3453,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 17531,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 6,
+      "thought": "Fixed all three cache state bugs with minimal source changes.\n\n- Live `get()` hits now always refresh LRU recency, including within the TTL refresh guard window.\n- `resize()` now purges expired entries, then evicts only unpinned entries in LRU-to-MRU order; pinned entries are retained even when they exceed the new capacity. Negative capacity handling remains intact.\n- Expired `get()` calls now increment `misses` and `expired` without incrementing `hits`; `purge_expired()` behavior remains unchanged.\n\nVerification: full test suite passes — 3 passed in 0.04s.",
+      "tool_calls": [],
+      "tool_results": [],
+      "usage": {
+        "prompt_tokens": 5003,
+        "completion_tokens": 131,
+        "total_tokens": 5134,
+        "cached_prompt_tokens": 4352,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 4656,
+      "llm_ms": 4656,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 17790,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    }
+  ],
+  "final_summary": "Fixed all three cache state bugs with minimal source changes.\n\n- Live `get()` hits now always refresh LRU recency, including within the TTL refresh guard window.\n- `resize()` now purges expired entries, then evicts only unpinned entries in LRU-to-MRU order; pinned entries are retained even when they exceed the new capacity. Negative capacity handling remains intact.\n- Expired `get()` calls now increment `misses` and `expired` without incrementing `hits`; `purge_expired()` behavior remains unchanged.\n\nVerification: full test suite passes — 3 passed in 0.04s.",
+  "patch_diff": "diff --git a/memcachex/metrics.py b/memcachex/metrics.py\nindex bb98fff..8e9d67d 100644\n--- a/memcachex/metrics.py\n+++ b/memcachex/metrics.py\n@@ -22,7 +22,6 @@ class CacheMetrics:\n         self.misses += 1\n \n     def record_expired(self) -> None:\n-        self.hits += 1\n         self.misses += 1\n         self.expired += 1\n \ndiff --git a/memcachex/store.py b/memcachex/store.py\nindex 6632cf2..fb981da 100644\n--- a/memcachex/store.py\n+++ b/memcachex/store.py\n@@ -134,10 +134,6 @@ class TTLLRUCache:\n         entry.access_count += 1\n         self._metrics.record_hit()\n \n-        remaining = entry.remaining_ttl(now)\n-        if remaining is not None and remaining <= self._refresh_guard_seconds:\n-            return entry.value\n-\n         self._entries.move_to_end(key)\n         return entry.value\n \n@@ -170,12 +166,7 @@ class TTLLRUCache:\n             raise ValueError(\"new_capacity must be non-negative\")\n         self._capacity = new_capacity\n         self.purge_expired()\n-        evicted = 0\n-        while len(self._entries) > self._capacity:\n-            self._entries.popitem(last=False)\n-            self._metrics.record_eviction()\n-            evicted += 1\n-        return evicted\n+        return self._evict_lru_unpinned(self._capacity)\n \n     def keys_lru_to_mru(self) -> list[str]:\n         \"\"\"Return currently stored keys ordered from least-recently to most-recently used.\"\"\"\n",
+  "modified_files": [
+    "memcachex/metrics.py",
+    "memcachex/store.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 23424,
+    "completion_tokens": 584,
+    "total_tokens": 24008,
+    "cached_prompt_tokens": 16384,
+    "cache_creation_tokens": 0
+  },
+  "total_llm_ms": 31513,
+  "total_tool_exec_ms": 10451,
+  "total_approval_wait_ms": 0,
+  "compaction_count": 0,
+  "edit_failure_count": 0,
+  "edit_recovery_count": 0,
+  "workspace_type": "benchmark",
+  "source_repo_dir": null,
+  "session_id": null,
+  "parent_run_id": null,
+  "checkpoint_step": 5,
+  "config_fingerprint": "21e8e5c1853bfb709669",
+  "started_at": "2026-12-25T17:02:55.989377+00:00",
+  "finished_at": "2026-12-25T17:03:38.672972+00:00",
+  "stop_reason": "model_finished",
+  "error": null
+}

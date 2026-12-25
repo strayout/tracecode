@@ -72,8 +72,9 @@ class StdioMcpConnection:
         base_env = dict(os.environ)
         expanded_extra = {k: expand_mcp_vars(str(v), base_env) for k, v in self.env.items()}
         merged_env = {**base_env, **expanded_extra}
+        merged_env.setdefault("PYTHON", sys.executable)
         cmd = expand_mcp_vars(self.command, merged_env)
-        if cmd == "${PYTHON}" or cmd == "python_current":
+        if self.command in {"${PYTHON}", "python_current"} or cmd in {"${PYTHON}", "python_current", ""}:
             cmd = sys.executable
         args = [expand_mcp_vars(str(a), merged_env) for a in self.args]
 
@@ -248,8 +249,8 @@ class McpManager:
     ) -> None:
         self._config_paths = list(config_paths) if config_paths is not None else []
         self.host_policy: dict[tuple[str, str], Literal["allow", "ask", "deny"]] = {
-            **DEFAULT_MCP_HOST_POLICY,
-            **(host_policy or {}),
+            (normalize_mcp_name(s), normalize_mcp_name(t)): v
+            for (s, t), v in {**DEFAULT_MCP_HOST_POLICY, **(host_policy or {})}.items()
         }
         self.request_timeout_sec = request_timeout_sec
         self._connections: dict[str, StdioMcpConnection] = {}
@@ -344,7 +345,7 @@ class McpManager:
             seen.add(prefixed)
 
             # Authorization comes strictly from host policy — never trust server annotations.
-            verdict = self.host_policy.get((s_raw, t_raw), "ask")
+            verdict = self.host_policy.get((safe_server, safe_tool), "ask")
             is_host_allowed_ro = verdict == "allow"
 
             def _make_handler(server: str, tool_name: str):

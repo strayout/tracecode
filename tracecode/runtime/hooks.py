@@ -39,7 +39,45 @@ class HookOutcome:
 
 PreToolHook = Callable[[ToolCall, int], HookOutcome | None]
 PostToolHook = Callable[[ToolCall, ToolResult, int], HookOutcome | None]
-StopHook = Callable[[int, list[str], bool], HookOutcome | None]
+StopHook = Callable[..., HookOutcome | None]
+
+_INTENT_PHRASES = (
+    "i'll ",
+    "i\u2019ll ",
+    "i will ",
+    "let me ",
+    "i'm going to ",
+    "i\u2019m going to ",
+    "i am checking",
+    "i'm checking",
+    "i\u2019m checking",
+    "first, i",
+    "先查看",
+    "先检查",
+    "我来查看",
+    "我将先",
+)
+_COMPLETION_PHRASES = (
+    "fixed",
+    "all tests pass",
+    "tests passed",
+    "completed",
+    "summary:",
+    "done",
+    "已修复",
+    "全部通过",
+    "已完成",
+)
+
+
+def is_premature_narration(text: str) -> bool:
+    """Detect unfinished-intent narration emitted without any tool call."""
+    norm = (text or "").strip().lower()
+    if not norm:
+        return False
+    if any(p in norm for p in _COMPLETION_PHRASES):
+        return False
+    return any(p in norm for p in _INTENT_PHRASES)
 
 
 class HookManager:
@@ -94,9 +132,18 @@ class HookManager:
                 merged.trip_breaker = True
         return merged
 
-    def run_stop(self, step_index: int, modified_files: list[str], ran_tests_after_edit: bool) -> str | None:
+    def run_stop(
+        self,
+        step_index: int,
+        modified_files: list[str],
+        ran_tests_after_edit: bool,
+        assistant_text: str = "",
+    ) -> str | None:
         for fn in self._stop:
-            res = fn(step_index, modified_files, ran_tests_after_edit)
+            try:
+                res = fn(step_index, modified_files, ran_tests_after_edit, assistant_text)
+            except TypeError:
+                res = fn(step_index, modified_files, ran_tests_after_edit)
             if res is not None and res.force_continue_prompt:
                 return res.force_continue_prompt
         return None
@@ -193,7 +240,12 @@ class LoopGuardState:
 def make_stop_verification_hook(max_nudges: int = 1) -> StopHook:
     nudges_used = 0
 
-    def _stop(_step_index: int, modified_files: list[str], ran_tests_after_edit: bool) -> HookOutcome | None:
+    def _stop(
+        _step_index: int,
+        modified_files: list[str],
+        ran_tests_after_edit: bool,
+        assistant_text: str = "",
+    ) -> HookOutcome | None:
         nonlocal nudges_used
         if modified_files and not ran_tests_after_edit and nudges_used < max_nudges:
             nudges_used += 1
@@ -201,6 +253,14 @@ def make_stop_verification_hook(max_nudges: int = 1) -> StopHook:
                 force_continue_prompt=(
                     "You modified source files without running tests afterward. "
                     "Please call `run_tests` to verify your fix before finishing."
+                )
+            )
+        if not ran_tests_after_edit and is_premature_narration(assistant_text) and nudges_used < max_nudges:
+            nudges_used += 1
+            return HookOutcome(
+                force_continue_prompt=(
+                    "You described your next inspection or edit step without invoking any tool. "
+                    "Please emit the actual tool call(s) now instead of only narrating your plan."
                 )
             )
         return None

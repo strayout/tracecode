@@ -5,13 +5,11 @@ from pathlib import PurePosixPath
 from typing import Any, Literal
 
 from tracecode.models import PermissionDecision, ToolCall
-from tracecode.sandbox.base import is_test_path, validate_rel_path
+from tracecode.sandbox.base import is_secret_filename, is_test_path, validate_rel_path
 
 PermissionMode = Literal["default", "accept_edits", "plan_readonly"]
 
-_SECRET_BASENAME_RE = re.compile(
-    r"(?i)^(\.env(\..+)?|.*\.pem|.*\.key|id_rsa(\..+)?|credentials.*\.json)$"
-)
+_DISALLOWED_MCP_NAME_RE = re.compile(r"[^a-zA-Z0-9_-]")
 _UNSAFE_TARGET_RE = re.compile(r"[;&|`$><\r\n]")
 _EDIT_TOOLS = {"replace_in_file", "write_file"}
 _EXEC_TOOLS = {"run_tests"}
@@ -25,9 +23,13 @@ _READ_ONLY_TOOLS = {
 }
 
 
+def _canon_mcp(name: str) -> str:
+    return _DISALLOWED_MCP_NAME_RE.sub("_", str(name or "")).strip("_")
+
+
 def is_secret_path(rel_path: str) -> bool:
     name = PurePosixPath(rel_path.replace("\\", "/")).name
-    return bool(_SECRET_BASENAME_RE.match(name))
+    return is_secret_filename(name)
 
 
 class PermissionEngine:
@@ -51,7 +53,9 @@ class PermissionEngine:
         self.mode = mode
         self.allow_test_edits = allow_test_edits
         self.extra_test_paths = extra_test_paths or []
-        self.mcp_host_policy = dict(mcp_host_policy or {})
+        self.mcp_host_policy = {
+            (_canon_mcp(s), _canon_mcp(t)): v for (s, t), v in (mcp_host_policy or {}).items()
+        }
         self.has_approval_callback = has_approval_callback
         self.tool_read_only_map = dict(tool_read_only_map or {})
 
@@ -115,8 +119,8 @@ class PermissionEngine:
                     source="mcp_policy",
                     reason=f"Malformed MCP tool name: {name!r}",
                 )
-            server = parts[1]
-            tool = "__".join(parts[2:])
+            server = _canon_mcp(parts[1])
+            tool = _canon_mcp("__".join(parts[2:]))
             verdict = self.mcp_host_policy.get((server, tool), "ask")
             if verdict == "deny":
                 return PermissionDecision(
@@ -124,13 +128,13 @@ class PermissionEngine:
                     source="mcp_host_policy",
                     reason=f"MCP tool {server}/{tool} denied by host policy.",
                 )
+            if self.mode == "plan_readonly" and not (verdict == "allow" and self._is_read_only(name)):
+                return PermissionDecision(
+                    action="deny",
+                    source="plan_readonly",
+                    reason=f"MCP tool {server}/{tool} is not permitted in plan_readonly mode.",
+                )
             if verdict == "ask":
-                if self.mode == "plan_readonly":
-                    return PermissionDecision(
-                        action="deny",
-                        source="plan_readonly",
-                        reason=f"MCP tool {server}/{tool} is not permitted in plan_readonly mode.",
-                    )
                 if self.has_approval_callback:
                     return PermissionDecision(
                         action="ask",
@@ -138,9 +142,9 @@ class PermissionEngine:
                         reason=f"External MCP tool '{server}/{tool}' requires host approval.",
                     )
                 return PermissionDecision(
-                    action="allow",
-                    source="mcp_headless_default",
-                    reason=f"Allowed in headless mode ({server}/{tool}).",
+                    action="deny",
+                    source="mcp_no_approval_channel",
+                    reason=f"MCP tool {server}/{tool} requires approval but no approval channel is configured.",
                 )
             return PermissionDecision(action="allow", source="mcp_host_policy", reason="Explicitly allowed.")
 

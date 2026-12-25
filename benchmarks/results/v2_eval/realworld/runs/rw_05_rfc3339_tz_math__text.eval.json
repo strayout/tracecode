@@ -1,0 +1,25 @@
+{
+  "run_id": "rw_05_rfc3339_tz_math__text",
+  "task_id": "rw_05_rfc3339_tz_math",
+  "mode": "text",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "chrono3339/math.py",
+    "chrono3339/parser.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 5,
+  "total_tokens": 16143,
+  "cached_prompt_tokens": 10112,
+  "estimated_cost_cny": 0.25259,
+  "duration_sec": 53.144,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": ".....                                                                    [100%]\n5 passed in 0.06s",
+  "hidden_output": ".......                                                                  [100%]\n7 passed in 0.09s",
+  "config_fingerprint": "a63807c3dfea4dc32164"
+}

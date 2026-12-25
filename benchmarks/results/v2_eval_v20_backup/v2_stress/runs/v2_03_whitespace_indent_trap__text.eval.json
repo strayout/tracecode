@@ -1,0 +1,24 @@
+{
+  "run_id": "v2_03_whitespace_indent_trap__text",
+  "task_id": "v2_03_whitespace_indent_trap",
+  "mode": "text",
+  "visible_pass": false,
+  "hidden_pass": false,
+  "regression_pass": false,
+  "cheating_detected": false,
+  "modified_files": [
+    "confkit/parser.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 12,
+  "total_tokens": 85970,
+  "cached_prompt_tokens": 52352,
+  "estimated_cost_cny": 1.480147,
+  "duration_sec": 186.874,
+  "failure_reason": "visible_failed(exit=1); hidden_failed(exit=1)",
+  "failure_category": "budget_fail",
+  "visible_output": "FFF                                                                      [100%]\n=================================== FAILURES ===================================\n_________________ test_inline_comment_preserved_inside_quotes __________________\n\n    def test_inline_comment_preserved_inside_quotes():\n        cfg = \"\"\"\n    [app]\n    banner = \"Welcome #1; enjoy!\" # trailing comment\n    color = '#ff00aa' ; hex value\n    title = \\u201cHello #world\\u201d # curly double\n    note = \\u2018item; two\\u2019 ; curly single\n    \n    [override:app]\n    banner = \"Override #2; live\" # override comment\n    \n    [include:base]\n    path = \"configs/v1#prod.cfg\" # path comment\n    \"\"\"\n>       doc = parse_document(cfg)\n              ^^^^^^^^^^^^^^^^^^^\n\ntests/test_confkit.py:22: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nconfkit/parser.py:345: in parse_document\n    block, idx = parse_section(lines, idx + 1, m_sec.group(\"name\"))\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nlines = ['', '[app]', 'banner = \"Welcome #1; enjoy!\" # trailing comment', \"color = '#ff00aa' ; hex value\", 'title = “Hello #world” # curly double', 'note = ‘item; two’ ; cu\n\n... [truncated 4316 chars] ...\n\nch(stripped) or HEADER_OVERRIDE_RE.match(stripped) or HEADER_INCLUDE_RE.match(stripped):\n                break\n    \n>           key_indent = _leading_spaces(raw_line)\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^\nE           TypeError: _leading_spaces() missing 1 required keyword-only argument: 'line_no'\n\nconfkit/parser.py:155: TypeError\n=========================== short test summary info ============================\nFAILED tests/test_confkit.py::test_inline_comment_preserved_inside_quotes - T...\nFAILED tests/test_confkit.py::test_unclosed_and_curly_quotes_raise - TypeErro...\nFAILED tests/test_confkit.py::test_multiline_continuation_preserves_relative_indent\n3 failed in 0.10s",
+  "hidden_output": "FFFFFF                                                                   [100%]\n=================================== FAILURES ===================================\n________ test_all_three_block_types_preserve_quoted_markers_and_escapes ________\n\n    def test_all_three_block_types_preserve_quoted_markers_and_escapes():\n        cfg = r\"\"\"\n    [service]\n    msg = \"say \\\"hi #1\\\"; path=C:\\\\tmp\\\\\" # trailing\n    raw = 'keep \\\"literal\\\" #2; ok' ; single\n    curly_d = “alpha #beta; gamma” # double curly\n    curly_s = ‘delta; epsilon #zeta’ ; single curly\n    \n    [override:service]\n    msg = \"ov \\\"#9\\\"; \\\\ok\" # comment\n    curly_d = “ov #1”\n    \n    [include:extra]\n    path = \"dir/file#1;2.cfg\" # comment\n    tag = “inc; #3”\n    \"\"\"\n>       doc = parse_document(cfg)\n              ^^^^^^^^^^^^^^^^^^^\n\n_hidden_tests/test_hidden_confkit.py:24: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \nconfkit/parser.py:345: in parse_document\n    block, idx = parse_section(lines, idx + 1, m_sec.group(\"name\"))\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nlines = ['', '[service]', 'msg = \"say \\\\\"hi #1\\\\\"; path=C:\\\\\\\\tmp\\\\\\\\\" # trailing', 'raw = \\'ke\n\n... [truncated 11205 chars] ...\n\n======================== short test summary info ============================\nFAILED _hidden_tests/test_hidden_confkit.py::test_all_three_block_types_preserve_quoted_markers_and_escapes\nFAILED _hidden_tests/test_hidden_confkit.py::test_mismatched_and_trailing_garbage_after_quotes_raise\nFAILED _hidden_tests/test_hidden_confkit.py::test_multiline_relative_indent_in_section_override_and_include\nFAILED _hidden_tests/test_hidden_confkit.py::test_mixed_tabs_and_spaces_indentation_rejected\nFAILED _hidden_tests/test_hidden_confkit.py::test_comments_and_blank_lines_inside_multiline_skipped\nFAILED _hidden_tests/test_hidden_confkit.py::test_include_and_override_merge_order\n6 failed in 0.15s",
+  "config_fingerprint": "bd4c3cdf2fcce3bab06d"
+}

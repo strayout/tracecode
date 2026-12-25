@@ -1,0 +1,25 @@
+{
+  "run_id": "rw_01_url_header_parser__text",
+  "task_id": "rw_01_url_header_parser",
+  "mode": "text",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "nethttp/headers.py",
+    "nethttp/url.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 5,
+  "total_tokens": 26172,
+  "cached_prompt_tokens": 15360,
+  "estimated_cost_cny": 0.429149,
+  "duration_sec": 48.262,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "........                                                                 [100%]\n8 passed in 0.05s",
+  "hidden_output": "..........                                                               [100%]\n10 passed in 0.06s",
+  "config_fingerprint": "0c8a91e57bbe3c5886ee"
+}

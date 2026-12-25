@@ -148,7 +148,7 @@ def _add_text(
     return tb
 
 
-def _add_header(slide, kicker: str, title: str, page_num: str, total_label: str = "TraceCode v2.0") -> None:
+def _add_header(slide, kicker: str, title: str, page_num: str, total_label: str = "TraceCode v2.1") -> None:
     _set_bg(slide)
     _add_text(
         slide, MARGIN_X, Inches(0.42), Inches(9.2), Inches(0.32),
@@ -159,10 +159,10 @@ def _add_header(slide, kicker: str, title: str, page_num: str, total_label: str 
         f"{page_num}", font=FONT_NUM, size=11.5, color=MUTED, align=PP_ALIGN.RIGHT, name="!!pagenum",
     )
     _add_text(
-        slide, MARGIN_X, Inches(0.74), CONTENT_W, Inches(0.86),
-        title, font=FONT_TITLE, size=25.5, color=INK, bold=True, line_spacing=1.18,
+        slide, MARGIN_X, Inches(0.79), CONTENT_W, Inches(0.68),
+        title, font=FONT_TITLE, size=21.5, color=INK, bold=True, line_spacing=1.15,
     )
-    _add_line(slide, MARGIN_X, Inches(1.56), CONTENT_W, RULE, 0.9, name="!!header_rule")
+    _add_line(slide, MARGIN_X, Inches(1.52), CONTENT_W, RULE, 0.9, name="!!header_rule")
     # Footer
     _add_line(slide, MARGIN_X, Inches(6.98), CONTENT_W, RULE, 0.6, name="!!footer_rule")
     _add_text(
@@ -337,7 +337,7 @@ def _build_pdf_script(slides_script: list[dict[str, str]], out_pdf: Path) -> Non
         rightMargin=20 * mm,
         topMargin=18 * mm,
         bottomMargin=18 * mm,
-        title="TraceCode v2.0 答辩演说稿",
+        title="TraceCode v2.1 答辩演说稿",
     )
     st_title = ParagraphStyle("T", fontName=font_name, fontSize=20, leading=26, textColor="#1C1C1C", spaceAfter=6)
     st_sub = ParagraphStyle("Sub", fontName=font_name, fontSize=10.5, leading=15, textColor="#8A847A", spaceAfter=12)
@@ -346,7 +346,7 @@ def _build_pdf_script(slides_script: list[dict[str, str]], out_pdf: Path) -> Non
     st_meta = ParagraphStyle("M", fontName=font_name, fontSize=9.0, leading=13, textColor="#8A847A", spaceAfter=4)
 
     story = [
-        Paragraph("TraceCode v2.0 答辩演说稿（逐页对应版）", st_title),
+        Paragraph("TraceCode v2.1 答辩演说稿（逐页对应版）", st_title),
         Paragraph("项目定位：面向真实软件工程任务的高可靠、低成本、可验证编程 Agent 运行时与评测平台 ｜ 预计总时长：4 分 30 秒", st_sub),
         HRFlowable(width="100%", thickness=0.8, color="#D6CFC2"),
         Spacer(1, 6),
@@ -364,6 +364,7 @@ def main() -> int:
 
     s2 = _load_json(ROOT / "benchmarks" / "results" / "slice2" / "summary.json")
     v2 = _load_json(ROOT / "benchmarks" / "results" / "v2_eval" / "summary.json")
+    delta = _load_json(ROOT / "benchmarks" / "results" / "v2_eval" / "v20_vs_v21_delta.json")
     bs = _load_json(ROOT / "benchmarks" / "results" / "backend_stress.json")
     oh = _load_json(ROOT / "benchmarks" / "results" / "real_project_demo" / "apply_rollback_proof.json")
 
@@ -387,14 +388,14 @@ def main() -> int:
     _set_bg(sl, BG)
     _add_rect(sl, Inches(0), Inches(0), Inches(0.24), SLIDE_H, GREEN)
     _add_text(sl, Inches(0.95), Inches(1.45), Inches(10), Inches(0.4), "课程期末项目 · 选项二（Agent 系统项目）  |  2026 秋", font=FONT_BODY, size=12, color=GREEN, bold=True)
-    _add_text(sl, Inches(0.95), Inches(2.05), Inches(11.4), Inches(1.35), "TraceCode v2.0", font=FONT_NUM, size=62, color=INK, bold=True)
+    _add_text(sl, Inches(0.95), Inches(2.05), Inches(11.4), Inches(1.35), "TraceCode v2.1", font=FONT_NUM, size=62, color=INK, bold=True)
     _add_text(sl, Inches(0.95), Inches(3.25), Inches(11.2), Inches(1.0), "面向真实软件工程任务的高可靠、\n低成本、可验证编程 Agent 运行时与评测平台", font=FONT_TITLE, size=28, color=INK, line_spacing=1.3)
     _add_line(sl, Inches(0.95), Inches(4.85), Inches(6.0), RULE, 1.0)
     _add_text(sl, Inches(0.95), Inches(5.12), Inches(10.5), Inches(0.95),
               "汇报人：轩李巍（厦门大学 计算机科学与技术）\n技术栈：Python · FastAPI · MySQL 8 · Redis 7 Streams · Docker · stdio MCP · React 19 · Tauri 2",
               font=FONT_BODY, size=13, color=BODY, line_spacing=1.55)
-    reg_note(sl, "01", "封面：TraceCode v2.0", "15 秒", "自然开场",
-             "各位老师好，我汇报的项目是 TraceCode v2.0——一个面向真实软件工程任务的高可靠、低成本、可验证编程 Agent 运行时与评测平台。它不是调用现成框架拼起来的对话机器人，而是纯 Python 从零手写的 Agent 执行内核、Docker 防作弊评测系统、MySQL 与 Redis 生产控制面，以及可导入真实本地项目的桌面工作台。")
+    reg_note(sl, "01", "封面：TraceCode v2.1", "15 秒", "自然开场",
+             "各位老师好，我汇报的项目是 TraceCode v2.1——一个面向真实软件工程任务的高可靠、低成本、可验证编程 Agent 运行时与评测平台。它不是调用现成框架拼起来的对话机器人，而是纯 Python 从零手写的 Agent 执行内核、Docker 防作弊评测系统、MySQL 与 Redis 生产控制面，以及可导入真实本地项目的桌面工作台。")
 
     # ── P2 Problem Statement ──────────────────────────────────
     sl = prs.slides.add_slide(blank)
@@ -408,7 +409,7 @@ def main() -> int:
         cx = MARGIN_X + Inches(i * 4.08)
         _add_line(sl, cx, Inches(2.25), Inches(3.55), col, 2.2)
         _add_text(sl, cx, Inches(2.46), Inches(3.55), Inches(0.35), tag, font=FONT_NUM, size=13, color=col, bold=True)
-        _add_text(sl, cx, Inches(2.86), Inches(3.55), Inches(0.65), head, font=FONT_TITLE, size=18.5, color=INK, bold=True)
+        _add_text(sl, cx, Inches(2.86), Inches(3.55), Inches(0.65), head, font=FONT_TITLE, size=16.0, color=INK, bold=True)
         _add_text(sl, cx, Inches(3.62), Inches(3.55), Inches(1.5), desc, font=FONT_BODY, size=13.2, color=BODY, line_spacing=1.55)
     _add_line(sl, MARGIN_X, Inches(5.35), CONTENT_W, RULE, 0.8)
     _add_text(sl, MARGIN_X, Inches(5.55), CONTENT_W, Inches(0.85),
@@ -433,7 +434,7 @@ def main() -> int:
         _add_rect(sl, MARGIN_X, ly, Inches(1.85), Inches(0.66), col)
         _add_text(sl, MARGIN_X, ly, Inches(1.85), Inches(0.66), lbl, font=FONT_TITLE, size=14.5, color=WHITE, bold=True, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
         _add_rect(sl, MARGIN_X + Inches(2.0), ly, Inches(9.83), Inches(0.66), WHITE, RULE, 0.75)
-        _add_text(sl, MARGIN_X + Inches(2.22), ly, Inches(9.4), Inches(0.66), txt, font=FONT_BODY, size=12.6, color=INK, valign=MSO_ANCHOR.MIDDLE)
+        _add_text(sl, MARGIN_X + Inches(2.22), ly, Inches(9.4), Inches(0.66), txt, font=FONT_BODY, size=11.4, color=INK, valign=MSO_ANCHOR.MIDDLE)
     _add_footnote(sl, "关键取舍：核心循环不依赖 LangChain/LangGraph，保持白盒可控；所有敏感密钥仅留宿主侧，绝不进入沙箱容器。")
     reg_note(sl, "03", "五层解耦架构", "25 秒", "顺着从上到下讲清分层",
              "整个系统分五层，但只维护一套核心代码。最上层是 CLI、React 三栏网页控制台和 Tauri 2 桌面客户端；第二层是 FastAPI 加 MySQL 8 与 Redis 7 Streams 的控制面；第三层是纯 Python 手写的 AgentRuntime；第四层是内置工具和 stdio MCP 外部扩展；最底层是断网只读的 Docker 沙箱和双阶段防作弊评测器。")
@@ -457,7 +458,7 @@ def main() -> int:
         _add_line(sl, mx, my, Inches(3.55), GREEN if idx < 5 else INK, 1.8)
         _add_text(sl, mx, my + Inches(0.14), Inches(0.65), Inches(0.42), num, font=FONT_NUM, size=18, color=GREEN, bold=True)
         _add_text(sl, mx + Inches(0.58), my + Inches(0.15), Inches(2.97), Inches(0.45), mtitle, font=FONT_TITLE, size=15.0, color=INK, bold=True)
-        _add_text(sl, mx, my + Inches(0.68), Inches(3.55), Inches(1.32), mdesc, font=FONT_BODY, size=11.9, color=BODY, line_spacing=1.50)
+        _add_text(sl, mx, my + Inches(0.68), Inches(3.55), Inches(1.32), mdesc, font=FONT_BODY, size=11.1, color=BODY, line_spacing=1.48)
     _add_footnote(sl, "参考源：本地 MIT 开源仓库 D:\\cc-code（s03/s04/s08/s14、mini_claude 与可观测性/编辑策略设计），全部改写为纯 Python 并补齐单测。")
     reg_note(sl, "04", "6 大运行时机制", "25 秒", "重点强调前三项",
              "核心运行时里最关键的是这六个机制：L1 到 L4 四级压缩保证长输出不丢信息、不爆窗口；ReadFileState 用 SHA-256 强制先读后改，杜绝盲改和脏写；同轮只读工具并发批处理，显著缩短 WSL2 Docker 下的读取延迟。另外三项把权限和 Hooks 从主循环拆离，并把耗时与缓存命中率做成逐步骤可观测。")
@@ -551,7 +552,7 @@ def main() -> int:
               "根因：REPEATABLE READ 下对不存在的 run_id 先执行 DELETE FROM tc_steps WHERE run_id=? 获取了间隙锁（Gap Lock），随后多事务同时 INSERT 相互等待插入意向锁。\n"
               "修复：仅在覆盖更新已有 run_id 时执行 DELETE，新插入直接 INSERT，并叠加有限次 1213/1205 退避重试 → 复测 40/40 零死锁通过。",
               font=FONT_BODY, size=12.0, color=BODY, line_spacing=1.46)
-    _add_footnote(sl, "数据来源：benchmarks/results/backend_stress.json（WSL2 真实 MySQL 8.0 + Redis 7-alpine 容器实测）。无外部中间件时自动回退 SQLite + InMemory。")
+    _add_footnote(sl, "数据来源：benchmarks/results/backend_stress.json（WSL2 真实 MySQL 8.0 + Redis 7-alpine 压测：含仓储级 50 并发幂等、XRANGE 补发与检查点存取往返）。")
     reg_note(sl, "07", "MySQL/Redis 压测与 InnoDB 1213 死锁修复", "30 秒", "这是后端面试亮点",
              "控制面接入了真实的 MySQL 8 和 Redis 7 Streams。50 并发幂等风暴下只创建 1 次、49 次去重；Redis Streams 在第 75 条断开后精准补发 125 条，百分之百无损。最值得一提的是，10 并发压测时我们当场抓出了 MySQL InnoDB 1213 间隙锁死锁，定位到是空 DELETE 触发的，改成仅更新时删除后彻底清零。")
 
@@ -568,47 +569,49 @@ def main() -> int:
     reg_note(sl, "08", "Slice 2 三模式消融实验", "25 秒", "体现实验诚实度",
              "第一组 36 次真实实验对比了单轮、多轮文本和加 AST 三种模式。多轮自修复拿到 12/12 满分，但 AST 在中小仓库里反而多了 10.9% 的 Token。我们没有隐藏这个负结果，而是用数据说明了：在 500 行以下的仓库里，文本搜索加 read_file 已经够用，AST 更适合大仓库跨文件符号导航。")
 
-    # ── P9 V2 Stress Suite (v1_legacy vs V2) ──────────────────
+    # ── P9 V2 Stress Suite (v1_legacy vs V2.1) ──────────────────
     sl = prs.slides.add_slide(blank)
-    _add_header(sl, "08 · 对照实验二（V2 压力套件）", "引入 4 级压缩、先读后改与只读并发后，V2 在真实压力任务上的量化表现", "09")
+    _add_header(sl, "08 · 对照实验二（V2.0 → V2.1 压力套件）", "工具感知 L1 Offload 根治误压缩后，V2.1 满分通过且较 V2.0 降耗 29.1%", "09")
     if "v2_stress" in charts:
         sl.shapes.add_picture(str(charts["v2_stress"]), MARGIN_X + Inches(0.35), Inches(1.88), width=Inches(11.1))
     ss = v2.get("suites", {}).get("v2_stress", {}).get("by_mode", {})
     v1d = ss.get("v1_legacy", {})
     v2d = ss.get("text", {})
+    sd = delta.get("suites", {}).get("v2_stress", {})
+    sd20 = sd.get("v20_text", {})
+    sd_pct = sd.get("delta", {}).get("total_tokens_pct", 0.0)
     _add_text(sl, MARGIN_X, Inches(5.78), CONTENT_W, Inches(0.75),
-              f"对比明细：V1 Legacy（无 L1–L4 / 串行工具 / 无 ReadFileState）通过 {v1d.get('regression_pass_count',0)}/{v1d.get('tasks_total',6)}，"
-              f"触发压缩 {v1d.get('compaction_count',0)} 次，并发节省 0 ms；\n"
-              f"TraceCode V2 通过 {v2d.get('regression_pass_count',0)}/{v2d.get('tasks_total',6)}，"
-              f"触发压缩 {v2d.get('compaction_count',0)} 次，并发批处理 {v2d.get('parallel_batches',0)} 次累计节省 {v2d.get('parallel_saved_ms',0)/1000:.2f}s，"
-              f"缓存命中率 {v2d.get('cache_hit_rate',0)*100:.1f}%。",
-              font=FONT_BODY, size=12.4, color=BODY, line_spacing=1.48)
-    _add_footnote(sl, "数据来源：benchmarks/results/v2_eval/summary.json（6 题含 40KB 日志爆炸、6 模块并行探索、缩进陷阱、1133 行查询引擎与 OpenHarmony RAG 蒸馏题）。")
-    reg_note(sl, "09", "V2 压力套件前后对比", "25 秒", "衔接外部基线",
-             "第二组我们在 6 道高压力任务上对比了 V1 旧内核和 V2 新内核，覆盖 4 万字符日志爆炸、6 模块并行读取、缩进陷阱和 1100 行查询引擎。V2 通过只读并发显著省下工具等待时间，并真实统计了缓存命中率和压缩事件。")
+              f"迭代闭环：V2.0 对 read_file 也做 6K 压缩导致 5/6（v2_03 耗尽预算，{sd20.get('read_artifact_calls',8)} 次冗余 read_artifact）。"
+              f"V2.1 将分页读取上限提至 18K 后：{v2d.get('regression_pass_count',6)}/{v2d.get('tasks_total',6)}（较 V2.0 {sd_pct:+.1f}% tok，冗余 read_artifact 清零），"
+              f"较 V1（{v1d.get('total_tokens',0):,} tok）省 {((v2d.get('total_tokens',0)-v1d.get('total_tokens',0))/max(v1d.get('total_tokens',1),1)*100):+.1f}%，并行省 {v2d.get('parallel_saved_ms',0)/1000:.2f}s。",
+              font=FONT_BODY, size=11.8, color=BODY, line_spacing=1.46)
+    _add_footnote(sl, "数据来源：benchmarks/results/v2_eval/summary.json 与 v20_vs_v21_delta.json（6 题含 40KB 日志、6 模块并发、缩进陷阱、1133 行查询引擎与 RAG 蒸馏题）。")
+    reg_note(sl, "09", "V2.0→V2.1 压力套件前后对比", "25 秒", "重点讲清数据驱动的根因优化",
+             "第二组最能体现工程迭代能力：V2.0 初跑压力题时只有 5/6，比 V1 还多耗了 Token。我们查 trace 发现，6K 的 L1 压缩误伤了已经分页的 read_file，引发反复 read_artifact 往返。V2.1 改为按工具差异化限流后，v2_03 直接从失败变通过，全套件 6/6，总 Token 较 V2.0 降了 29.1%，较 V1 也省了 12.9%。")
 
-    # ── P10 Real-World OSS vs mini-SWE-agent ──────────────────
+    # ── P10 Real-World OSS vs mini-SWE-agent-style ────────────
     sl = prs.slides.add_slide(blank)
-    _add_header(sl, "09 · 对照实验三（外部基线）", "8 类真实开源缺陷同条件对决：TraceCode V2 正面对比 mini-SWE-agent", "10")
+    _add_header(sl, "09 · 对照实验三（外部基线）", "8 类真实开源缺陷同条件对决：TraceCode V2.1 8/8 vs mini-SWE-agent 风格 6/8", "10")
     if "realworld" in charts:
         sl.shapes.add_picture(str(charts["realworld"]), MARGIN_X + Inches(0.25), Inches(1.88), width=Inches(11.35))
     sr = v2.get("suites", {}).get("realworld", {}).get("by_mode", {})
     msd = sr.get("miniswe", {})
     tcd = sr.get("text", {})
+    rd_pct = delta.get("suites", {}).get("realworld", {}).get("delta", {}).get("total_tokens_pct", 0.0)
     _add_text(sl, MARGIN_X, Inches(5.78), CONTENT_W, Inches(0.75),
-              f"同模型（{v2.get('model','gpt-6.3-astra')}）、同容器、同预算公平评测：mini-SWE-agent（单 bash）通过 {msd.get('regression_pass_count',0)}/{msd.get('tasks_total',8)}，平均 {msd.get('avg_steps',0):.2f} 步、{msd.get('avg_tokens',0)/1000:.1f}k tok（¥{msd.get('total_cost_cny',0):.2f}）；\n"
-              f"TraceCode V2 通过 {tcd.get('regression_pass_count',0)}/{tcd.get('tasks_total',8)}，平均 {tcd.get('avg_steps',0):.2f} 步、{tcd.get('avg_tokens',0)/1000:.1f}k tok（¥{tcd.get('total_cost_cny',0):.2f}），并发累计节省 {tcd.get('parallel_saved_ms',0)/1000:.2f}s。",
-              font=FONT_BODY, size=12.4, color=BODY, line_spacing=1.48)
-    _add_footnote(sl, "8 题对应真实开源缺陷类别：URL/IPv6、CLI 环境变量优先级、模板作用域/XSS、SemVer、RFC3339 时区、Schema 强转、WSGI 路由、DAG 调度。")
-    reg_note(sl, "10", "TraceCode V2 vs mini-SWE-agent", "25 秒", "凸显性价比与稳定性",
-             "第三组我们复现了极简的 mini-SWE-agent 单 bash 基线，在完全相同的断网 Docker 和预算下对比 8 类真实开源缺陷。大家可以看到两者在通过率、步数和 Token 成本上的直观差距——结构化工具和编辑保护带来了更可控的交互效率和成本表现。")
+              f"同模型（{v2.get('model','gpt-6.3-astra')}）、同容器、同预算：mini-SWE-agent-style（单 bash，不含压缩/Hook）通过 {msd.get('regression_pass_count',0)}/{msd.get('tasks_total',8)}，均 {msd.get('avg_steps',0):.2f} 步、{msd.get('avg_tokens',0)/1000:.1f}k tok（¥{msd.get('total_cost_cny',0):.2f}）；\n"
+              f"TraceCode V2.1 通过 {tcd.get('regression_pass_count',0)}/{tcd.get('tasks_total',8)}，均 {tcd.get('avg_steps',0):.2f} 步、{tcd.get('avg_tokens',0)/1000:.1f}k tok（¥{tcd.get('total_cost_cny',0):.2f}，较 V2.0 {rd_pct:+.1f}%），并行省 {tcd.get('parallel_saved_ms',0)/1000:.2f}s。",
+              font=FONT_BODY, size=11.8, color=BODY, line_spacing=1.46)
+    _add_footnote(sl, "口径说明：8 题全量估算成本 ¥11.45（含 v2_stress 共 28 次运行）。Stop Hook 已通过单测验证，rw_01 最终通过轨迹未触发 Hook，故不夸大其因果归因。")
+    reg_note(sl, "10", "TraceCode V2.1 vs mini-SWE-agent-style", "25 秒", "凸显实测优势与学术诚实",
+             "第三组我们复现了极简的 mini-SWE-agent 风格单 bash 基线，在相同断网 Docker 和预算下跑了 8 类真实开源缺陷。TraceCode V2.1 拿到 8/8，较 V2.0 省了 23.9% Token，并发省下 47.4 秒。我们也如实披露：两条单 bash 失败是模型提前无工具停止，且 Stop Hook 仅做了单测验证，不作过度因果归因。")
 
     # ── P11 OpenHarmony RAG Real-Project Demo ─────────────────
     sl = prs.slides.add_slide(blank)
     _add_header(sl, "10 · 真实项目实战", "直接操刀自己的 OpenHarmony RAG 仓库，完成改动、验测与字节级回滚", "11")
     oh_img = SCREENSHOT_DIR / "workbench.png"
     if oh_img.is_file():
-        sl.shapes.add_picture(str(oh_img), MARGIN_X, Inches(1.88), width=Inches(7.75))
+        sl.shapes.add_picture(str(oh_img), MARGIN_X, Inches(1.88), width=Inches(7.25))
     else:
         _add_rect(sl, MARGIN_X, Inches(1.92), Inches(7.75), Inches(4.35), SURFACE, RULE)
         _add_text(sl, MARGIN_X, Inches(3.8), Inches(7.75), Inches(0.5), "（Workbench 实时三栏工作台截图占位）", align=PP_ALIGN.CENTER, color=MUTED)
@@ -636,13 +639,13 @@ def main() -> int:
     shot_a = SCREENSHOT_DIR / "ablation.png"
     shot_r = SCREENSHOT_DIR / "replay.png"
     if shot_r.is_file():
-        sl.shapes.add_picture(str(shot_r), MARGIN_X, Inches(1.92), width=Inches(5.72))
+        sl.shapes.add_picture(str(shot_r), MARGIN_X, Inches(1.88), width=Inches(5.45))
     if shot_a.is_file():
-        sl.shapes.add_picture(str(shot_a), Inches(6.85), Inches(1.92), width=Inches(5.72))
-    _add_text(sl, MARGIN_X, Inches(5.32), Inches(5.72), Inches(0.95),
-              "白盒轨迹回放（ReplayTab）\n逐步骤展示思考、工具入参/输出、LLM/工具/审批耗时条、并发节省与压缩事件。", font=FONT_BODY, size=11.6, color=BODY, line_spacing=1.45)
-    _add_text(sl, Inches(6.85), Inches(5.32), Inches(5.72), Inches(0.95),
-              "消融实验大盘 + 桌面封装\nvite-plugin-singlefile 打包单文件离线 HTML；Tauri 2 内置 PyInstaller Sidecar，启动即拉起控制面并支持原生选目录。", font=FONT_BODY, size=11.6, color=BODY, line_spacing=1.45)
+        sl.shapes.add_picture(str(shot_a), Inches(6.95), Inches(1.88), width=Inches(5.45))
+    _add_text(sl, MARGIN_X, Inches(5.52), Inches(5.45), Inches(0.95),
+              "白盒轨迹回放（ReplayTab）\n逐步骤展示思考、工具入参/输出、LLM/工具/审批耗时条、并发节省与压缩事件。", font=FONT_BODY, size=11.3, color=BODY, line_spacing=1.45)
+    _add_text(sl, Inches(6.95), Inches(5.52), Inches(5.45), Inches(0.95),
+              "消融实验大盘 + 桌面封装\nvite-plugin-singlefile 打包单文件离线 HTML；Tauri 2 内置 PyInstaller Sidecar，启动即拉起控制面并支持原生选目录。", font=FONT_BODY, size=11.3, color=BODY, line_spacing=1.45)
     _add_footnote(sl, "安全性：前端 0 外部 CDN/JS/CSS 依赖、0 dangerouslySetInnerHTML；切换 Tab 不中断活跃 SSE 与 HITL 审批状态。")
     reg_note(sl, "12", "展示站与 Tauri 2 桌面端", "15 秒", "衔接工程质量保障",
              "产品交付上，同一套 React 19 前端既能打包成双击即开的零依赖单文件离线网站，也能接上 FastAPI 实时控制面，还被我们用 Tauri 2 加 PyInstaller Sidecar 封装成了原生的 Windows 桌面应用。")
@@ -654,7 +657,7 @@ def main() -> int:
         ("Audit #1 · Slice 1", "18 项问题全部清零", "修复 Git 退出码静默失真、CRLF/二进制补丁回放、Token 超限先于工具判定、Responses API 顺序与 Diff 伪造。"),
         ("Audit #2 · Slice 2", "72 份 JSON 零差异", "逐项核对 36 次真实实验数据零偏差、零密钥泄漏；修正 task_04 失败归因与 AST 输入增量口径。"),
         ("Audit #3 · Slice 3", "4 HIGH 全修 + 原子流", "绑定 approval_id 杜绝重放串单、锁定服务端沙箱后端、原子化 stream_end 与容错种子加载。"),
-        ("Audit #4 · v2.0 终审", "全量回归 + 密钥扫描", "覆盖 v2 运行时、MCP、MySQL 死锁修复、Workspace 回滚、Tauri 桌面配置与最终交付包零密钥泄漏扫描。"),
+        ("Audit #4 · v2.1 终审", "H1–H7 全修 + 56/56 指纹", "复算 28 组数据零误差；修复恢复提权、MCP 策略、路径/回滚冲突、.env* 排除、target_root 绑定、取消竞态与 Tauri 路由。"),
     ]
     for i, (ph, verd, desc) in enumerate(audits):
         ay = Inches(2.02 + i * 1.12)

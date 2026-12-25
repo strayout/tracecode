@@ -37,20 +37,30 @@ EXCLUDED_DIRS = frozenset(
     }
 )
 
+EXCLUDED_DIRS_LOWER = frozenset(d.lower() for d in EXCLUDED_DIRS)
+
 _EXCLUDED_SECRET_RE = re.compile(
-    r"(?i)^(\.env(\..+)?|.*\.pem|.*\.key|id_rsa(\..+)?|credentials.*\.json)$"
+    r"(?i)^(\.env.*|.*\.pem|.*\.key|id_rsa(\..+)?|credentials.*\.json)$"
 )
+_ALLOWED_ENV_TEMPLATES = frozenset({".env.example", ".env.sample", ".env.template"})
 
 MAX_PACKAGED_FILE_BYTES = 5 * 1024 * 1024  # 5 MB safety limit per file
+
+
+def is_secret_filename(name: str) -> bool:
+    low = name.lower()
+    if low in _ALLOWED_ENV_TEMPLATES:
+        return False
+    return bool(_EXCLUDED_SECRET_RE.match(name))
 
 
 def should_exclude_path(rel_path: str | PurePosixPath) -> bool:
     """Return True if a relative path belongs to excluded build/venv/git/backup dirs or secrets."""
     posix = rel_path.as_posix() if isinstance(rel_path, PurePosixPath) else str(rel_path).replace("\\", "/")
     parts = PurePosixPath(posix).parts
-    if any(p in EXCLUDED_DIRS for p in parts):
+    if any(p.lower() in EXCLUDED_DIRS_LOWER for p in parts):
         return True
-    if parts and _EXCLUDED_SECRET_RE.match(parts[-1]):
+    if parts and is_secret_filename(parts[-1]):
         return True
     return False
 

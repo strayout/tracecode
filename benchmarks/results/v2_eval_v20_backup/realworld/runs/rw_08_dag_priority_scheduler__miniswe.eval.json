@@ -1,0 +1,25 @@
+{
+  "run_id": "rw_08_dag_priority_scheduler__miniswe",
+  "task_id": "rw_08_dag_priority_scheduler",
+  "mode": "miniswe",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "dagsched/graph.py",
+    "dagsched/scheduler.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 5,
+  "total_tokens": 13319,
+  "cached_prompt_tokens": 4992,
+  "estimated_cost_cny": 0.27383,
+  "duration_sec": 88.424,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "....                                                                     [100%]\n4 passed in 0.02s",
+  "hidden_output": "......                                                                   [100%]\n6 passed in 0.04s",
+  "config_fingerprint": "c8a0d80c551cb8b44982"
+}

@@ -1,0 +1,25 @@
+{
+  "run_id": "v2_01_noisy_log_parser__text",
+  "task_id": "v2_01_noisy_log_parser",
+  "mode": "text",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "logpipe/parser.py",
+    "logpipe/timestamps.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 5,
+  "total_tokens": 21675,
+  "cached_prompt_tokens": 14080,
+  "estimated_cost_cny": 0.337824,
+  "duration_sec": 46.922,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "....                                                                     [100%]\n4 passed in 0.04s",
+  "hidden_output": ".......                                                                  [100%]\n7 passed in 0.05s",
+  "config_fingerprint": "ead4a0d9786a78ed27a4"
+}

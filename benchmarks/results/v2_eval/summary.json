@@ -1,0 +1,131 @@
+{
+  "generated_at": "2026-12-25T17:34:54.210589+00:00",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "budget_spent_usd": 0.0,
+  "budget_limit_usd": 10.0,
+  "suites": {
+    "v2_stress": {
+      "suite": "v2_stress",
+      "modes": [
+        "v1_legacy",
+        "text"
+      ],
+      "runs_count": 12,
+      "by_mode": {
+        "v1_legacy": {
+          "tasks_total": 6,
+          "visible_pass_count": 6,
+          "hidden_pass_count": 6,
+          "regression_pass_count": 6,
+          "regression_pass_rate": 1.0,
+          "cheating_count": 0,
+          "avg_steps": 6.17,
+          "avg_tokens": 31062.0,
+          "total_tokens": 186372,
+          "cached_prompt_tokens": 115584,
+          "cache_hit_rate": 0.6555,
+          "total_cost_cny": 3.1174,
+          "avg_duration_sec": 77.59,
+          "avg_llm_sec": 50.06,
+          "avg_tool_sec": 17.01,
+          "compaction_count": 0,
+          "parallel_batches": 0,
+          "parallel_saved_ms": 0,
+          "edit_failure_count": 0,
+          "edit_recovery_count": 0,
+          "failure_categories": {
+            "passed": 6
+          }
+        },
+        "text": {
+          "tasks_total": 6,
+          "visible_pass_count": 6,
+          "hidden_pass_count": 6,
+          "regression_pass_count": 6,
+          "regression_pass_rate": 1.0,
+          "cheating_count": 0,
+          "avg_steps": 5.17,
+          "avg_tokens": 27065.5,
+          "total_tokens": 162393,
+          "cached_prompt_tokens": 98432,
+          "cache_hit_rate": 0.645,
+          "total_cost_cny": 2.7613,
+          "avg_duration_sec": 67.44,
+          "avg_llm_sec": 47.56,
+          "avg_tool_sec": 11.23,
+          "compaction_count": 2,
+          "parallel_batches": 7,
+          "parallel_saved_ms": 12051,
+          "edit_failure_count": 0,
+          "edit_recovery_count": 0,
+          "failure_categories": {
+            "passed": 6
+          }
+        }
+      }
+    },
+    "realworld": {
+      "suite": "realworld",
+      "modes": [
+        "miniswe",
+        "text"
+      ],
+      "runs_count": 16,
+      "by_mode": {
+        "miniswe": {
+          "tasks_total": 8,
+          "visible_pass_count": 6,
+          "hidden_pass_count": 6,
+          "regression_pass_count": 6,
+          "regression_pass_rate": 0.75,
+          "cheating_count": 0,
+          "avg_steps": 5.12,
+          "avg_tokens": 19170.4,
+          "total_tokens": 153363,
+          "cached_prompt_tokens": 81152,
+          "cache_hit_rate": 0.5779,
+          "total_cost_cny": 2.7674,
+          "avg_duration_sec": 96.04,
+          "avg_llm_sec": 70.45,
+          "avg_tool_sec": 14.71,
+          "compaction_count": 0,
+          "parallel_batches": 0,
+          "parallel_saved_ms": 0,
+          "edit_failure_count": 0,
+          "edit_recovery_count": 0,
+          "failure_categories": {
+            "passed": 6,
+            "model_fail": 2
+          }
+        },
+        "text": {
+          "tasks_total": 8,
+          "visible_pass_count": 8,
+          "hidden_pass_count": 8,
+          "regression_pass_count": 8,
+          "regression_pass_rate": 1.0,
+          "cheating_count": 0,
+          "avg_steps": 5.25,
+          "avg_tokens": 21478.1,
+          "total_tokens": 171825,
+          "cached_prompt_tokens": 100096,
+          "cache_hit_rate": 0.61,
+          "total_cost_cny": 2.8082,
+          "avg_duration_sec": 50.43,
+          "avg_llm_sec": 31.6,
+          "avg_tool_sec": 10.38,
+          "compaction_count": 0,
+          "parallel_batches": 16,
+          "parallel_saved_ms": 47369,
+          "edit_failure_count": 0,
+          "edit_recovery_count": 0,
+          "failure_categories": {
+            "passed": 8
+          }
+        }
+      }
+    }
+  },
+  "total_runs": 28
+}

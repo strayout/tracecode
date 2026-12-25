@@ -300,3 +300,26 @@ def test_tool_aware_l1_offload_limits(tmp_path: Path):
         assert "line_179" in res_ra.output
     finally:
         sb.cleanup()
+
+
+def test_premature_narration_stop_hook_nudges_once(tmp_path: Path):
+    """V2.1: step-1 narration-only turn gets nudged to invoke tools; completion text exits immediately."""
+    task = load_task(TASK1_DIR)
+    llm = MockLLMClient(
+        responses=[
+            LLMResponse(text="I'll inspect the implementation and tests first.", tool_calls=[]),
+            LLMResponse(tool_calls=[ToolCall(id="r1", name="read_file", arguments={"path": "scheduler/intervals.py"})]),
+            LLMResponse(text="done", tool_calls=[]),
+        ]
+    )
+    sb = LocalTempSandbox()
+    try:
+        sb.prepare_workspace(task.repo_dir, "v21-narr")
+        tr = AgentRuntime(llm, max_steps=6, verify_before_stop=True, artifacts_dir=tmp_path / "a", transcripts_dir=tmp_path / "t").run(task, sb)
+    finally:
+        sb.cleanup()
+    assert tr.status == RunStatus.COMPLETED
+    assert len(tr.steps) == 3
+    assert tr.steps[0].guardrail_event == "stop_verification_nudge"
+    assert tr.steps[1].tool_calls and tr.steps[1].tool_calls[0].name == "read_file"
+    assert tr.steps[2].guardrail_event is None

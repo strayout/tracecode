@@ -364,6 +364,7 @@ def run_task_mode(
                 context_char_budget=settings.context_char_budget,
                 cmd_timeout_sec=settings.cmd_timeout_sec,
                 enable_v2_features=True,
+                verify_before_stop=True,
                 artifacts_dir=settings.artifacts_dir,
                 transcripts_dir=settings.transcripts_dir,
             )

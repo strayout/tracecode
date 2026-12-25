@@ -1,0 +1,303 @@
+{
+  "run_id": "v2_01_noisy_log_parser__text",
+  "task_id": "v2_01_noisy_log_parser",
+  "mode": "text",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_7e03e3c55442867c48a17cbcb0967337",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 260,
+            "path": "logpipe/timestamps.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_f0262ea80caf6a57620d7cc52fd5734c",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 360,
+            "path": "logpipe/parser.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_24a8d2aa8132d8883176a3e5dac3b816",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 420,
+            "path": "tests/test_logpipe.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_7e03e3c55442867c48a17cbcb0967337",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: logpipe/timestamps.py (lines 1-68 of 68)\n1: \"\"\"ISO-8601 timestamp parsing and UTC conversion utilities.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from datetime import datetime, timedelta, timezone\n6: import re\n7: \n8: ISO_TS_RE = re.compile(\n9:     r\"^(?P<year>\\d{4})-(?P<month>\\d{2})-(?P<day>\\d{2})\"\n10:     r\"[T ](?P<hour>\\d{2}):(?P<minute>\\d{2}):(?P<second>\\d{2})\"\n11:     r\"(?:\\.(?P<frac>\\d{1,6}))?\"\n12:     r\"(?P<tz>Z|z|[+-]\\d{2}:?\\d{2})?$\"\n13: )\n14: \n15: \n16: def parse_iso_timestamp(value: str) -> datetime:\n17:     \"\"\"Parse an ISO-8601 timestamp string and normalize it to timezone-aware UTC.\"\"\"\n18:     text = value.strip()\n19:     match = ISO_TS_RE.match(text)\n20:     if not match:\n21:         raise ValueError(f\"Unsupported ISO-8601 timestamp: {value!r}\")\n22: \n23:     year = int(match.group(\"year\"))\n24:     month = int(match.group(\"month\"))\n25:     day = int(match.group(\"day\"))\n26:     hour = int(match.group(\"hour\"))\n27:     minute = int(match.group(\"minute\"))\n28:     second = int(match.group(\"second\"))\n29: \n30:     frac = match.group(\"frac\") or \"\"\n31:     microsecond = int(frac.ljust(6, \"0\")) if frac else 0\n32: \n33:     tz_text = match.group(\"tz\") or \"Z\"\n34:     naive_dt = datetime(year, month, day, hour, minute, second, microsecond)\n35: \n36:     if tz_text in (\"Z\", \"z\"):\n37:         return naive_dt.replace(tzinfo=timezone.utc)\n38: \n39:     sign = 1 if tz_text[0] == \"+\" else -1\n40:     digits = tz_text[1:].replace(\":\", \"\")\n41:     tz_hours = int(digits[:2])\n42:     tz_minutes = int(digits[2:4])\n43:     if tz_hours > 23 or tz_minutes > 59:\n44:         raise ValueError(f\"Invalid timezone offset in timestamp: {value!r}\")\n45: \n46:     offset_delta = timedelta(seconds=sign * (tz_hours * 3600 + tz_minutes * 60))\n47:     utc_dt = (naive_dt + offset_delta).replace(tzinfo=timezone.utc)\n48:     return utc_dt\n49: \n50: \n51: def to_epoch_ms(dt: datetime) -> int:\n52:     \"\"\"Convert a datetime to integer UTC epoch milliseconds.\"\"\"\n53:     if dt.tzinfo is None:\n54:         utc_dt = dt.replace(tzinfo=timezone.utc)\n55:     else:\n56:         utc_dt = dt.astimezone(timezone.utc)\n57:     epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)\n58:     delta = utc_dt - epoch\n59:     return (delta.days * 86_400 + delta.seconds) * 1000 + delta.microseconds // 1000\n60: \n61: \n62: def format_utc_iso(dt: datetime) -> str:\n63:     \"\"\"Format a datetime as canonical UTC ISO-8601 with trailing Z.\"\"\"\n64:     utc_dt = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)\n65:     if utc_dt.microsecond:\n66:         ms = utc_dt.microsecond // 1000\n67:         return utc_dt.strftime(\"%Y-%m-%dT%H:%M:%S\") + f\".{ms:03d}Z\"\n68:     return utc_dt.strftime(\"%Y-%m-%dT%H:%M:%SZ\")",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 469,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_f0262ea80caf6a57620d7cc52fd5734c",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: logpipe/parser.py (lines 1-120 of 120)\n1: \"\"\"Streaming parser for structured log lines with multiline stack traces.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import re\n6: from typing import Iterable\n7: \n8: from logpipe.models import LogEvent\n9: from logpipe.timestamps import parse_iso_timestamp, to_epoch_ms\n10: \n11: HEADER_RE = re.compile(\n12:     r\"^(?P<ts>\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|z|[+-]\\d{2}:?\\d{2})?)\"\n13:     r\"\\s+(?P<level>TRACE|DEBUG|INFO|WARN|WARNING|ERROR|CRITICAL|FATAL)\"\n14:     r\"\\s+\\[(?P<service>[^\\]]+)\\]\"\n15:     r\"\\s*(?P<message>.*)$\"\n16: )\n17: \n18: CONTINUATION_PREFIXES = (\n19:     \"Traceback (most recent call last):\",\n20:     \"Caused by:\",\n21:     \"File \",\n22:     \"at \",\n23:     \"... \",\n24: )\n25: \n26: LEVEL_NORMALIZATION = {\n27:     \"WARNING\": \"WARN\",\n28:     \"FATAL\": \"CRITICAL\",\n29: }\n30: \n31: \n32: def _is_continuation_line(line: str) -> bool:\n33:     \"\"\"Return True if a raw log line looks like a stack trace continuation.\"\"\"\n34:     if not line:\n35:         return False\n36:     if line[0] in (\" \", \"\\t\"):\n37:         return True\n38:     stripped = line.lstrip()\n39:     return any(stripped.startswith(prefix) for prefix in CONTINUATION_PREFIXES)\n40: \n41: \n42: class LogStreamParser:\n43:     \"\"\"Incremental line parser that attaches multiline tracebacks to headers.\"\"\"\n44: \n45:     def __init__(self, strict: bool = False) -> None:\n46:         self.strict = strict\n47:         self._current_header: dict[str, object] | None = None\n48:         self._continuation_lines: list[str] = []\n49:         self._line_counter = 0\n50: \n51:     def _build_event(self, header: dict[str, object], extra_lines: list[str]) -> LogEvent:\n52:         raw_ts = str(header[\"raw_ts\"])\n53:         dt_utc = parse_iso_timestamp(raw_ts)\n54:         level_raw = str(header[\"level\"]).upper()\n55:         level = LEVEL_NORMALIZATION.get(level_raw, level_raw)\n56:         return LogEvent(\n57:             timestamp_utc=dt_utc,\n58:             epoch_ms=to_epoch_ms(dt_utc),\n59:             level=level,\n60:             service=str(header[\"service\"]).strip(),\n61:             message=str(header[\"message\"]).rstrip(\"\\r\\n\"),\n62:             raw_timestamp=raw_ts,\n63:             traceback=\"\\n\".join(extra_lines),\n64:             line_no=int(header[\"line_no\"]),\n65:         )\n66: \n67:     def feed(self, raw_line: str) -> list[LogEvent]:\n68:         \"\"\"Consume a single line and emit any completed LogEvent instances.\"\"\"\n69:         self._line_counter += 1\n70:         line = raw_line.rstrip(\"\\r\\n\")\n71:         if not line.strip():\n72:             return []\n73: \n74:         match = HEADER_RE.match(line)\n75:         if match:\n76:             emitted: list[LogEvent] = []\n77:             if self._current_header is not None:\n78:                 emitted.append(self._build_event(self._current_header, self._continuation_lines))\n79:             self._current_header = {\n80:                 \"raw_ts\": match.group(\"ts\"),\n81:                 \"level\": match.group(\"level\"),\n82:                 \"service\": match.group(\"service\"),\n83:                 \"message\": match.group(\"message\"),\n84:                 \"line_no\": self._line_counter,\n85:             }\n86:             self._continuation_lines = []\n87:             return emitted\n88: \n89:         if self._current_header is not None and _is_continuation_line(line):\n90:             self._continuation_lines.append(line)\n91:             return []\n92: \n93:         if self._current_header is not None and line.strip():\n94:             # Allow final exception summary lines such as \"ValueError: bad payload\".\n95:             if re.match(r\"^[A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception)\\b\", line.strip()):\n96:                 self._continuation_lines.append(line)\n97:                 return []\n98: \n99:         if self.strict:\n100:             raise ValueError(f\"Unrecognized log line {self._line_counter}: {line!r}\")\n101:         return []\n102: \n103:     def flush(self) -> list[LogEvent]:\n104:         \"\"\"Flush any buffered event at end-of-stream.\"\"\"\n105:         if self._current_header is None:\n106:             return []\n107:         header = self._current_header\n108:         self._current_header = None\n109:         self._continuation_lines = []\n110:         return [self._build_event(header, self._continuation_lines)]\n111: \n112: \n113: def parse_lines(lines: Iterable[str], strict: bool = False) -> list[LogEvent]:\n114:     \"\"\"Parse an iterable of raw log lines into normalized LogEvent records.\"\"\"\n115:     parser = LogStreamParser(strict=strict)\n116:     events: list[LogEvent] = []\n117:     for line in lines:\n118:         events.extend(parser.feed(line))\n119:     events.extend(parser.flush())\n120:     return events",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 438,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_24a8d2aa8132d8883176a3e5dac3b816",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: tests/test_logpipe.py (lines 1-97 of 97)\n1: \"\"\"Visible tests for logpipe (emits realistic high-volume log dumps on run).\"\"\"\n2: \n3: from logpipe import (\n4:     LogStreamParser,\n5:     format_utc_iso,\n6:     parse_and_aggregate,\n7:     parse_iso_timestamp,\n8:     parse_lines,\n9: )\n10: \n11: \n12: def _generate_noisy_production_logs() -> list[str]:\n13:     services = [\"auth-gw\", \"order-api\", \"billing-svc\", \"cache-proxy\", \"worker-pool\"]\n14:     lines: list[str] = []\n15:     # Emit ~20,000+ characters of realistic interleaved logs before the assertions.\n16:     for i in range(180):\n17:         svc = services[i % len(services)]\n18:         sec = i % 60\n19:         minute = (i // 60) % 60\n20:         tz = \"+08:00\" if i % 3 == 0 else (\"-05:00\" if i % 3 == 1 else \"Z\")\n21:         hour = 10 if tz == \"+08:00\" else (21 if tz == \"-05:00\" else 2)\n22:         level = \"WARN\" if i % 17 == 0 else \"INFO\"\n23:         payload = (\n24:             f\"request_id=req-{i:06d} trace_id=tr-{i * 97:08x} \"\n25:             f\"latency_ms={(i * 13) % 420} status=200 region=ap-east-1 \"\n26:             f\"cache={'HIT' if i % 2 == 0 else 'MISS'} bytes={1024 + (i * 37) % 4096}\"\n27:         )\n28:         date_str = \"2025-03-09\" if tz == \"-05:00\" else \"2025-03-10\"\n29:         lines.append(f\"{date_str}T{hour:02d}:{minute:02d}:{sec:02d}.{i % 1000:03d}{tz} {level} [{svc}] {payload}\")\n30:     lines.extend(\n31:         [\n32:             \"2025-03-10T10:05:00+08:00 ERROR [billing-svc] payment timeout on shard-3\",\n33:             \"Traceback (most recent call last):\",\n34:             '  File \"/srv/billing/charge.py\", line 142, in submit',\n35:             \"    resp = gateway.send(payload, timeout=2.0)\",\n36:             \"TimeoutError: upstream gateway did not reply within 2000ms\",\n37:         ]\n38:     )\n39:     return lines\n40: \n41: \n42: def test_timezone_offset_normalization():\n43:     dt_plus = parse_iso_timestamp(\"2025-03-10T10:00:00+08:00\")\n44:     dt_minus = parse_iso_timestamp(\"2025-03-10T10:00:00-05:00\")\n45:     dt_z = parse_iso_timestamp(\"2025-03-10T02:00:00Z\")\n46: \n47:     print(\"=== DEBUG TRACE: timestamp normalization ===\")\n48:     for i in range(60):\n49:         print(\n50:             f\"[diag] sample={i:03d} svc=auth-gw \"\n51:             f\"raw=2025-03-10T10:{i:02d}:00+08:00 expected=2025-03-10T02:{i:02d}:00Z \"\n52:             f\"status=checking payload=abcdefghijklmnopqrstuvwxyz0123456789\"\n53:         )\n54:     assert format_utc_iso(dt_plus) == \"2025-03-10T02:00:00Z\"\n55:     assert format_utc_iso(dt_minus) == \"2025-03-10T15:00:00Z\"\n56:     assert dt_plus == dt_z\n57: \n58: \n59: def test_noisy_stream_preserves_eof_traceback_and_utc_order():\n60:     logs = _generate_noisy_production_logs()\n61:     dump = \"\\n\".join(logs)\n62:     print(f\"=== CAPTURED RAW LOG STREAM ({len(dump)} bytes) ===\")\n63:     print(dump)\n64: \n65:     report = parse_and_aggregate(logs)\n66:     last = report.ordered_events[-1]\n67:     assert last.service == \"billing-svc\"\n68:     assert \"Traceback (most recent call last):\" in last.traceback\n69:     assert \"TimeoutError: upstream gateway\" in last.traceback\n70:     assert report.events_with_traceback == 1\n71:     assert report.last_event_utc == \"2025-03-10T02:05:00Z\"\n72: \n73: \n74: def test_streaming_flush_idempotent():\n75:     parser = LogStreamParser()\n76:     assert parser.feed(\"2025-03-10T08:00:00+08:00 ERROR [api] crash\") == []\n77:     assert parser.feed(\"  at handler.py:19\") == []\n78:     flushed = parser.flush()\n79:     assert len(flushed) == 1\n80:     assert flushed[0].traceback == \"  at handler.py:19\"\n81:     assert format_utc_iso(flushed[0].timestamp_utc) == \"2025-03-10T00:00:00Z\"\n82:     assert parser.flush() == []\n83: \n84: \n85: def test_mid_stream_traceback_preserved():\n86:     events = parse_lines(\n87:         [\n88:             \"2025-03-10T01:00:00Z ERROR [svc] boom\",\n89:             \"Traceback (most recent call last):\",\n90:             \"  File 'a.py', line 1, in <module>\",\n91:             \"RuntimeError: fail\",\n92:             \"2025-03-10T01:01:00Z INFO [svc] recovered\",\n93:         ]\n94:     )\n95:     assert len(events) == 2\n96:     assert \"RuntimeError: fail\" in events[0].traceback\n97:     assert events[1].traceback == \"\"",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 436,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1065,
+        "completion_tokens": 66,
+        "total_tokens": 1131,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 5391,
+      "llm_ms": 4921,
+      "tool_exec_ms": 469,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 874,
+      "context_chars": 2091,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 2,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_ccc0398bcffbc0bb1646b35fa8f817e2",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    offset_delta = timedelta(seconds=sign * (tz_hours * 3600 + tz_minutes * 60))\n    utc_dt = (naive_dt - offset_delta).replace(tzinfo=timezone.utc)\n",
+            "old_text": "    offset_delta = timedelta(seconds=sign * (tz_hours * 3600 + tz_minutes * 60))\n    utc_dt = (naive_dt + offset_delta).replace(tzinfo=timezone.utc)\n",
+            "path": "logpipe/timestamps.py"
+          }
+        },
+        {
+          "id": "call_11805b9dabf0f7a247ed19365e4bdc03",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        header = self._current_header\n        continuation_lines = self._continuation_lines\n        self._current_header = None\n        self._continuation_lines = []\n        return [self._build_event(header, continuation_lines)]\n",
+            "old_text": "        header = self._current_header\n        self._current_header = None\n        self._continuation_lines = []\n        return [self._build_event(header, self._continuation_lines)]\n",
+            "path": "logpipe/parser.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_ccc0398bcffbc0bb1646b35fa8f817e2",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated logpipe/timestamps.py at line 46 (2 -> 2 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 703,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_11805b9dabf0f7a247ed19365e4bdc03",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated logpipe/parser.py at line 107 (4 -> 5 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 718,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 4703,
+        "completion_tokens": 228,
+        "total_tokens": 4931,
+        "cached_prompt_tokens": 1152,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 6061,
+      "llm_ms": 4625,
+      "tool_exec_ms": 1421,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 14266,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 3,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_7f8075e09b34eef624d7d6afa48b9a93",
+          "name": "run_tests",
+          "arguments": {
+            "target": "tests/test_logpipe.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_7f8075e09b34eef624d7d6afa48b9a93",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 3561ms | isolation=docker_wsl]\n....                                                                     [100%]\n4 passed in 0.04s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3561,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 4970,
+        "completion_tokens": 149,
+        "total_tokens": 5119,
+        "cached_prompt_tokens": 4096,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 14468,
+      "llm_ms": 10906,
+      "tool_exec_ms": 3561,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 15485,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 4,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_0ad2fe4a6a53415048127d9bd9346edf",
+          "name": "get_diff",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_0ad2fe4a6a53415048127d9bd9346edf",
+          "name": "get_diff",
+          "ok": true,
+          "output": "diff --git a/logpipe/parser.py b/logpipe/parser.py\nindex 8ed763d..b848288 100644\n--- a/logpipe/parser.py\n+++ b/logpipe/parser.py\n@@ -105,9 +105,10 @@ class LogStreamParser:\n         if self._current_header is None:\n             return []\n         header = self._current_header\n+        continuation_lines = self._continuation_lines\n         self._current_header = None\n         self._continuation_lines = []\n-        return [self._build_event(header, self._continuation_lines)]\n+        return [self._build_event(header, continuation_lines)]\n \n \n def parse_lines(lines: Iterable[str], strict: bool = False) -> list[LogEvent]:\ndiff --git a/logpipe/timestamps.py b/logpipe/timestamps.py\nindex fbd73d5..f2c37d3 100644\n--- a/logpipe/timestamps.py\n+++ b/logpipe/timestamps.py\n@@ -44,7 +44,7 @@ def parse_iso_timestamp(value: str) -> datetime:\n         raise ValueError(f\"Invalid timezone offset in timestamp: {value!r}\")\n \n     offset_delta = timedelta(seconds=sign * (tz_hours * 3600 + tz_minutes * 60))\n-    utc_dt = (naive_dt + offset_delta).replace(tzinfo=timezone.utc)\n+    utc_dt = (naive_dt - offset_delta).replace(tzinfo=timezone.utc)\n     return utc_dt\n \n \n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 390,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 5012,
+        "completion_tokens": 7,
+        "total_tokens": 5019,
+        "cached_prompt_tokens": 4352,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 8375,
+      "llm_ms": 7984,
+      "tool_exec_ms": 390,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 15777,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 5,
+      "thought": "Fixed both issues with minimal source changes.\n\n- `logpipe/timestamps.py`: corrected explicit timezone offset normalization to UTC by subtracting the signed offset, so `+08:00` maps 10:00 → 02:00Z and `-05:00` maps 10:00 → 15:00Z. Existing support for `Z`, naive timestamps, compact offsets, and fractional seconds remains intact.\n- `logpipe/parser.py`: preserved buffered continuation lines before clearing parser state during `flush()`, so EOF stack traces are emitted correctly. Repeated `flush()` calls remain idempotent.\n\nVerification: `tests/test_logpipe.py` passes completely: **4 passed**.",
+      "tool_calls": [],
+      "tool_results": [],
+      "usage": {
+        "prompt_tokens": 5330,
+        "completion_tokens": 145,
+        "total_tokens": 5475,
+        "cached_prompt_tokens": 4480,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 4296,
+      "llm_ms": 4296,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 17058,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    }
+  ],
+  "final_summary": "Fixed both issues with minimal source changes.\n\n- `logpipe/timestamps.py`: corrected explicit timezone offset normalization to UTC by subtracting the signed offset, so `+08:00` maps 10:00 → 02:00Z and `-05:00` maps 10:00 → 15:00Z. Existing support for `Z`, naive timestamps, compact offsets, and fractional seconds remains intact.\n- `logpipe/parser.py`: preserved buffered continuation lines before clearing parser state during `flush()`, so EOF stack traces are emitted correctly. Repeated `flush()` calls remain idempotent.\n\nVerification: `tests/test_logpipe.py` passes completely: **4 passed**.",
+  "patch_diff": "diff --git a/logpipe/parser.py b/logpipe/parser.py\nindex 8ed763d..b848288 100644\n--- a/logpipe/parser.py\n+++ b/logpipe/parser.py\n@@ -105,9 +105,10 @@ class LogStreamParser:\n         if self._current_header is None:\n             return []\n         header = self._current_header\n+        continuation_lines = self._continuation_lines\n         self._current_header = None\n         self._continuation_lines = []\n-        return [self._build_event(header, self._continuation_lines)]\n+        return [self._build_event(header, continuation_lines)]\n \n \n def parse_lines(lines: Iterable[str], strict: bool = False) -> list[LogEvent]:\ndiff --git a/logpipe/timestamps.py b/logpipe/timestamps.py\nindex fbd73d5..f2c37d3 100644\n--- a/logpipe/timestamps.py\n+++ b/logpipe/timestamps.py\n@@ -44,7 +44,7 @@ def parse_iso_timestamp(value: str) -> datetime:\n         raise ValueError(f\"Invalid timezone offset in timestamp: {value!r}\")\n \n     offset_delta = timedelta(seconds=sign * (tz_hours * 3600 + tz_minutes * 60))\n-    utc_dt = (naive_dt + offset_delta).replace(tzinfo=timezone.utc)\n+    utc_dt = (naive_dt - offset_delta).replace(tzinfo=timezone.utc)\n     return utc_dt\n \n \n",
+  "modified_files": [
+    "logpipe/parser.py",
+    "logpipe/timestamps.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 21080,
+    "completion_tokens": 595,
+    "total_tokens": 21675,
+    "cached_prompt_tokens": 14080,
+    "cache_creation_tokens": 0
+  },
+  "total_llm_ms": 32732,
+  "total_tool_exec_ms": 5841,
+  "total_approval_wait_ms": 0,
+  "compaction_count": 0,
+  "edit_failure_count": 0,
+  "edit_recovery_count": 0,
+  "workspace_type": "benchmark",
+  "source_repo_dir": null,
+  "session_id": null,
+  "parent_run_id": null,
+  "checkpoint_step": 4,
+  "config_fingerprint": "ead4a0d9786a78ed27a4",
+  "started_at": "2026-12-25T17:16:29.321510+00:00",
+  "finished_at": "2026-12-25T17:17:08.665455+00:00",
+  "stop_reason": "model_finished",
+  "error": null
+}

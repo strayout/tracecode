@@ -1,0 +1,25 @@
+{
+  "run_id": "rw_04_semver_specifiers__miniswe",
+  "task_id": "rw_04_semver_specifiers",
+  "mode": "miniswe",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "verkit/specifier.py",
+    "verkit/version.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 5,
+  "total_tokens": 16770,
+  "cached_prompt_tokens": 8576,
+  "estimated_cost_cny": 0.283133,
+  "duration_sec": 49.716,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": ".....                                                                    [100%]\n5 passed in 0.03s",
+  "hidden_output": "......                                                                   [100%]\n6 passed in 0.05s",
+  "config_fingerprint": "3be9bdf2537bd063aa8f"
+}

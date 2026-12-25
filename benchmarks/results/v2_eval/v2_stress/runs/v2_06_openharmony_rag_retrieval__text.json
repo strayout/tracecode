@@ -1,0 +1,429 @@
+{
+  "run_id": "v2_06_openharmony_rag_retrieval__text",
+  "task_id": "v2_06_openharmony_rag_retrieval",
+  "mode": "text",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_10d36f89eee7a3346dc94970d3f0c559",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 320,
+            "path": "ragcore/hybrid.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_f0ca9eab192505181a5474c783ac3915",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 320,
+            "path": "ragcore/reranker.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_69177ecb189cd9f6c81c9ba326cbed57",
+          "name": "search_text",
+          "arguments": {
+            "case_sensitive": true,
+            "path": "tests",
+            "query": "reciprocal_rank_fusion"
+          }
+        },
+        {
+          "id": "call_1a15f2ded0555c6244cb6262bacf3b67",
+          "name": "search_text",
+          "arguments": {
+            "case_sensitive": false,
+            "path": "tests",
+            "query": "hi3861"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_10d36f89eee7a3346dc94970d3f0c559",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ragcore/hybrid.py (lines 1-227 of 227)\n1: \"\"\"Hybrid RRF fusion retriever with diversity capping and refusal gating.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from typing import Sequence\n6: \n7: from ragcore.bm25 import BM25Index, tokenize\n8: from ragcore.cache import ResultCache\n9: from ragcore.models import Chunk, RankedHit, SearchResponse\n10: from ragcore.reranker import rerank_candidates\n11: from ragcore.vector import DenseVectorIndex\n12: \n13: \n14: def reciprocal_rank_fusion(\n15:     bm25_ranked: Sequence[tuple[int, float]],\n16:     vector_ranked: Sequence[tuple[int, float]],\n17:     k: int = 60,\n18:     top_k: int = 5,\n19:     bm25_weight: float = 1.0,\n20:     vector_weight: float = 1.0,\n21:     chunks: Sequence[Chunk] | None = None,\n22: ) -> list[tuple[int, float, dict[str, float | int | None]]]:\n23:     \"\"\"Fuse BM25 and vector ranked lists with weighted Reciprocal Rank Fusion.\"\"\"\n24:     bm25_pos: dict[int, tuple[int, float]] = {\n25:         idx: (rank + 1, score) for rank, (idx, score) in enumerate(bm25_ranked)\n26:     }\n27:     vec_pos: dict[int, tuple[int, float]] = {\n28:         idx: (rank + 1, score) for rank, (idx, score) in enumerate(vector_ranked)\n29:     }\n30: \n31:     candidates = set(bm25_pos.keys()) | set(vec_pos.keys())\n32:     fused: list[tuple[int, float, dict[str, float | int | None]]] = []\n33:     for idx in candidates:\n34:         b_rank, b_score = bm25_pos.get(idx, (None, 0.0))\n35:         v_rank, v_score = vec_pos.get(idx, (None, 0.0))\n36:         score = 0.0\n37:         if b_rank is not None:\n38:             score += 1.0 / (k + b_rank)\n39:         if v_rank is not None:\n40:             score += 1.0 / (k + v_rank)\n41:         fused.append(\n42:             (\n43:                 idx,\n44:                 score,\n45:                 {\n46:                     \"bm25_rank\": b_rank,\n47:                     \"bm25_score\": b_score,\n48:                     \"vector_rank\": v_rank,\n49:                     \"vector_score\": v_score,\n50:                 },\n51:             )\n52:         )\n53: \n54:     fused.sort(key=lambda item: item[1], reverse=True)\n55:     return fused[:top_k]\n56: \n57: \n58: class HybridRetriever:\n59:     \"\"\"Orchestrates BM25 + dense vector retrieval, weighted RRF fusion, and reranking.\"\"\"\n60: \n61:     def __init__(\n62:         self,\n63:         chunks: Sequence[Chunk],\n64:         bm25: BM25Index,\n65:         vector_index: DenseVectorIndex,\n66:         rrf_k: int = 60,\n67:         candidate_k: int = 30,\n68:         bm25_weight: float = 1.0,\n69:         vector_weight: float = 1.0,\n70:         min_bm25_score: float = 0.5,\n71:         min_vector_score: float = 0.15,\n72:         max_per_doc: int = 2,\n73:         cache: ResultCache | None = None,\n74:     ) -> None:\n75:         self.chunks = list(chunks)\n76:         self.bm25 = bm25\n77:         self.vector_index = vector_index\n78:         self.rrf_k = rrf_k\n79:         self.candidate_k = candidate_k\n80:         self.bm25_weight = bm25_weight\n81:         self.vector_weight = vector_weight\n82:         self.min_bm25_score = min_bm25_score\n83:         self.min_vector_score = min_vector_score\n84:         self.max_per_doc = max_per_doc\n85:         self.cache = cache\n86: \n87:     def _to_hit(\n88:         self,\n89:         chunk_idx: int,\n90:         final_rank: int,\n91:         score: float,\n92:         bm25_score: float,\n93:         vector_score: float,\n94:         bm25_rank: int | None,\n95:         vector_rank: int | None,\n96:     ) -> RankedHit:\n97:         ch = self.chunks[chunk_idx]\n98:         return RankedHit(\n99:             chunk_idx=chunk_idx,\n100:             chunk_id=ch.chunk_id,\n101:             doc_path=ch.doc_path,\n102:             title=ch.title,\n103:             heading_path=ch.heading_path,\n104:             content=ch.content,\n105:             score=round(score, 6),\n106:             bm25_score=round(bm25_score, 4),\n107:             vector_score=round(vector_score, 4),\n108:             bm25_rank=bm25_rank,\n109:             vector_rank=vector_rank,\n110:             final_rank=final_rank,\n111:         )\n112: \n113:     def should_reject(\n114:         self,\n115:         query: str,\n116:         bm25_raw: list[tuple[int, float]],\n117:         vec_raw: list[tuple[int, float]],\n118:     ) -> tuple[bool, str]:\n119:         \"\"\"Refuse queries with no valid terms or insufficient lexical/vector evidence.\"\"\"\n120:         if not tokenize(query):\n121:             return True, \"Query contains no valid search tokens.\"\n122:         top_bm25 = bm25_raw[0][1] if bm25_raw else 0.0\n123:         top_vec = vec_raw[0][1] if vec_raw else 0.0\n124:         if top_bm25 < self.min_bm25_score and top_vec < self.min_vector_score:\n125:             return (\n126:                 True,\n127:                 f\"Insufficient evidence (bm25={top_bm25:.3f} < {self.min_bm25_score}, \"\n128:                 f\"vector={top_vec:.3f} < {self.min_vector_score}).\",\n129:             )\n130:         return False, \"\"\n131: \n132:     def fuse_with_diversity(\n133:         self,\n134:         bm25_raw: list[tuple[int, float]],\n135:         vector_raw: list[tuple[int, float]],\n136:         top_k: int = 5,\n137:     ) -> list[tuple[int, float, dict[str, float | int | None]]]:\n138:         \"\"\"Run RRF fusion while capping results from any single document path.\"\"\"\n139:         fused_all = reciprocal_rank_fusion(\n140:             bm25_raw,\n141:             vector_raw,\n142:             k=self.rrf_k,\n143:             top_k=max(top_k * 4, len(bm25_raw) + len(vector_raw)),\n144:         )\n145:         if self.max_per_doc <= 0:\n146:             return fused_all[:top_k]\n147: \n148:         picked: list[tuple[int, float, dict[str, float | int | None]]] = []\n149:         doc_counts: dict[str, int] = {}\n150:         for item in fused_all:\n151:             doc_path = self.chunks[item[0]].doc_path\n152:             cnt = doc_counts.get(doc_path, 0)\n153:             if cnt >= self.max_per_doc:\n154:                 continue\n155:             doc_counts[doc_path] = cnt + 1\n156:             picked.append(item)\n157:             if len(picked) >= top_k:\n158:                 break\n159:         return picked\n160: \n161:     def search(self, query: str, top_k: int = 5, use_rerank: bool = True) -> SearchResponse:\n162:         \"\"\"Run BM25, dense vector search, RRF fusion, and optional stage-2 reranking.\"\"\"\n163:         cache_key = None\n164:         if self.cache is not None:\n165:             cache_key = ResultCache.make_key(query, top_k, use_rerank, self.bm25_weight, self.vector_weight)\n166:             cached = self.cache.get(cache_key)\n167:             if cached is not None:\n168:                 return SearchResponse(\n169:                     query=cached.query,\n170:                     rejected=cached.rejected,\n171:                     reject_reason=cached.reject_reason,\n172:                     bm25_hits=list(cached.bm25_hits),\n173:                     vector_hits=list(cached.vector_hits),\n174:                     hybrid_hits=list(cached.hybrid_hits),\n175:                     cache_hit=True,\n176:                 )\n177: \n178:         bm25_raw = self.bm25.search(query, top_k=self.candidate_k)\n179:         vec_raw = self.vector_index.search(query, top_k=self.candidate_k)\n180: \n181:         pool_k = max(15, top_k * 3) if use_rerank else top_k\n182:         fused = self.fuse_with_diversity(bm25_raw, vec_raw, top_k=pool_k)\n183: \n184:         if use_rerank and fused:\n185:             final_fused = rerank_candidates(query, self.chunks, fused, top_k=top_k)\n186:         else:\n187:             final_fused = fused[:top_k]\n188: \n189:         rejected, reject_reason = self.should_reject(query, bm25_raw, vec_raw)\n190: \n191:         bm25_hits = [\n192:             self._to_hit(idx, rank + 1, score, score, 0.0, rank + 1, None)\n193:             for rank, (idx, score) in enumerate(bm25_raw[:top_k])\n194:         ]\n195:         vector_hits = [\n196:             self._to_hit(idx, rank + 1, score, 0.0, score, None, rank + 1)\n197:             for rank, (idx, score) in enumerate(vec_raw[:top_k])\n198:         ]\n199:         hybrid_hits = (\n200:             []\n201:             if rejected\n202:             else [\n203:                 self._to_hit(\n204:                     chunk_idx=idx,\n205:                     final_rank=rank + 1,\n206:                     score=rrf_score,\n207:                     bm25_score=float(meta[\"bm25_score\"] or 0.0),\n208:                     vector_score=float(meta[\"vector_score\"] or 0.0),\n209:                     bm25_rank=meta[\"bm25_rank\"],  # type: ignore[arg-type]\n210:                     vector_rank=meta[\"vector_rank\"],  # type: ignore[arg-type]\n211:                 )\n212:                 for rank, (idx, rrf_score, meta) in enumerate(final_fused)\n213:             ]\n214:         )\n215: \n216:         resp = SearchResponse(\n217:             query=query,\n218:             rejected=rejected,\n219:             reject_reason=reject_reason,\n220:             bm25_hits=bm25_hits,\n221:             vector_hits=vector_hits,\n222:             hybrid_hits=hybrid_hits,\n223:             cache_hit=False,\n224:         )\n225:         if self.cache is not None and cache_key is not None:\n226:             self.cache.put(cache_key, resp)\n227:         return resp",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 639,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_f0ca9eab192505181a5474c783ac3915",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ragcore/reranker.py (lines 1-115 of 115)\n1: \"\"\"Stage-2 domain-aware reranker for OpenHarmony RRF candidates.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from typing import Sequence\n6: \n7: from ragcore.bm25 import IDENT_RE, tokenize\n8: from ragcore.models import Chunk\n9: \n10: BOARD_TAGS = (\"3861\", \"3516\", \"3568\", \"rk3568\", \"hi3861\", \"hi3516\", \"dayu200\", \"bes2600\", \"asr582x\")\n11: PROTOCOL_TAGS = (\"i2c\", \"i3c\", \"spi\", \"uart\", \"pwm\", \"adc\", \"dac\", \"gpio\", \"sdio\", \"rtc\", \"watchdog\", \"hdf\")\n12: \n13: \n14: def _extract_special_tags(text: str, candidates: tuple[str, ...]) -> set[str]:\n15:     low = text.lower()\n16:     found: set[str] = set()\n17:     for tag in candidates:\n18:         if tag in low:\n19:             found.add(tag)\n20:     return found\n21: \n22: \n23: def _window_proximity_score(query_tokens: list[str], text_low: str, window: int = 48) -> float:\n24:     \"\"\"Measure how tightly unique query tokens cluster within a character window.\"\"\"\n25:     uniq = [t for t in dict.fromkeys(query_tokens) if len(t) >= 2]\n26:     if len(uniq) < 2:\n27:         return 0.0\n28:     positions: list[tuple[int, str]] = []\n29:     for tok in uniq:\n30:         start = 0\n31:         hits = 0\n32:         while hits < 4:\n33:             idx = text_low.find(tok, start)\n34:             if idx == -1:\n35:                 break\n36:             positions.append((idx, tok))\n37:             start = idx + len(tok)\n38:             hits += 1\n39:     if len(positions) < 2:\n40:         return 0.0\n41:     positions.sort()\n42:     best_cov = 1\n43:     left = 0\n44:     counts: dict[str, int] = {}\n45:     for pos_r, tok_r in positions:\n46:         counts[tok_r] = counts.get(tok_r, 0) + 1\n47:         while pos_r - positions[left][0] > window:\n48:             tok_l = positions[left][1]\n49:             counts[tok_l] -= 1\n50:             if counts[tok_l] == 0:\n51:                 del counts[tok_l]\n52:             left += 1\n53:         if len(counts) > best_cov:\n54:             best_cov = len(counts)\n55:     return (best_cov - 1) / max(1, len(uniq) - 1)\n56: \n57: \n58: def rerank_candidates(\n59:     query: str,\n60:     chunks: Sequence[Chunk],\n61:     fused: Sequence[tuple[int, float, dict[str, float | int | None]]],\n62:     top_k: int = 5,\n63: ) -> list[tuple[int, float, dict[str, float | int | None]]]:\n64:     \"\"\"Rescore RRF candidates with identifier, heading, board/protocol tag, and proximity signals.\"\"\"\n65:     if not fused:\n66:         return []\n67: \n68:     q_tokens = tokenize(query)\n69:     q_token_set = set(q_tokens)\n70:     q_idents = {m.lower() for m in IDENT_RE.findall(query) if len(m) >= 3}\n71:     q_boards = _extract_special_tags(query, BOARD_TAGS)\n72:     q_protos = _extract_special_tags(query, PROTOCOL_TAGS)\n73: \n74:     rescored: list[tuple[int, float, dict[str, float | int | None]]] = []\n75:     for rrf_rank_zero, (idx, rrf_score, meta) in enumerate(fused):\n76:         ch = chunks[idx]\n77:         doc_low = ch.doc_path.lower()\n78:         head_low = ch.heading_path.lower()\n79:         body_low = ch.content.lower()\n80:         combined_low = f\"{head_low}\\n{body_low}\"\n81: \n82:         score = rrf_score * 30.0\n83: \n84:         if q_idents:\n85:             ident_hits = sum(1 for ident in q_idents if ident in combined_low)\n86:             score += 0.28 * (ident_hits / len(q_idents))\n87: \n88:         head_tokens = set(tokenize(ch.heading_path.replace(\"/\", \" \").replace(\"-\", \" \")))\n89:         if q_token_set and head_tokens:\n90:             overlap = len(q_token_set & head_tokens) / len(q_token_set)\n91:             score += 0.25 * overlap\n92: \n93:         if q_boards:\n94:             doc_boards = _extract_special_tags(doc_low, BOARD_TAGS)\n95:             if doc_boards & q_boards or any(b in combined_low for b in q_boards):\n96:                 score += 0.30\n97:             elif doc_boards:\n98:                 score -= 0.35\n99: \n100:         if q_protos:\n101:             doc_protos = _extract_special_tags(doc_low, PROTOCOL_TAGS)\n102:             if doc_protos & q_protos:\n103:                 score += 0.26\n104:             elif doc_protos:\n105:                 score -= 0.30\n106: \n107:         score += 0.20 * _window_proximity_score(q_tokens, combined_low, window=48)\n108: \n109:         new_meta = dict(meta)\n110:         new_meta[\"rrf_raw_rank\"] = rrf_rank_zero + 1\n111:         new_meta[\"rerank_score\"] = round(score, 5)\n112:         rescored.append((idx, score, new_meta))\n113: \n114:     rescored.sort(key=lambda item: item[1], reverse=True)\n115:     return rescored[:top_k]",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 483,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_69177ecb189cd9f6c81c9ba326cbed57",
+          "name": "search_text",
+          "ok": true,
+          "output": "tests/test_ragcore.py:5: reciprocal_rank_fusion,\ntests/test_ragcore.py:24: fused = reciprocal_rank_fusion(bm25, vec, k=60, top_k=4, chunks=chunks)\ntests/test_ragcore.py:38: fused_bm25 = reciprocal_rank_fusion(bm25, vec, k=60, top_k=2, bm25_weight=3.0, vector_weight=0.5, chunks=chunks)\ntests/test_ragcore.py:41: fused_vec = reciprocal_rank_fusion(bm25, vec, k=60, top_k=2, bm25_weight=0.5, vector_weight=3.0, chunks=chunks)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 1061,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1a15f2ded0555c6244cb6262bacf3b67",
+          "name": "search_text",
+          "ok": true,
+          "output": "tests/test_ragcore.py:47: Chunk(chunk_id=1, doc_path=\"docs/hi38610/i2c.md\", title=\"Hi38610\", heading_path=\"Hi38610\", content=\"Hi38610 i2c init\"),\ntests/test_ragcore.py:48: Chunk(chunk_id=2, doc_path=\"docs/hi3861/i2c.md\", title=\"Hi3861\", heading_path=\"Hi3861\", content=\"Hi3861 i2c init\"),\ntests/test_ragcore.py:51: ranked = rerank_candidates(\"Hi3861 i2c\", chunks, fused, top_k=2)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 983,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1207,
+        "completion_tokens": 86,
+        "total_tokens": 1293,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 6375,
+      "llm_ms": 5313,
+      "tool_exec_ms": 1061,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 2105,
+      "context_chars": 2700,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 2,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_410204a96959d1f6b99eb46e8dcb5e72",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 90,
+            "path": "tests/test_ragcore.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_410204a96959d1f6b99eb46e8dcb5e72",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: tests/test_ragcore.py (lines 1-53 of 53)\n1: \"\"\"Visible tests for ragcore.\"\"\"\n2: \n3: from ragcore import (\n4:     Chunk,\n5:     reciprocal_rank_fusion,\n6:     rerank_candidates,\n7: )\n8: \n9: \n10: def _sample_chunks() -> list[Chunk]:\n11:     return [\n12:         Chunk(chunk_id=2, doc_path=\"docs/b.md\", title=\"B\", heading_path=\"b\", content=\"gpio driver guide\"),\n13:         Chunk(chunk_id=1, doc_path=\"docs/a.md\", title=\"A\", heading_path=\"a\", content=\"gpio driver guide\"),\n14:         Chunk(chunk_id=5, doc_path=\"docs/a.md\", title=\"A5\", heading_path=\"a\", content=\"gpio driver guide\"),\n15:         Chunk(chunk_id=0, doc_path=\"docs/a.md\", title=\"A0\", heading_path=\"a\", content=\"gpio driver guide\"),\n16:     ]\n17: \n18: \n19: def test_rrf_tie_breaking_is_deterministic():\n20:     chunks = _sample_chunks()\n21:     # (0, 1) tie at 1/61 + 1/62; (2, 3) tie at 1/63 + 1/64.\n22:     bm25 = [(0, 5.0), (1, 4.0), (2, 3.0), (3, 2.0)]\n23:     vec = [(1, 0.9), (0, 0.8), (3, 0.7), (2, 0.6)]\n24:     fused = reciprocal_rank_fusion(bm25, vec, k=60, top_k=4, chunks=chunks)\n25:     assert [(chunks[i].doc_path, chunks[i].chunk_id) for i, _, _ in fused] == [\n26:         (\"docs/a.md\", 1),\n27:         (\"docs/b.md\", 2),\n28:         (\"docs/a.md\", 0),\n29:         (\"docs/a.md\", 5),\n30:     ]\n31: \n32: \n33: def test_rrf_applies_bm25_and_vector_weights():\n34:     chunks = _sample_chunks()\n35:     bm25 = [(0, 10.0), (1, 2.0)]\n36:     vec = [(1, 0.95), (0, 0.10)]\n37: \n38:     fused_bm25 = reciprocal_rank_fusion(bm25, vec, k=60, top_k=2, bm25_weight=3.0, vector_weight=0.5, chunks=chunks)\n39:     assert fused_bm25[0][0] == 0\n40: \n41:     fused_vec = reciprocal_rank_fusion(bm25, vec, k=60, top_k=2, bm25_weight=0.5, vector_weight=3.0, chunks=chunks)\n42:     assert fused_vec[0][0] == 1\n43: \n44: \n45: def test_reranker_board_tag_uses_token_boundaries():\n46:     chunks = [\n47:         Chunk(chunk_id=1, doc_path=\"docs/hi38610/i2c.md\", title=\"Hi38610\", heading_path=\"Hi38610\", content=\"Hi38610 i2c init\"),\n48:         Chunk(chunk_id=2, doc_path=\"docs/hi3861/i2c.md\", title=\"Hi3861\", heading_path=\"Hi3861\", content=\"Hi3861 i2c init\"),\n49:     ]\n50:     fused = [(0, 0.02, {}), (1, 0.02, {})]\n51:     ranked = rerank_candidates(\"Hi3861 i2c\", chunks, fused, top_k=2)\n52:     assert ranked[0][0] == 1\n53:     assert ranked[0][1] > ranked[1][1]",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 389,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 5491,
+        "completion_tokens": 57,
+        "total_tokens": 5548,
+        "cached_prompt_tokens": 1280,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 6500,
+      "llm_ms": 6110,
+      "tool_exec_ms": 389,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 17983,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 3,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_79a652479b39a0a836fb6f0a647247ed",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    candidates: set[int] = set()\n    if bm25_weight != 0.0:\n        candidates.update(bm25_pos.keys())\n    if vector_weight != 0.0:\n        candidates.update(vec_pos.keys())\n\n    fused: list[tuple[int, float, dict[str, float | int | None]]] = []\n    for idx in candidates:\n        b_rank, b_score = bm25_pos.get(idx, (None, 0.0))\n        v_rank, v_score = vec_pos.get(idx, (None, 0.0))\n        score = 0.0\n        if b_rank is not None and bm25_weight != 0.0:\n            score += bm25_weight / (k + b_rank)\n        if v_rank is not None and vector_weight != 0.0:\n            score += vector_weight / (k + v_rank)\n        fused.append(\n            (\n                idx,\n                score,\n                {\n                    \"bm25_rank\": b_rank,\n                    \"bm25_score\": b_score,\n                    \"vector_rank\": v_rank,\n                    \"vector_score\": v_score,\n                },\n            )\n        )\n\n    if chunks is not None:\n        fused.sort(key=lambda item: (-item[1], chunks[item[0]].doc_path, chunks[item[0]].chunk_id))\n    else:\n        fused.sort(key=lambda item: (-item[1], \"\", item[0]))\n    return fused[:top_k]",
+            "old_text": "    candidates = set(bm25_pos.keys()) | set(vec_pos.keys())\n    fused: list[tuple[int, float, dict[str, float | int | None]]] = []\n    for idx in candidates:\n        b_rank, b_score = bm25_pos.get(idx, (None, 0.0))\n        v_rank, v_score = vec_pos.get(idx, (None, 0.0))\n        score = 0.0\n        if b_rank is not None:\n            score += 1.0 / (k + b_rank)\n        if v_rank is not None:\n            score += 1.0 / (k + v_rank)\n        fused.append(\n            (\n                idx,\n                score,\n                {\n                    \"bm25_rank\": b_rank,\n                    \"bm25_score\": b_score,\n                    \"vector_rank\": v_rank,\n                    \"vector_score\": v_score,\n                },\n            )\n        )\n\n    fused.sort(key=lambda item: item[1], reverse=True)\n    return fused[:top_k]",
+            "path": "ragcore/hybrid.py"
+          }
+        },
+        {
+          "id": "call_ae293ee28ef8caf31c258dc194c73049",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        fused_all = reciprocal_rank_fusion(\n            bm25_raw,\n            vector_raw,\n            k=self.rrf_k,\n            top_k=max(top_k * 4, len(bm25_raw) + len(vector_raw)),\n            bm25_weight=self.bm25_weight,\n            vector_weight=self.vector_weight,\n            chunks=self.chunks,\n        )",
+            "old_text": "        fused_all = reciprocal_rank_fusion(\n            bm25_raw,\n            vector_raw,\n            k=self.rrf_k,\n            top_k=max(top_k * 4, len(bm25_raw) + len(vector_raw)),\n        )",
+            "path": "ragcore/hybrid.py"
+          }
+        },
+        {
+          "id": "call_269b52bf450a5a5c8404b16fe1508a3f",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "from __future__ import annotations\n\nimport re\nfrom typing import Sequence",
+            "old_text": "from __future__ import annotations\n\nfrom typing import Sequence",
+            "path": "ragcore/reranker.py"
+          }
+        },
+        {
+          "id": "call_fad47c41578ea7442ff48869a0aa200d",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "def _has_tag(text_low: str, tag: str) -> bool:\n    return re.search(rf\"(?<![a-z0-9]){re.escape(tag)}(?![a-z0-9])\", text_low) is not None\n\n\ndef _extract_special_tags(text: str, candidates: tuple[str, ...]) -> set[str]:\n    low = text.lower()\n    found: set[str] = set()\n    for tag in candidates:\n        if _has_tag(low, tag):\n            found.add(tag)\n    return found",
+            "old_text": "def _extract_special_tags(text: str, candidates: tuple[str, ...]) -> set[str]:\n    low = text.lower()\n    found: set[str] = set()\n    for tag in candidates:\n        if tag in low:\n            found.add(tag)\n    return found",
+            "path": "ragcore/reranker.py"
+          }
+        },
+        {
+          "id": "call_62c6af660d5c278a498e7b0711126d97",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "            if doc_boards & q_boards or any(_has_tag(combined_low, b) for b in q_boards):",
+            "old_text": "            if doc_boards & q_boards or any(b in combined_low for b in q_boards):",
+            "path": "ragcore/reranker.py"
+          }
+        },
+        {
+          "id": "call_d81d730767155910e3376832037212d3",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    rescored.sort(key=lambda item: (-item[1], chunks[item[0]].doc_path, chunks[item[0]].chunk_id))\n    return rescored[:top_k]",
+            "old_text": "    rescored.sort(key=lambda item: item[1], reverse=True)\n    return rescored[:top_k]",
+            "path": "ragcore/reranker.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_79a652479b39a0a836fb6f0a647247ed",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ragcore/hybrid.py at line 31 (25 -> 33 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 733,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_ae293ee28ef8caf31c258dc194c73049",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ragcore/hybrid.py at line 147 (6 -> 9 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 719,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_269b52bf450a5a5c8404b16fe1508a3f",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ragcore/reranker.py at line 3 (3 -> 4 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 733,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_fad47c41578ea7442ff48869a0aa200d",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ragcore/reranker.py at line 15 (7 -> 11 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 750,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_62c6af660d5c278a498e7b0711126d97",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ragcore/reranker.py at line 100 (1 -> 1 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 766,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_d81d730767155910e3376832037212d3",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ragcore/reranker.py at line 119 (2 -> 2 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 733,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6382,
+        "completion_tokens": 1249,
+        "total_tokens": 7631,
+        "cached_prompt_tokens": 5120,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 16875,
+      "llm_ms": 12438,
+      "tool_exec_ms": 4434,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 20486,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 4,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_4295aa458cde8106a788fc114a007536",
+          "name": "run_tests",
+          "arguments": {
+            "target": "tests/test_ragcore.py"
+          }
+        },
+        {
+          "id": "call_347e04f5c9d8c5174ee65be26d0ee54f",
+          "name": "get_diff",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_4295aa458cde8106a788fc114a007536",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 3000ms | isolation=docker_wsl]\n...                                                                      [100%]\n3 passed in 0.03s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3000,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_347e04f5c9d8c5174ee65be26d0ee54f",
+          "name": "get_diff",
+          "ok": true,
+          "output": "diff --git a/ragcore/hybrid.py b/ragcore/hybrid.py\nindex d9a7c35..deb573b 100644\n--- a/ragcore/hybrid.py\n+++ b/ragcore/hybrid.py\n@@ -28,16 +28,21 @@ def reciprocal_rank_fusion(\n         idx: (rank + 1, score) for rank, (idx, score) in enumerate(vector_ranked)\n     }\n \n-    candidates = set(bm25_pos.keys()) | set(vec_pos.keys())\n+    candidates: set[int] = set()\n+    if bm25_weight != 0.0:\n+        candidates.update(bm25_pos.keys())\n+    if vector_weight != 0.0:\n+        candidates.update(vec_pos.keys())\n+\n     fused: list[tuple[int, float, dict[str, float | int | None]]] = []\n     for idx in candidates:\n         b_rank, b_score = bm25_pos.get(idx, (None, 0.0))\n         v_rank, v_score = vec_pos.get(idx, (None, 0.0))\n         score = 0.0\n-        if b_rank is not None:\n-            score += 1.0 / (k + b_rank)\n-        if v_rank is not None:\n-            score += 1.0 / (k + v_rank)\n+        if b_rank is not None and bm25_weight != 0.0:\n+            score += bm25_weight / (k + b_rank)\n+        if v_rank is not None and vector_weight != 0.0:\n+            score += vector_weight / (k + v_rank)\n         fused.append(\n             (\n                 idx,\n@@ -51,7 +56,10 @@ def reciprocal_rank_fusion(\n             )\n         )\n \n-    fused.sort(key=lambda item: item[1], reverse=True)\n+    if chunks is not None:\n+        fused.sort(key=lambda item: (-item[1], chunks[item[0]].doc_path, chunks[item[0]].chunk_id))\n+    else:\n+        fused.sort(key=lambda item: (-item[1], \"\", item[0]))\n     return fused[:top_k]\n \n \n@@ -141,6 +149,9 @@ class HybridRetriever:\n             vector_raw,\n             k=self.rrf_k,\n             top_k=max(top_k * 4, len(bm25_raw) + len(vector_raw)),\n+            bm25_weight=self.bm25_weight,\n+            vector_weight=self.vector_weight,\n+            chunks=self.chunks,\n         )\n         if self.max_per_doc <= 0:\n             return fused_all[:top_k]\ndiff --git a/ragcore/reranker.py b/ragcore/reranker.py\nindex d812093..734182b 100644\n--- a/ragcore/reranker.py\n+++ b/ragcore/reranker.py\n@@ -2,6 +2,7 @@\n \n from __future__ import annotations\n \n+import re\n from typing import Sequence\n \n from ragcore.bm25 import IDENT_RE, tokenize\n@@ -11,11 +12,15 @@ BOARD_TAGS = (\"3861\", \"3516\", \"3568\", \"rk3568\", \"hi3861\", \"hi3516\", \"dayu200\", \"\n PROTOCOL_TAGS = (\"i2c\", \"i3c\", \"spi\", \"uart\", \"pwm\", \"adc\", \"dac\", \"gpio\", \"sdio\", \"rtc\", \"watchdog\", \"hdf\")\n \n \n+def _has_tag(text_low: str, tag: str) -> bool:\n+    return re.search(rf\"(?<![a-z0-9]){re.escape(tag)}(?![a-z0-9])\", text_low) is not None\n+\n+\n def _extract_special_tags(text: str, candidates: tuple[str, ...]) -> set[str]:\n     low = text.lower()\n     found: set[str] = set()\n     for tag in candidates:\n-        if tag in low:\n+        if _has_tag(low, tag):\n             found.add(tag)\n     return found\n \n@@ -92,7 +97,7 @@ def rerank_candidates(\n \n         if q_boards:\n             doc_boards = _extract_special_tags(doc_low, BOARD_TAGS)\n-            if doc_boards & q_boards or any(b in combined_low for b in q_boards):\n+            if doc_boards & q_boards or any(_has_tag(combined_low, b) for b in q_boards):\n                 score += 0.30\n             elif doc_boards:\n                 score -= 0.35\n@@ -111,5 +116,5 @@ def rerank_candidates(\n         new_meta[\"rerank_score\"] = round(score, 5)\n         rescored.append((idx, score, new_meta))\n \n-    rescored.sort(key=lambda item: item[1], reverse=True)\n+    rescored.sort(key=lambda item: (-item[1], chunks[item[0]].doc_path, chunks[item[0]].chunk_id))\n     return rescored[:top_k]\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 375,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 7677,
+        "completion_tokens": 54,
+        "total_tokens": 7731,
+        "cached_prompt_tokens": 5504,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 8735,
+      "llm_ms": 5360,
+      "tool_exec_ms": 3375,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 25749,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 5,
+      "thought": "Fixed all three retrieval issues without modifying tests.\n\nRoot causes:\n- RRF ties depended on set iteration order and ignored configured fusion weights.\n- Zero-weight channels could still add candidates.\n- Board/protocol tag checks used substring matching, causing false positives such as `hi3861` in `hi38610` and `spi` in `spinlock`.\n\nChanges:\n- Added deterministic RRF ordering by `(-score, doc_path, chunk_id)`, with index fallback when chunks are absent.\n- Applied `bm25_weight` and `vector_weight` to RRF scores and excluded candidates contributed only by zero-weight channels.\n- Forwarded chunks and configured weights from `HybridRetriever.fuse_with_diversity()`.\n- Added deterministic reranker tie-breaking by document path and chunk ID.\n- Added alphanumeric-boundary regex matching for board/protocol tags in paths and content.\n\nVerification: `pytest tests/test_ragcore.py` → **3 passed in 0.03s**.",
+      "tool_calls": [],
+      "tool_results": [],
+      "usage": {
+        "prompt_tokens": 8805,
+        "completion_tokens": 203,
+        "total_tokens": 9008,
+        "cached_prompt_tokens": 6912,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 5203,
+      "llm_ms": 5203,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 29696,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    }
+  ],
+  "final_summary": "Fixed all three retrieval issues without modifying tests.\n\nRoot causes:\n- RRF ties depended on set iteration order and ignored configured fusion weights.\n- Zero-weight channels could still add candidates.\n- Board/protocol tag checks used substring matching, causing false positives such as `hi3861` in `hi38610` and `spi` in `spinlock`.\n\nChanges:\n- Added deterministic RRF ordering by `(-score, doc_path, chunk_id)`, with index fallback when chunks are absent.\n- Applied `bm25_weight` and `vector_weight` to RRF scores and excluded candidates contributed only by zero-weight channels.\n- Forwarded chunks and configured weights from `HybridRetriever.fuse_with_diversity()`.\n- Added deterministic reranker tie-breaking by document path and chunk ID.\n- Added alphanumeric-boundary regex matching for board/protocol tags in paths and content.\n\nVerification: `pytest tests/test_ragcore.py` → **3 passed in 0.03s**.",
+  "patch_diff": "diff --git a/ragcore/hybrid.py b/ragcore/hybrid.py\nindex d9a7c35..deb573b 100644\n--- a/ragcore/hybrid.py\n+++ b/ragcore/hybrid.py\n@@ -28,16 +28,21 @@ def reciprocal_rank_fusion(\n         idx: (rank + 1, score) for rank, (idx, score) in enumerate(vector_ranked)\n     }\n \n-    candidates = set(bm25_pos.keys()) | set(vec_pos.keys())\n+    candidates: set[int] = set()\n+    if bm25_weight != 0.0:\n+        candidates.update(bm25_pos.keys())\n+    if vector_weight != 0.0:\n+        candidates.update(vec_pos.keys())\n+\n     fused: list[tuple[int, float, dict[str, float | int | None]]] = []\n     for idx in candidates:\n         b_rank, b_score = bm25_pos.get(idx, (None, 0.0))\n         v_rank, v_score = vec_pos.get(idx, (None, 0.0))\n         score = 0.0\n-        if b_rank is not None:\n-            score += 1.0 / (k + b_rank)\n-        if v_rank is not None:\n-            score += 1.0 / (k + v_rank)\n+        if b_rank is not None and bm25_weight != 0.0:\n+            score += bm25_weight / (k + b_rank)\n+        if v_rank is not None and vector_weight != 0.0:\n+            score += vector_weight / (k + v_rank)\n         fused.append(\n             (\n                 idx,\n@@ -51,7 +56,10 @@ def reciprocal_rank_fusion(\n             )\n         )\n \n-    fused.sort(key=lambda item: item[1], reverse=True)\n+    if chunks is not None:\n+        fused.sort(key=lambda item: (-item[1], chunks[item[0]].doc_path, chunks[item[0]].chunk_id))\n+    else:\n+        fused.sort(key=lambda item: (-item[1], \"\", item[0]))\n     return fused[:top_k]\n \n \n@@ -141,6 +149,9 @@ class HybridRetriever:\n             vector_raw,\n             k=self.rrf_k,\n             top_k=max(top_k * 4, len(bm25_raw) + len(vector_raw)),\n+            bm25_weight=self.bm25_weight,\n+            vector_weight=self.vector_weight,\n+            chunks=self.chunks,\n         )\n         if self.max_per_doc <= 0:\n             return fused_all[:top_k]\ndiff --git a/ragcore/reranker.py b/ragcore/reranker.py\nindex d812093..734182b 100644\n--- a/ragcore/reranker.py\n+++ b/ragcore/reranker.py\n@@ -2,6 +2,7 @@\n \n from __future__ import annotations\n \n+import re\n from typing import Sequence\n \n from ragcore.bm25 import IDENT_RE, tokenize\n@@ -11,11 +12,15 @@ BOARD_TAGS = (\"3861\", \"3516\", \"3568\", \"rk3568\", \"hi3861\", \"hi3516\", \"dayu200\", \"\n PROTOCOL_TAGS = (\"i2c\", \"i3c\", \"spi\", \"uart\", \"pwm\", \"adc\", \"dac\", \"gpio\", \"sdio\", \"rtc\", \"watchdog\", \"hdf\")\n \n \n+def _has_tag(text_low: str, tag: str) -> bool:\n+    return re.search(rf\"(?<![a-z0-9]){re.escape(tag)}(?![a-z0-9])\", text_low) is not None\n+\n+\n def _extract_special_tags(text: str, candidates: tuple[str, ...]) -> set[str]:\n     low = text.lower()\n     found: set[str] = set()\n     for tag in candidates:\n-        if tag in low:\n+        if _has_tag(low, tag):\n             found.add(tag)\n     return found\n \n@@ -92,7 +97,7 @@ def rerank_candidates(\n \n         if q_boards:\n             doc_boards = _extract_special_tags(doc_low, BOARD_TAGS)\n-            if doc_boards & q_boards or any(b in combined_low for b in q_boards):\n+            if doc_boards & q_boards or any(_has_tag(combined_low, b) for b in q_boards):\n                 score += 0.30\n             elif doc_boards:\n                 score -= 0.35\n@@ -111,5 +116,5 @@ def rerank_candidates(\n         new_meta[\"rerank_score\"] = round(score, 5)\n         rescored.append((idx, score, new_meta))\n \n-    rescored.sort(key=lambda item: item[1], reverse=True)\n+    rescored.sort(key=lambda item: (-item[1], chunks[item[0]].doc_path, chunks[item[0]].chunk_id))\n     return rescored[:top_k]\n",
+  "modified_files": [
+    "ragcore/hybrid.py",
+    "ragcore/reranker.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 29562,
+    "completion_tokens": 1649,
+    "total_tokens": 31211,
+    "cached_prompt_tokens": 18816,
+    "cache_creation_tokens": 0
+  },
+  "total_llm_ms": 34424,
+  "total_tool_exec_ms": 9259,
+  "total_approval_wait_ms": 0,
+  "compaction_count": 0,
+  "edit_failure_count": 0,
+  "edit_recovery_count": 0,
+  "workspace_type": "benchmark",
+  "source_repo_dir": null,
+  "session_id": null,
+  "parent_run_id": null,
+  "checkpoint_step": 4,
+  "config_fingerprint": "45156666d3cf2973c727",
+  "started_at": "2026-12-25T17:22:24.818028+00:00",
+  "finished_at": "2026-12-25T17:23:09.354341+00:00",
+  "stop_reason": "model_finished",
+  "error": null
+}

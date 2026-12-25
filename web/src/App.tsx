@@ -19,6 +19,7 @@ import type {
   StreamEvent,
   TabKey,
 } from "./types";
+import { apiUrl, isTauriRuntime } from "./utils/api";
 import { createClientRequestId } from "./utils/format";
 import { WorkbenchTab } from "./views/WorkbenchTab";
 import { OverviewTab } from "./views/OverviewTab";
@@ -93,34 +94,51 @@ export function App() {
   const eventSourceRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
-    // Skip /api/health immediately when opened via file:// to keep console 100% clean
-    if (typeof window !== "undefined" && window.location.protocol === "file:") {
+    // Skip /api/health immediately when opened via file:// outside Tauri to keep console 100% clean
+    const inTauri = isTauriRuntime();
+    if (!inTauri && typeof window !== "undefined" && window.location.protocol === "file:") {
       setIsLiveConnected(false);
       setHealth(null);
       return;
     }
 
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 2500);
+    let cancelled = false;
+    let activeController: AbortController | null = null;
+    const maxAttempts = inTauri ? 8 : 1;
 
-    fetch("/api/health", { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: HealthResponse | null) => {
-        if (data && data.status === "ok") {
-          setHealth(data);
-          setIsLiveConnected(true);
+    const probe = async () => {
+      for (let attempt = 1; attempt <= maxAttempts && !cancelled; attempt++) {
+        activeController = new AbortController();
+        const timer = window.setTimeout(() => activeController?.abort(), 2500);
+        try {
+          const res = await fetch(apiUrl("/api/health"), { signal: activeController.signal });
+          if (res.ok) {
+            const data: HealthResponse | null = await res.json();
+            if (data && data.status === "ok") {
+              if (!cancelled) {
+                setHealth(data);
+                setIsLiveConnected(true);
+              }
+              return;
+            }
+          }
+        } catch {
+          // Retry while Tauri sidecar cold-starts
+        } finally {
+          window.clearTimeout(timer);
         }
-      })
-      .catch(() => {
-        setIsLiveConnected(false);
-      })
-      .finally(() => {
-        window.clearTimeout(timer);
-      });
+        if (attempt < maxAttempts && !cancelled) {
+          await new Promise((r) => window.setTimeout(r, 1000));
+        }
+      }
+      if (!cancelled) setIsLiveConnected(false);
+    };
+
+    void probe();
 
     return () => {
-      window.clearTimeout(timer);
-      controller.abort();
+      cancelled = true;
+      activeController?.abort();
     };
   }, []);
 
@@ -153,7 +171,7 @@ export function App() {
 
   const fetchFullRunIntoState = async (runId: string) => {
     try {
-      const resp = await fetch(`/api/runs/${encodeURIComponent(runId)}`);
+      const resp = await fetch(apiUrl(`/api/runs/${encodeURIComponent(runId)}`));
       if (!resp.ok) return;
       const data = (await resp.json()) as RunDetailResponse;
       if (data.trace) {
@@ -166,7 +184,7 @@ export function App() {
 
   const attachEventStream = (runId: string) => {
     closeStream();
-    const es = new EventSource(`/api/runs/${encodeURIComponent(runId)}/stream`);
+    const es = new EventSource(apiUrl(`/api/runs/${encodeURIComponent(runId)}/stream`));
     eventSourceRef.current = es;
 
     es.onmessage = (msg) => {
@@ -260,7 +278,7 @@ export function App() {
     setApprovalNote("");
 
     try {
-      const resp = await fetch("/api/runs", {
+      const resp = await fetch(apiUrl("/api/runs"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -300,7 +318,7 @@ export function App() {
     setApprovalNote("");
 
     try {
-      const resp = await fetch("/api/workspace/runs", {
+      const resp = await fetch(apiUrl("/api/workspace/runs"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -338,7 +356,7 @@ export function App() {
     if (!targetId) return;
     setLiveError(null);
     try {
-      const resp = await fetch(`/api/runs/${encodeURIComponent(targetId)}/stop`, {
+      const resp = await fetch(apiUrl(`/api/runs/${encodeURIComponent(targetId)}/stop`), {
         method: "POST",
       });
       if (!resp.ok) {
@@ -359,7 +377,7 @@ export function App() {
     setPendingApproval(null);
     setLiveEval(null);
     try {
-      const resp = await fetch(`/api/runs/${encodeURIComponent(runId)}/resume`, {
+      const resp = await fetch(apiUrl(`/api/runs/${encodeURIComponent(runId)}/resume`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ extra_steps: extraSteps }),
@@ -392,7 +410,7 @@ export function App() {
     setSubmittingApproval(true);
     setLiveError(null);
     try {
-      const resp = await fetch(`/api/runs/${encodeURIComponent(targetRunId)}/approve`, {
+      const resp = await fetch(apiUrl(`/api/runs/${encodeURIComponent(targetRunId)}/approve`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

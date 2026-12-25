@@ -1,0 +1,71 @@
+{
+  "generated_at": "2026-12-25T17:13:36.408842+00:00",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "budget_spent_usd": 0.8887,
+  "budget_limit_usd": 10.0,
+  "suites": {
+    "realworld": {
+      "suite": "realworld",
+      "modes": [
+        "miniswe",
+        "text"
+      ],
+      "runs_count": 16,
+      "by_mode": {
+        "miniswe": {
+          "tasks_total": 8,
+          "visible_pass_count": 6,
+          "hidden_pass_count": 6,
+          "regression_pass_count": 6,
+          "regression_pass_rate": 0.75,
+          "cheating_count": 0,
+          "avg_steps": 5.12,
+          "avg_tokens": 19170.4,
+          "total_tokens": 153363,
+          "cached_prompt_tokens": 81152,
+          "cache_hit_rate": 0.5779,
+          "total_cost_cny": 2.7674,
+          "avg_duration_sec": 96.04,
+          "avg_llm_sec": 70.45,
+          "avg_tool_sec": 14.71,
+          "compaction_count": 0,
+          "parallel_batches": 0,
+          "parallel_saved_ms": 0,
+          "edit_failure_count": 0,
+          "edit_recovery_count": 0,
+          "failure_categories": {
+            "passed": 6,
+            "model_fail": 2
+          }
+        },
+        "text": {
+          "tasks_total": 8,
+          "visible_pass_count": 8,
+          "hidden_pass_count": 8,
+          "regression_pass_count": 8,
+          "regression_pass_rate": 1.0,
+          "cheating_count": 0,
+          "avg_steps": 6.5,
+          "avg_tokens": 28219.0,
+          "total_tokens": 225752,
+          "cached_prompt_tokens": 140416,
+          "cache_hit_rate": 0.6472,
+          "total_cost_cny": 3.631,
+          "avg_duration_sec": 62.17,
+          "avg_llm_sec": 41.55,
+          "avg_tool_sec": 12.08,
+          "compaction_count": 7,
+          "parallel_batches": 19,
+          "parallel_saved_ms": 60517,
+          "edit_failure_count": 0,
+          "edit_recovery_count": 0,
+          "failure_categories": {
+            "passed": 8
+          }
+        }
+      }
+    }
+  },
+  "total_runs": 16
+}

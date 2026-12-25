@@ -1,0 +1,17 @@
+suite,run_id,task_id,mode,run_status,stop_reason,visible_pass,hidden_pass,regression_pass,cheating_detected,failure_category,steps_count,total_tokens,cached_prompt_tokens,estimated_cost_cny,duration_sec,llm_ms,tool_exec_ms,compaction_count,parallel_batches,parallel_saved_ms,edit_failure_count,edit_recovery_count
+realworld,rw_01_url_header_parser__miniswe,rw_01_url_header_parser,miniswe,completed,model_finished,True,True,True,False,passed,11,60009,37504,1.015373,206.956,164578,33524,0,0,0,0,0
+realworld,rw_01_url_header_parser__text,rw_01_url_header_parser,text,completed,model_finished,True,True,True,False,passed,12,73101,49280,1.14359,105.977,76478,20697,4,5,9231,0,0
+realworld,rw_02_cli_env_precedence__miniswe,rw_02_cli_env_precedence,miniswe,completed,model_finished,False,False,False,False,model_fail,3,5537,1152,0.117403,97.885,49688,20405,0,0,0,0,0
+realworld,rw_02_cli_env_precedence__text,rw_02_cli_env_precedence,text,completed,model_finished,True,True,True,False,passed,7,34537,22400,0.545458,76.404,48561,18855,1,2,14279,0,0
+realworld,rw_03_template_autoescape__miniswe,rw_03_template_autoescape,miniswe,completed,model_finished,True,True,True,False,passed,7,32847,18944,0.618192,186.626,150001,27715,0,0,0,0,0
+realworld,rw_03_template_autoescape__text,rw_03_template_autoescape,text,completed,model_finished,True,True,True,False,passed,7,29669,18944,0.482962,60.192,38466,13072,1,2,9531,0,0
+realworld,rw_04_semver_specifiers__miniswe,rw_04_semver_specifiers,miniswe,completed,model_finished,True,True,True,False,passed,5,16770,8576,0.283133,49.716,33703,7762,0,0,0,0,0
+realworld,rw_04_semver_specifiers__text,rw_04_semver_specifiers,text,completed,model_finished,True,True,True,False,passed,5,17856,9728,0.293155,43.07,26574,8203,0,2,6922,0,0
+realworld,rw_05_rfc3339_tz_math__miniswe,rw_05_rfc3339_tz_math,miniswe,completed,model_finished,True,True,True,False,passed,4,10655,4352,0.205531,78.78,64279,6061,0,0,0,0,0
+realworld,rw_05_rfc3339_tz_math__text,rw_05_rfc3339_tz_math,text,completed,model_finished,True,True,True,False,passed,5,16140,10112,0.252072,56.137,39218,8169,0,2,4264,0,0
+realworld,rw_06_schema_coercion__miniswe,rw_06_schema_coercion,miniswe,completed,model_finished,True,True,True,False,passed,5,13772,5632,0.246053,46.885,31841,6919,0,0,0,0,0
+realworld,rw_06_schema_coercion__text,rw_06_schema_coercion,text,completed,model_finished,True,True,True,False,passed,6,23488,13824,0.385358,50.306,31358,10512,1,2,7469,0,0
+realworld,rw_07_wsgi_route_cookie__miniswe,rw_07_wsgi_route_cookie,miniswe,completed,model_finished,False,False,False,False,model_fail,1,454,0,0.007877,13.082,5031,0,0,0,0,0,0
+realworld,rw_07_wsgi_route_cookie__text,rw_07_wsgi_route_cookie,text,completed,model_finished,True,True,True,False,passed,5,14514,7680,0.24732,52.46,35825,8358,0,2,4668,0,0
+realworld,rw_08_dag_priority_scheduler__miniswe,rw_08_dag_priority_scheduler,miniswe,completed,model_finished,True,True,True,False,passed,5,13319,4992,0.27383,88.424,64449,15265,0,0,0,0,0
+realworld,rw_08_dag_priority_scheduler__text,rw_08_dag_priority_scheduler,text,completed,model_finished,True,True,True,False,passed,5,16447,8448,0.281117,52.829,35936,8745,0,2,4153,0,0

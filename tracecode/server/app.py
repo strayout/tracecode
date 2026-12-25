@@ -353,10 +353,36 @@ def create_app(
         except RuntimeError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
+    def _verify_target_root(run_id: str, target_root: str | None) -> str | None:
+        if not target_root:
+            return None
+        loaded = store.load_full_run(run_id)
+        if loaded is None:
+            raise KeyError(f"Run not found: {run_id!r}")
+        tr, _ = loaded
+        req_root = Path(target_root).resolve()
+        if tr.source_repo_dir:
+            if req_root != Path(tr.source_repo_dir).resolve():
+                raise HTTPException(
+                    status_code=403,
+                    detail="target_root must match the project root bound to this run.",
+                )
+        else:
+            allowed = {Path(p["root_path"]).resolve() for p in ws_service.list_projects()}
+            if req_root not in allowed:
+                raise HTTPException(
+                    status_code=403,
+                    detail="target_root is not a registered TraceCode project.",
+                )
+        return str(req_root)
+
     @app.get("/api/runs/{run_id}/apply-preview")
     def apply_preview(run_id: str, target_root: str | None = Query(default=None)) -> dict[str, Any]:
         try:
-            return ws_service.preview_apply(run_id, target_root=target_root)
+            checked = _verify_target_root(run_id, target_root)
+            return ws_service.preview_apply(run_id, target_root=checked)
+        except HTTPException:
+            raise
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except (ValueError, PermissionError) as exc:
@@ -365,7 +391,10 @@ def create_app(
     @app.post("/api/runs/{run_id}/apply")
     def apply_run_patch(run_id: str, body: ApplyRequest | None = None) -> dict[str, Any]:
         try:
-            return ws_service.apply_patch_to_project(run_id, target_root=body.target_root if body else None)
+            checked = _verify_target_root(run_id, body.target_root if body else None)
+            return ws_service.apply_patch_to_project(run_id, target_root=checked)
+        except HTTPException:
+            raise
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except (ValueError, PermissionError) as exc:
@@ -376,13 +405,18 @@ def create_app(
     @app.post("/api/runs/{run_id}/rollback")
     def rollback_run_patch(run_id: str, body: ApplyRequest | None = None) -> dict[str, Any]:
         try:
-            return ws_service.rollback_patch(run_id, target_root=body.target_root if body else None)
+            checked = _verify_target_root(run_id, body.target_root if body else None)
+            return ws_service.rollback_patch(run_id, target_root=checked)
+        except HTTPException:
+            raise
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
-        except ValueError as exc:
+        except (ValueError, PermissionError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.get("/api/runs/{run_id}/artifacts")
     def list_artifacts(run_id: str) -> list[dict[str, Any]]:
@@ -414,11 +448,28 @@ def create_app(
         if live is None:
             has_redis_events = False
             if event_bus.bus_name == "redis":
-                has_redis_events = bool(
-                    await asyncio.to_thread(event_bus.read_events_since, run_id, cursor)
-                )
+                pending_after = await asyncio.to_thread(event_bus.read_events_since, run_id, cursor)
+                has_redis_events = bool(pending_after)
                 if not has_redis_events and cursor is not None:
-                    # Also check if any event existed at all before the cursor.
+                    loaded_check = store.load_full_run(run_id)
+                    if loaded_check is not None and loaded_check[0].status.value in {"completed", "failed", "aborted"}:
+                        # Cursor already consumed past terminal run event; emit stream_end immediately.
+                        tr_done = loaded_check[0]
+
+                        async def end_only():
+                            end_ev = {
+                                "type": "stream_end",
+                                "run_id": run_id,
+                                "status": tr_done.status.value,
+                                "stop_reason": tr_done.stop_reason,
+                            }
+                            yield f"data: {json.dumps(end_ev, ensure_ascii=False)}\n\n"
+
+                        return StreamingResponse(
+                            end_only(),
+                            media_type="text/event-stream",
+                            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+                        )
                     has_redis_events = bool(
                         await asyncio.to_thread(event_bus.read_events_since, run_id, None)
                     )

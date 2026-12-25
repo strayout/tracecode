@@ -1,0 +1,19 @@
+You are Codex performing a strict, read-only adversarial code & data audit (Audit #4) on TraceCode v2.1 at D:\tracecode.
+Do NOT modify any files. Do NOT print or read .env secret values.
+
+Audit scope:
+1. Runtime v2.1 (`tracecode/runtime/{loop,context,hooks,permissions,workspace}.py`, `tracecode/tools/{registry,filesystem,ast_tools,execution}.py`):
+   - Check L1-L4 compaction pairing safety (assistant tool_calls / role:tool integrity), L1 tool-aware output_limit (18000 for read_file/read_artifact vs 6000 default), ReadFileState sha256 read-before-edit & staleness guard, parallel read-only batching order & write barrier, PermissionEngine `deny > ask > allow`, MCP host policy override, LoopGuard repeat & ping-pong breakers, premature-narration Stop Hook (`is_premature_narration` + `verify_before_stop`).
+2. Storage & Event Bus (`tracecode/storage/{base,sqlite_repo,mysql_repo}.py`, `tracecode/server/{event_bus,manager,app}.py`):
+   - Check MySQL 8 InnoDB 1213 deadlock fix in `save_trace`, idempotency dedup & HTTP 409 mismatch conflict, Redis Streams `XADD`/`XRANGE`/`XREAD` replay & archived-run DB fallback, distributed HITL `SET NX EX` single-winner approval, path traversal / secret exclusion guards, CORS/security boundaries.
+3. Workspace & Sandbox (`tracecode/sandbox/{base,docker_wsl,local_temp}.py`, `tracecode/runtime/workspace.py`, `tracecode/mcp/{client,repo_intel_server}.py`):
+   - Check exclusion of `.env*`, `*.pem`, `*.key`, `.venv`, `node_modules`, >5MB files; staging `git apply --check`; byte-exact backup & rollback for Git and non-Git folders; stdio MCP graceful degradation.
+4. Evaluation Integrity (`tracecode/eval/{benchmark,harness,miniswe_baseline}.py`, `benchmarks/results/v2_eval/{summary.json,v20_vs_v21_delta.json}`, `benchmarks/results/v2_eval_v20_backup/`, `benchmarks/results/backend_stress.json`, `benchmarks/results/real_project_demo/apply_rollback_proof.json`):
+   - Verify reported metrics match raw JSON files in `runs/`; check mode-aware fingerprint (`v2.1` vs `v2.0`); verify `miniswe` baseline fairness and failure categorization.
+5. Web Console & Desktop (`web/src/{App.tsx,types.ts}`, `web/src/views/WorkbenchTab.tsx`, `web/src/views/AblationTab.tsx`, `desktop/src-tauri/tauri.conf.json`, `desktop/build_sidecar.py`, `desktop/src-tauri/src/lib.rs`):
+   - Check XSS safety (no dangerouslySetInnerHTML), single-file offline compatibility, lifted SSE state, Tauri capabilities & sidecar lifecycle.
+
+Output format (Markdown, crisp, actionable, zero fluff):
+- Verdict summary (`PASS` / `PASS_WITH_FINDINGS` / `FAIL`)
+- Findings grouped by `HIGH`, `MEDIUM`, `LOW` with exact `file:line`, reproduction/evidence, and concise fix recommendation.
+- Data integrity cross-check table (`suite / metric / summary.json / raw runs / status`).

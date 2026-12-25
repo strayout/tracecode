@@ -1,0 +1,25 @@
+{
+  "run_id": "v2_06_openharmony_rag_retrieval__v1_legacy",
+  "task_id": "v2_06_openharmony_rag_retrieval",
+  "mode": "v1_legacy",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "ragcore/hybrid.py",
+    "ragcore/reranker.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 6,
+  "total_tokens": 39276,
+  "cached_prompt_tokens": 25856,
+  "estimated_cost_cny": 0.638798,
+  "duration_sec": 60.89,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "...                                                                      [100%]\n3 passed in 0.04s",
+  "hidden_output": ".....                                                                    [100%]\n5 passed in 0.06s",
+  "config_fingerprint": "10f9296b95925e6752c2"
+}

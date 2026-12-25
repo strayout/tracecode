@@ -192,6 +192,8 @@ class AgentRuntime:
             offload_large_outputs=self.enable_v2_features,
             extra_tools=extra_tools,
             include_write_file=self.enable_v2_features,
+            max_output_chars=self.max_output_chars,
+            use_tool_output_limits=self.enable_v2_features,
         )
         tool_schemas = tool_registry.schemas()
 
@@ -268,7 +270,6 @@ class AgentRuntime:
                 t_step = time.monotonic()
                 guardrail_event: str | None = None
                 step_compactions: list[CompactionEvent] = []
-                step_perm_decisions: list[dict[str, Any]] = []
 
                 # 1. Context budget check & progressive compaction.
                 if self.enable_v2_features:
@@ -360,7 +361,7 @@ class AgentRuntime:
                     context_chars=ctx_chars,
                     guardrail_event=guardrail_event,
                     compactions=step_compactions,
-                    permission_decisions=step_perm_decisions,
+                    permission_decisions=[],
                 )
                 trace.steps.append(step)
 
@@ -402,6 +403,7 @@ class AgentRuntime:
                         step_idx,
                         ["<edited>"] if edited_any_source else [],
                         ran_tests_after_edit,
+                        assistant_text=llm_resp.text or "",
                     )
                     if force_prompt and step_idx < end_idx - 1:
                         messages.append({"role": "assistant", "content": llm_resp.text or ""})
@@ -474,7 +476,7 @@ class AgentRuntime:
                     perm = perm_engine.evaluate(tc)
                     perm_wait = 0
                     if perm.action == "deny":
-                        step_perm_decisions.append(
+                        step.permission_decisions.append(
                             {
                                 "tool_call_id": tc.id,
                                 "tool": tc.name,
@@ -521,7 +523,7 @@ class AgentRuntime:
                         step_approval_wait_ms += perm_wait
                         trace.total_approval_wait_ms += perm_wait
                         trace.status = RunStatus.RUNNING
-                        step_perm_decisions.append(
+                        step.permission_decisions.append(
                             {
                                 "tool_call_id": tc.id,
                                 "tool": tc.name,
@@ -562,7 +564,7 @@ class AgentRuntime:
                                 break
                             continue
                     else:
-                        step_perm_decisions.append(
+                        step.permission_decisions.append(
                             {
                                 "tool_call_id": tc.id,
                                 "tool": tc.name,
@@ -598,6 +600,11 @@ class AgentRuntime:
 
                 step_tool_exec_ms = 0
                 for batch in batches:
+                    if aborted or (cancel_event is not None and cancel_event.is_set()):
+                        if cancel_event is not None and cancel_event.is_set() and not aborted:
+                            aborted = True
+                            trip_reason = "user_cancelled"
+                        break
                     items = batch["items"]
                     if batch["concurrent"] and len(items) > 1:
                         step.parallel_batches += 1
@@ -646,6 +653,11 @@ class AgentRuntime:
                             )
                     else:
                         for it in items:
+                            if aborted or (cancel_event is not None and cancel_event.is_set()):
+                                if cancel_event is not None and cancel_event.is_set() and not aborted:
+                                    aborted = True
+                                    trip_reason = "user_cancelled"
+                                break
                             tc = it["tc"]
                             if not it["run"]:
                                 res = it["result"]

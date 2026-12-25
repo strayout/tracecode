@@ -44,8 +44,13 @@ export function AblationTab({ summary, v2Eval, tasks, runs, onJumpToRun }: Ablat
     return map;
   }, [runs]);
 
+  const slice2Tasks = useMemo(
+    () => tasks.filter((t) => /^task_\d+/.test(t.task_id)),
+    [tasks]
+  );
+
   const tokenPairs = useMemo(() => {
-    return tasks.map((t) => {
+    return slice2Tasks.map((t) => {
       const m = matrixMap.get(t.task_id) ?? {};
       const textTok = m.text?.eval?.total_tokens ?? m.text?.trace.total_usage.total_tokens ?? 0;
       const astTok = m.ast?.eval?.total_tokens ?? m.ast?.trace.total_usage.total_tokens ?? 0;
@@ -59,7 +64,7 @@ export function AblationTab({ summary, v2Eval, tasks, runs, onJumpToRun }: Ablat
         deltaPct: textTok > 0 ? ((astTok - textTok) / textTok) * 100 : 0,
       };
     });
-  }, [tasks, matrixMap]);
+  }, [slice2Tasks, matrixMap]);
 
   const maxToken = useMemo(() => {
     const rawMax = tokenPairs.reduce((mx, p) => Math.max(mx, p.textTok, p.astTok), 10000);
@@ -407,7 +412,7 @@ export function AblationTab({ summary, v2Eval, tasks, runs, onJumpToRun }: Ablat
               </tr>
             </thead>
             <tbody>
-              {tasks.map((t) => {
+              {slice2Tasks.map((t) => {
                 const row = matrixMap.get(t.task_id) ?? {};
                 return (
                   <tr key={t.task_id}>
