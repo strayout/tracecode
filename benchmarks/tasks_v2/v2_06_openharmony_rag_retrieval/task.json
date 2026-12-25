@@ -1,0 +1,11 @@
+{
+  "task_id": "v2_06_openharmony_rag_retrieval",
+  "title": "Fix RRF deterministic tie-breaking, fusion weights, and token-boundary board/protocol tag matching",
+  "description": "In ragcore, fix three hybrid retrieval bugs without editing tests:\n1. Deterministic RRF tie-breaking (ragcore/hybrid.py): reciprocal_rank_fusion() must sort fused candidates deterministically by (-score, doc_path, chunk_id) when chunks are provided (and by (-score, '', idx) otherwise), eliminating set-iteration order dependence on equal scores. HybridRetriever.fuse_with_diversity() must pass self.chunks to reciprocal_rank_fusion(). rerank_candidates() should also break equal-score ties by (doc_path, chunk_id).\n2. Fusion weights (ragcore/hybrid.py): reciprocal_rank_fusion(bm25_ranked, vector_ranked, k=60, top_k=5, bm25_weight=1.0, vector_weight=1.0, chunks=None) must compute weighted RRF as bm25_weight / (k + bm25_rank) + vector_weight / (k + vector_rank). A channel with weight 0.0 must not contribute to score or inject zero-weight-only candidates. HybridRetriever.fuse_with_diversity() must forward self.bm25_weight and self.vector_weight into reciprocal_rank_fusion().\n3. Token-boundary hardware tag matching (ragcore/reranker.py): _extract_special_tags() and board/protocol matching in rerank_candidates() must match tags on alphanumeric token boundaries (i.e., not preceded or followed by [a-z0-9], while allowing '/', '-', '_', spaces, punctuation, and string boundaries). For example, 'hi3861' must match 'docs/Hi3861/i2c.md' and 'board_hi3861_sdk', but must NOT match 'Hi38610', 'Hi3861x', or 'myhi3861'. Similarly, 'i2c' must not match 'i2cdev' and 'spi' must not match 'spinlock'.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_ragcore.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["ragcore/hybrid.py", "ragcore/reranker.py"],
+  "category": "real_rag_bugfix",
+  "difficulty": "hard"
+}

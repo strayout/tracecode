@@ -80,6 +80,7 @@ def create_app(
     settings: Settings | None = None,
     results_dir: Path | str | None = None,
     demo_dir: Path | str | None = None,
+    real_demo_dir: Path | str | None = None,
     static_dir: Path | str | None = None,
     allow_backend_override: bool = False,
     enable_mcp: bool = False,
@@ -95,9 +96,9 @@ def create_app(
     # Seed archived runs & real-project demos idempotently.
     store.seed_from_results_dir(res_dir / "runs")
     store.seed_from_results_dir(d_dir)
-    real_demo_dir = PROJECT_ROOT / "benchmarks" / "results" / "real_project_demo"
-    if real_demo_dir.is_dir():
-        store.seed_from_results_dir(real_demo_dir)
+    rd_dir = Path(real_demo_dir) if real_demo_dir is not None else PROJECT_ROOT / "benchmarks" / "results" / "real_project_demo"
+    if rd_dir.is_dir():
+        store.seed_from_results_dir(rd_dir)
 
     ws_service = WorkspaceService(store, cfg)
     ws_service.seed_default_projects()

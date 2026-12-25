@@ -99,11 +99,14 @@ def main() -> int:
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--backend", choices=["docker_wsl", "local_temp"], default=None)
     parser.add_argument("--only-tasks", default="", help="Comma-separated task IDs filter")
+    parser.add_argument("--modes", default="", help="Optional comma-separated modes filter (e.g. text)")
+    parser.add_argument("--no-write-summary", action="store_true", help="Skip overwriting combined summary.json")
     args = parser.parse_args()
 
     settings = load_settings()
     backend_name = args.backend or settings.sandbox_backend
     selected = [s.strip() for s in args.only_tasks.split(",") if s.strip()] or None
+    mode_filter = {s.strip() for s in args.modes.split(",") if s.strip()} or None
     budget = BudgetGuard(max_usd=args.max_usd)
 
     def make_llm():
@@ -126,9 +129,13 @@ def main() -> int:
 
     plan: list[tuple[str, Path, list[str]]] = []
     if args.suite in {"v2_stress", "both"}:
-        plan.append(("v2_stress", ROOT / "benchmarks" / "tasks_v2", ["v1_legacy", "text"]))
+        ms = [m for m in ["v1_legacy", "text"] if not mode_filter or m in mode_filter]
+        if ms:
+            plan.append(("v2_stress", ROOT / "benchmarks" / "tasks_v2", ms))
     if args.suite in {"realworld", "both"}:
-        plan.append(("realworld", ROOT / "benchmarks" / "tasks_realworld", ["miniswe", "text"]))
+        ms = [m for m in ["miniswe", "text"] if not mode_filter or m in mode_filter]
+        if ms:
+            plan.append(("realworld", ROOT / "benchmarks" / "tasks_realworld", ms))
 
     all_pairs: list[tuple[str, RunTrace, EvalResult]] = []
     suites_summary: dict[str, Any] = {}
@@ -171,6 +178,10 @@ def main() -> int:
                     if "BudgetGuard" in str(exc):
                         break
         suites_summary[suite_name] = _aggregate_suite(suite_name, suite_pairs, modes)
+
+    if args.no_write_summary:
+        print(f"\nDONE (runs only, summary skipped; spent ${budget.spent_usd:.3f} USD)", flush=True)
+        return 0
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     summary = {

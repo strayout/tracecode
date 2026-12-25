@@ -1,0 +1,11 @@
+{
+  "task_id": "v2_04_stateful_cache_lru",
+  "title": "Fix near-TTL LRU refresh, pinned key protection on resize, and expired hit stats double-counting",
+  "description": "In memcachex, fix three stateful cache bugs without editing tests:\n1. Near-TTL LRU refresh (memcachex/store.py): In TTLLRUCache.get(), any non-expired cache hit (even when remaining TTL is near the expiry boundary, within the refresh guard window) must refresh the key's LRU recency via move_to_end(key).\n2. Pinned keys during resize (memcachex/store.py): In TTLLRUCache.resize(new_capacity), live pinned entries must NOT be evicted for capacity. Evict only unpinned entries in LRU-to-MRU order (after purging expired entries). If new_capacity is smaller than the number of live pinned entries, retain all live pinned entries and evict all unpinned entries. Negative new_capacity must raise ValueError.\n3. Expired hit metrics (memcachex/store.py & memcachex/metrics.py): When get() encounters an expired entry (now >= expires_at), it must remove the entry, increment BOTH misses and expired by 1, and MUST NOT increment hits (so stats()['hits'] + stats()['misses'] always equals the total number of get() calls). purge_expired() removes expired entries and increments expired without changing hits or misses.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_memcachex.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["memcachex/store.py", "memcachex/metrics.py"],
+  "category": "stateful_bugfix",
+  "difficulty": "hard"
+}

@@ -1,0 +1,11 @@
+{
+  "task_id": "rw_08_dag_priority_scheduler",
+  "title": "Fix false-positive diamond DAG cycle detection and priority tie-breaking across waves",
+  "description": "The dagsched package models directed acyclic task graphs, validates them for cycles, computes execution order using priority + lexicographical tie-breaking, and executes tasks with retry support. Fix two defects without modifying tests: (1) DAG.detect_cycle uses a single visited set and falsely reports a CycleError on valid diamond DAGs (e.g. A->B, A->C, B->D, C->D) where a node is reachable via multiple paths; (2) Scheduler.execution_order uses a FIFO queue per wave instead of a priority queue across all currently ready tasks, so higher-priority or lexicographically smaller equal-priority tasks unlocked in an earlier step are delayed behind previously queued tasks from earlier waves.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_dagsched.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["dagsched/graph.py", "dagsched/scheduler.py"],
+  "category": "realworld_oss",
+  "difficulty": "medium"
+}

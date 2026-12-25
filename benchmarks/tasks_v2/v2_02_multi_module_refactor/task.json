@@ -1,0 +1,11 @@
+{
+  "task_id": "v2_02_multi_module_refactor",
+  "title": "Fix stacked coupon order/rounding and post-discount free-shipping threshold",
+  "description": "In pricing, fix two coordinated bugs across the order pricing engine without editing tests:\n1. Stacked coupon order and rounding (pricing/discounts.py): When applying multiple coupons, percentage coupons must always be applied FIRST (preserving relative order among percentage coupons), and fixed-amount coupons must be applied AFTER all percentage coupons (preserving relative order among fixed coupons). Each percentage discount must be calculated on the current running subtotal and rounded to integer cents using ROUND_HALF_UP (pricing.currency.quantize_half_up), not Python banker's rounding or truncation. Total discount must be clamped so the discounted subtotal never drops below 0 cents.\n2. Free-shipping threshold evaluation (pricing/engine.py): The free-shipping threshold check must evaluate the discounted subtotal (after coupons are applied), NOT the pre-discount raw subtotal. If the order has no line items, shipping is 0 cents. Tax continues to be computed on the discounted subtotal (plus shipping when tax_shipping=True).",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_pricing.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["pricing/discounts.py", "pricing/engine.py"],
+  "category": "parallel_explore",
+  "difficulty": "medium"
+}

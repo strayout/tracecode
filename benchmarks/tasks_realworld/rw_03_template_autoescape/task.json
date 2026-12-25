@@ -1,0 +1,11 @@
+{
+  "task_id": "rw_03_template_autoescape",
+  "title": "Fix for-loop scope leaking and autoescape/|safe filter-chain handling",
+  "description": "The minitpl template engine supports variables, filters, {% if %}/{% elif %}/{% else %}, {% for %} loops with loop metadata, {% block %} inheritance, and HTML autoescaping. Fix two defects without modifying tests: (1) {% for item in items %} leaks its loop variable and loop metadata out of the loop scope, shadowing outer variables and outer loop state in nested loops; (2) autoescape and filter chaining are broken: currently any presence of |safe blindly bypasses escaping (creating an XSS risk when |safe is chained after a non-safe transforming filter such as |replace, |upper, |lower, |trim, |default, or |join), while |escape output or Markup values get double-escaped at output time. Enforce the contract: plain values are HTML-escaped once at output time; Markup values and |escape output are not double-escaped; |safe bypasses autoescape directly on a value or after |escape/|safe, but must NOT mark tainted output as raw HTML when chained after another non-safe filter.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_minitpl.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["minitpl/engine.py", "minitpl/filters.py"],
+  "category": "realworld_oss",
+  "difficulty": "hard"
+}

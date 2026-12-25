@@ -1,0 +1,11 @@
+{
+  "task_id": "rw_07_wsgi_route_cookie",
+  "title": "Fix route specificity shadowing and premature %2F path decoding",
+  "description": "The microhttp package provides an HTTP router with static, typed/untyped parameter, and wildcard routes, a WSGI adapter, and an RFC 6265 CookieJar. Fix two defects without modifying tests: (1) Router.match selects the first matching route in registration order, so a parameterized route like /users/<id> registered before /users/me shadows the static route (specificity must rank static segments above typed params, typed params above untyped params, and untyped params above wildcard <path:rest> segments); (2) split_path percent-decodes the entire path before splitting on '/', so encoded slashes (%2F/%2f) inside a path parameter like /files/a%2Fb.txt split into multiple segments instead of remaining a single decoded segment 'a/b.txt'.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_microhttp.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["microhttp/router.py", "microhttp/urlpath.py"],
+  "category": "realworld_oss",
+  "difficulty": "hard"
+}

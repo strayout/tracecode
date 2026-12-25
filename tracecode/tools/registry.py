@@ -41,6 +41,7 @@ class ToolDef:
     sensitive: bool = False
     read_only: bool = False
     concurrency_safe: bool = False
+    output_limit: int | None = None
 
     def to_openai_schema(self) -> dict[str, Any]:
         return {
@@ -127,22 +128,23 @@ class ToolRegistry:
             comp_ev: CompactionEvent | None = None
             artifact_path: str | None = None
             truncated = False
+            eff_limit = tool.output_limit if tool.output_limit is not None else self.max_output_chars
             if (
                 self.offload_large_outputs
                 and self.compactor is not None
                 and self.run_id
                 and call.name != "read_artifact"
-                and len(raw_output) > self.max_output_chars
+                and len(raw_output) > eff_limit
             ):
                 offloaded, _art_id, comp_ev = self.compactor.offload_large_output(
-                    self.run_id, call.id, raw_output, threshold=self.max_output_chars
+                    self.run_id, call.id, raw_output, threshold=eff_limit
                 )
                 if comp_ev is not None:
                     artifact_path = comp_ev.artifact_path
                 # Hard safety net on pathological single-line previews.
-                output, truncated = truncate_output(offloaded, self.max_output_chars)
+                output, truncated = truncate_output(offloaded, eff_limit)
             else:
-                output, truncated = truncate_output(raw_output, self.max_output_chars)
+                output, truncated = truncate_output(raw_output, eff_limit)
             return (
                 ToolResult(
                     tool_call_id=call.id,

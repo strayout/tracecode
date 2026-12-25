@@ -1,0 +1,11 @@
+{
+  "task_id": "rw_01_url_header_parser",
+  "title": "Fix RFC 3986 IPv6/encoding normalization and HTTP header folding/Set-Cookie",
+  "description": "The nethttp library parses and normalizes URLs and HTTP headers. Fix two clusters of defects without modifying tests: (1) normalize_url/parse_url must follow RFC 3986 by preserving brackets around IPv6 host literals (with or without port) and lowercasing IPv6 hex, decoding unreserved percent-encoded characters while uppercasing hex escapes, stripping default ports (http:80, https:443), and normalizing dot segments even when dot-encoded; (2) parse_headers and HeaderDict must unfold obsolete RFC 7230 continuation lines (leading SP/HTAB) with a single space and preserve multiple Set-Cookie headers independently instead of overwriting or comma-joining them, while keeping case-insensitive lookups.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_nethttp.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["nethttp/url.py", "nethttp/headers.py"],
+  "category": "realworld_oss",
+  "difficulty": "medium"
+}

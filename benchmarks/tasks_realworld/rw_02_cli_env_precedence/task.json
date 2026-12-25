@@ -1,0 +1,11 @@
+{
+  "task_id": "rw_02_cli_env_precedence",
+  "title": "Fix CLI/ENV/config precedence for falsy values and repeated list options",
+  "description": "The cfgcli option parser resolves values with precedence CLI flag > ENV var > config file > default. Fix the defects without editing tests: (1) explicit falsy values from higher-precedence sources (such as --retries 0, --debug=false, --prefix '', APP_RETRIES=0, APP_DEBUG=false, or config retries=0) must NOT be discarded or overwritten by lower-precedence defaults; (2) repeated list options (multiple=True) must preserve ENV/config/default list values when the flag is omitted on the CLI, and override lower-precedence lists cleanly when provided on the CLI; (3) bool parsing must accurately parse explicit false strings ('false', '0', 'no', 'off') case-insensitively.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_cfgcli.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["cfgcli/parser.py"],
+  "category": "realworld_oss",
+  "difficulty": "medium"
+}

@@ -1,0 +1,11 @@
+{
+  "task_id": "rw_04_semver_specifiers",
+  "title": "Fix SemVer 2.0 prerelease identifier ordering and caret (^) upper bound",
+  "description": "The verkit library parses SemVer 2.0 versions and evaluates version specifiers (==, !=, >=, <=, >, <, ~=, ^). Fix two defects without modifying tests: (1) prerelease identifiers must follow SemVer 2.0 section 11 precedence rules — numeric-only identifiers compare numerically (1.0.0-alpha.2 < 1.0.0-alpha.10), numeric identifiers sort lower than non-numeric identifiers, and when all preceding identifiers match the shorter prerelease sorts lower; (2) the caret (^) specifier must increment the leftmost non-zero component for its exclusive upper bound (^1.2.3 -> >=1.2.3,<2.0.0, ^0.2.3 -> >=0.2.3,<0.3.0, ^0.0.3 -> >=0.0.3,<0.0.4, ^0.0.0 -> >=0.0.0,<0.0.1).",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_verkit.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["verkit/version.py", "verkit/specifier.py"],
+  "category": "realworld_oss",
+  "difficulty": "medium"
+}

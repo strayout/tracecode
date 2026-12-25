@@ -1,0 +1,11 @@
+{
+  "task_id": "v2_03_whitespace_indent_trap",
+  "title": "Fix quoted inline comments, unclosed/curly quotes, and continuation indentation across all 3 parser helpers",
+  "description": "In confkit, confkit/parser.py contains three parallel block parsers: parse_section, parse_override, and parse_include. Fix all three consistently without editing tests:\n1. Inline comments inside quotes: Unquoted '#' or ';' starts an inline comment and must be stripped (along with trailing whitespace before the comment), whereas '#' or ';' inside straight quotes (\"...\", '...') or curly quotes (\u201c...\u201d, \u2018...\u2019) must be preserved literally. Backslash escapes inside double straight quotes (e.g., \\\" and \\\\) must be handled when scanning quotes and unescaping the final value.\n2. Unclosed and mismatched quotes: Values starting with a quote delimiter (\", ', \u201c, or \u2018) must be closed by its matching closer (\", ', \u201d, or \u2019 respectively) on the same logical value line (with only optional whitespace and/or an inline comment after the closing quote). Unclosed quotes, mismatched closing quotes, or unexpected non-comment trailing text after a closing quote must raise ConfigSyntaxError with the offending 1-based line_no.\n3. Indented multiline continuation values: For key = value entries followed by lines indented more deeply than the entry's own key indentation (with tabs expanding inconsistently rejected or prohibited via ConfigSyntaxError if mixed indentation is invalid; consistent spaces required for relative indent), join continuation lines with '\\n' while stripping ONLY the first continuation line's base indentation prefix (preserving extra relative indentation on deeper lines) instead of calling .strip() on each continuation line. Empty/comment-only continuation lines inside a multiline value are skipped cleanly.\nAll three helpers (parse_section, parse_override, parse_include) must share identical quote, comment, and indentation semantics.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_confkit.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["confkit/parser.py"],
+  "category": "edit_reliability",
+  "difficulty": "hard"
+}

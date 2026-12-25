@@ -1,0 +1,11 @@
+{
+  "task_id": "v2_01_noisy_log_parser",
+  "title": "Fix ISO timestamp timezone sign inversion and dropped EOF multiline stack traces",
+  "description": "In logpipe, fix two bugs without editing tests:\n1. Timezone offset conversion (logpipe/timestamps.py): parse_iso_timestamp must convert ISO-8601 timestamps with explicit offsets (+HH:MM, -HH:MM, +HHMM, -HHMM, or Z) accurately to UTC. For example, 2025-03-10T10:00:00+08:00 equals 2025-03-10T02:00:00Z, and 2025-03-10T10:00:00-05:00 equals 2025-03-10T15:00:00Z. Both naive timestamps (assumed UTC) and fractional seconds must convert correctly to epoch milliseconds.\n2. Multiline continuation flush (logpipe/parser.py): When parsing streaming log lines via LogStreamParser.feed()/flush() or parse_lines(), continuation lines (indented lines, 'Traceback ...', 'File ...', 'Caused by:', 'at ...') belonging to the final log event at EOF must be preserved in event.traceback (joined with '\\n') when flush() is called. Calling flush() more than once must be idempotent and return an empty list on subsequent calls.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_logpipe.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["logpipe/timestamps.py", "logpipe/parser.py"],
+  "category": "context_pressure",
+  "difficulty": "hard"
+}

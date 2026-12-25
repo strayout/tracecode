@@ -400,6 +400,7 @@ def make_filesystem_tools(
             handler=read_file_handler,
             read_only=True,
             concurrency_safe=True,
+            output_limit=18000,
         ),
         ToolDef(
             name="replace_in_file",
@@ -469,6 +470,7 @@ def make_filesystem_tools(
                 handler=read_artifact_handler,
                 read_only=True,
                 concurrency_safe=True,
+                output_limit=18000,
             )
         )
 

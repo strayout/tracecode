@@ -1,0 +1,11 @@
+{
+  "task_id": "rw_05_rfc3339_tz_math",
+  "title": "Fix negative RFC 3339 UTC offset minutes and month/year addition clamping",
+  "description": "The chrono3339 package parses RFC 3339 timestamps, performs DST-safe timezone conversions, and applies ISO 8601 duration/calendar arithmetic. Fix two defects without modifying tests: (1) parse_rfc3339 applies the sign only to the offset hours and treats offset minutes as positive, so '-05:30' parses as -04:30 and '-00:30' parses as +00:30 instead of -05:30 and -00:30; (2) add_months (and add_years via it) calls datetime.replace without clamping the day to the last day of the target month, raising ValueError for inputs like 2023-01-31 + 1 month, 2024-01-31 + 1 month, or 2024-02-29 + 1 year instead of clamping to Feb 28/29.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_chrono3339.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["chrono3339/parser.py", "chrono3339/math.py"],
+  "category": "realworld_oss",
+  "difficulty": "medium"
+}

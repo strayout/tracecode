@@ -86,8 +86,13 @@ def compute_config_fingerprint(
     version: str = RUNTIME_EVAL_VERSION,
 ) -> str:
     prompt_sig = MINISWE_SYSTEM_PROMPT if mode == "miniswe" else (ONESHOT_SYSTEM_PROMPT if mode == "oneshot" else SYSTEM_PROMPT)
+    effective_version = (
+        "v2.1"
+        if (version == RUNTIME_EVAL_VERSION and mode not in {"v1_legacy", "miniswe", "oneshot"})
+        else version
+    )
     payload = {
-        "version": version,
+        "version": effective_version,
         "model": model,
         "mode": mode,
         "max_steps": max_steps,

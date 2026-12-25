@@ -37,9 +37,10 @@ def test_seeded_endpoints_and_security_guards(tmp_path: Path):
 
         runs = client.get("/api/runs")
         assert runs.status_code == 200
-        assert len(runs.json()) == 37  # 36 real + 1 demo_anticheat_ledger
+        assert len(runs.json()) == 38  # 36 real + 1 demo_anticheat_ledger + 1 demo_openharmony_rag
         run_ids = {r["run_id"] for r in runs.json()}
         assert "demo_anticheat_ledger" in run_ids
+        assert "demo_openharmony_rag" in run_ids
 
         # Step prompt/completion tokens preserved in SQLite roundtrip (M9)
         detail = client.get("/api/runs/task_04_mini_template_engine__oneshot")
@@ -74,7 +75,12 @@ def test_corrupt_archive_does_not_block_startup(tmp_path: Path):
         json.dumps({"run_id": "../escape", "task_id": "x", "mode": "text"}), encoding="utf-8"
     )
     cfg = Settings(db_path=tmp_path / "t.db", runs_dir=tmp_path / "runs", sandbox_backend="local_temp")
-    app = create_app(settings=cfg, results_dir=bad_dir, demo_dir=tmp_path / "empty_demo")
+    app = create_app(
+        settings=cfg,
+        results_dir=bad_dir,
+        demo_dir=tmp_path / "empty_demo",
+        real_demo_dir=tmp_path / "empty_real_demo",
+    )
     with TestClient(app) as client:
         assert client.get("/api/health").status_code == 200
         assert client.get("/api/runs").json() == []

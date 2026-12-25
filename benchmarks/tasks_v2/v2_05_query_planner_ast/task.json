@@ -1,0 +1,11 @@
+{
+  "task_id": "v2_05_query_planner_ast",
+  "title": "Fix negated predicate pushdown / De Morgan rewrite and NULL three-valued logic in != and NOT IN",
+  "description": "In qengine, fix two bugs across the query planner and executor without editing tests:\n1. Predicate pushdown and negation handling (qengine/planner.py): In push_not() and join predicate pushdown, De Morgan's laws must flip AND <-> OR when distributing NOT over compound expressions (NOT (A AND B) => (NOT A) OR (NOT B), NOT (A OR B) => (NOT A) AND (NOT B), and NOT (NOT A) => A). During predicate partitioning across joins, negated predicates (UnaryOp('NOT', ...)) must NEVER be dropped: single-table negated predicates must be pushed to the appropriate side (or kept in residual), and multi-table or ambiguous negated predicates must be preserved in the residual filter.\n2. SQL three-valued logic for NULL (qengine/executor.py): Comparison operators '!=' and '<>' must return None (UNKNOWN) whenever either operand is None, rather than Python True/False. For IN / NOT IN:\n   - Empty list: 'x IN ()' is False and 'x NOT IN ()' is True (even if x is None).\n   - Non-empty list with x is None: both IN and NOT IN evaluate to None.\n   - Non-empty list containing a value equal to x: IN is True and NOT IN is False (even if the list also contains None).\n   - Non-empty list with no match and at least one None element: both IN and NOT IN evaluate to None.\n   - Non-empty list with no match and no None elements: IN is False and NOT IN is True.\nWHERE and JOIN ON filters must keep rows strictly when the predicate evaluates to True (never None or False).",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_qengine.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["qengine/planner.py", "qengine/executor.py"],
+  "category": "ast_navigation",
+  "difficulty": "hard"
+}

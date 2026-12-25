@@ -253,3 +253,50 @@ def test_ping_pong_breaker_reactive_413_continuation_and_approval_timing(tmp_pat
     assert tr3.status == RunStatus.COMPLETED
     assert tr3.total_approval_wait_ms >= 60
     assert tr3.steps[1].approval_wait_ms >= 60
+
+
+def test_tool_aware_l1_offload_limits(tmp_path: Path):
+    """V2.1: paginated read_file/read_artifact keep 18k limit; noisy unbounded tools offload at 6k."""
+    from tracecode.runtime.context import ContextCompactor
+    from tracecode.tools import build_tool_registry
+
+    big_file = tmp_path / "big.py"
+    # ~9,000 chars across 180 lines (well within read_file pagination)
+    big_file.write_text("\n".join(f"line_{i:03d} = '{'x' * 38}'" for i in range(180)) + "\n", encoding="utf-8", newline="\n")
+    sb = LocalTempSandbox()
+    try:
+        sb.prepare_workspace(tmp_path, "v21-l1")
+        comp = ContextCompactor(artifacts_dir=tmp_path / "art", transcripts_dir=tmp_path / "tr")
+        reg = build_tool_registry(sb, compactor=comp, run_id="v21-l1")
+
+        # read_file (9k chars) must NOT trigger L1_offload
+        res_rf, ev_rf = reg.execute_with_events(
+            ToolCall(id="rf1", name="read_file", arguments={"path": "big.py", "start_line": 1, "end_line": 200})
+        )
+        assert res_rf.ok and ev_rf is None and "<persisted-output" not in res_rf.output
+        assert "line_179" in res_rf.output
+
+        # Unbounded tool (e.g. search_text) returning 9k chars MUST trigger L1_offload at 6k
+        from tracecode.tools.registry import ToolDef
+        reg.register(
+            ToolDef(
+                name="noisy_dump",
+                description="dump",
+                parameters={"type": "object", "properties": {}},
+                handler=lambda _a: big_file.read_text(encoding="utf-8"),
+                read_only=True,
+            )
+        )
+        res_nd, ev_nd = reg.execute_with_events(ToolCall(id="nd1", name="noisy_dump", arguments={}))
+        assert res_nd.ok and ev_nd is not None and ev_nd.level == "L1_offload"
+        assert "<persisted-output" in res_nd.output
+
+        # read_artifact (9k chars) must NOT silently truncate at 6k
+        art_id, _ = comp.save_artifact("v21-l1", "big_art", big_file.read_text(encoding="utf-8"))
+        res_ra, ev_ra = reg.execute_with_events(
+            ToolCall(id="ra1", name="read_artifact", arguments={"artifact_id": art_id, "start_line": 1, "end_line": 200})
+        )
+        assert res_ra.ok and ev_ra is None and not res_ra.truncated
+        assert "line_179" in res_ra.output
+    finally:
+        sb.cleanup()

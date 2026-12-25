@@ -1,0 +1,11 @@
+{
+  "task_id": "rw_06_schema_coercion",
+  "title": "Reject booleans as int/float and isolate mutable field defaults",
+  "description": "The schemadict library validates nested dictionary payloads in strict and coerce modes with support for objects, lists, unions, and default values. Fix two defects without modifying tests: (1) Python booleans (True/False) must NOT be accepted as valid int or float values in IntField/FloatField (including inside UnionField and coerce_int/coerce_float helpers); (2) mutable default values (lists, dicts, sets) declared on Field subclasses must be deep-copied per validation call so mutating one validated output never corrupts subsequent outputs or the schema definition itself.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_schemadict.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["schemadict/fields.py", "schemadict/coercion.py"],
+  "category": "realworld_oss",
+  "difficulty": "medium"
+}
