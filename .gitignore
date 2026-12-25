@@ -14,15 +14,28 @@ build/
 
 # Runtime data & local artifacts
 data/runs/
+data/artifacts/
+data/transcripts/
+data/demo_workspaces/
 data/*.db
 data/*.db-*
 *.db
 *.sqlite
 *.sqlite3
+.tracecode_backups/
+
+# Desktop build artifacts
+desktop/pyi_build/
+desktop/pyi_dist/
+desktop/src-tauri/target/
+desktop/src-tauri/binaries/*.exe
+desktop/src-tauri/gen/
+desktop/sidecar_test*
 
 # Frontend
 node_modules/
 web/dist/
 
-# Temp audit scratch
+# Course deliverable binaries / temp
+期末作业交付/
 _codex_audit_brief.txt

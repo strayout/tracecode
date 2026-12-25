@@ -216,7 +216,9 @@ class RunManager:
             large_result_threshold=6000,
         )
 
-        self._tasks: dict[str, TaskSpec] = {t.task_id: t for t in discover_tasks(self.tasks_dir)}
+        self._tasks: dict[str, TaskSpec] = (
+            {t.task_id: t for t in discover_tasks(self.tasks_dir)} if self.tasks_dir.is_dir() else {}
+        )
         self._global_lock = threading.Lock()
         self._live_runs: dict[str, LiveRunState] = {}
         self._workers: dict[str, threading.Thread] = {}

@@ -1,13 +1,31 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from typing import Literal
 
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+def _resolve_project_root() -> Path:
+    env_home = os.getenv("TRACECODE_HOME", "").strip()
+    if env_home:
+        return Path(env_home).resolve()
+    if getattr(sys, "frozen", False):
+        cwd = Path.cwd().resolve()
+        if (cwd / "benchmarks").is_dir():
+            return cwd
+        exe_dir = Path(sys.executable).resolve().parent
+        for cand in (exe_dir, *list(exe_dir.parents)[:4]):
+            if (cand / "benchmarks").is_dir():
+                return cand
+        return cwd
+    return Path(__file__).resolve().parent.parent
+
+
+PROJECT_ROOT = _resolve_project_root()
 
 
 class Settings(BaseModel):
