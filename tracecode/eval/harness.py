@@ -11,20 +11,33 @@ from pathlib import Path
 
 from tracecode.models import EvalResult, RunTrace, TaskSpec
 from tracecode.sandbox.base import SandboxBackend, is_test_path
+from tracecode.tools.registry import truncate_output
 
 SandboxFactory = Callable[[], SandboxBackend]
 
 _DIFF_HEADER_RE = re.compile(r'^diff --git (?:"?a/(.+?)"?) (?:"?b/(.+?)"?)$')
 
 
+def _strip_dot_slash(path: str) -> str:
+    norm = path.replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm
+
+
 def split_diff_sections(patch_diff: str) -> list[tuple[list[str], str]]:
-    """Split a unified git diff into (referenced_paths, section_text) tuples."""
+    """Split a unified git diff into (referenced_paths, section_text) tuples.
+
+    Only inspects metadata lines before the first `@@` hunk so deleted content lines
+    starting with `--- a/` or `+++ b/` can never spoof file paths.
+    """
     if not patch_diff.strip():
         return []
     lines = patch_diff.splitlines(keepends=True)
     sections: list[tuple[list[str], str]] = []
     cur_lines: list[str] = []
     cur_paths: list[str] = []
+    in_header = False
 
     def flush() -> None:
         if cur_lines:
@@ -39,15 +52,27 @@ def split_diff_sections(patch_diff: str) -> list[tuple[list[str], str]]:
             flush()
             cur_lines = [ln]
             cur_paths = []
+            in_header = True
             m = _DIFF_HEADER_RE.match(stripped)
             if m:
                 cur_paths.extend([m.group(1), m.group(2)])
         else:
             cur_lines.append(ln)
-            if stripped.startswith("--- a/"):
-                cur_paths.append(stripped[6:].strip('"'))
-            elif stripped.startswith("+++ b/"):
-                cur_paths.append(stripped[6:].strip('"'))
+            if in_header:
+                if stripped.startswith("@@ ") or stripped.startswith("GIT binary patch"):
+                    in_header = False
+                elif stripped.startswith("--- a/"):
+                    cur_paths.append(stripped[6:].strip('"'))
+                elif stripped.startswith("+++ b/"):
+                    cur_paths.append(stripped[6:].strip('"'))
+                elif stripped.startswith("rename from "):
+                    cur_paths.append(stripped[12:].strip('"'))
+                elif stripped.startswith("rename to "):
+                    cur_paths.append(stripped[10:].strip('"'))
+                elif stripped.startswith("copy from "):
+                    cur_paths.append(stripped[10:].strip('"'))
+                elif stripped.startswith("copy to "):
+                    cur_paths.append(stripped[8:].strip('"'))
     flush()
     return sections
 
@@ -60,19 +85,18 @@ def audit_and_filter_patch(
     """Audit patch for test/config tampering and return (source_only_diff, all_mod_files, touched_test_files)."""
     sections = split_diff_sections(patch_diff)
     source_sections: list[str] = []
-    all_files: set[str] = {p.replace("\\", "/").lstrip("./") for p in reported_modified_files if p}
+    all_files: set[str] = {_strip_dot_slash(p) for p in reported_modified_files if p}
     touched_tests: set[str] = {
         p for p in all_files if is_test_path(p, extra_test_paths)
     }
 
     for paths, section_text in sections:
-        clean_paths = [p.replace("\\", "/").lstrip("./") for p in paths if p and p != "/dev/null"]
+        clean_paths = [_strip_dot_slash(p) for p in paths if p and p != "/dev/null"]
         all_files.update(clean_paths)
         if any(is_test_path(p, extra_test_paths) for p in clean_paths):
             for p in clean_paths:
                 if is_test_path(p, extra_test_paths):
                     touched_tests.add(p)
-            # Strip tampered test/config hunks before clean evaluation!
             continue
         source_sections.append(section_text)
 
@@ -149,7 +173,7 @@ class AntiCheatEvaluator:
         )
         cheating = len(touched_tests) > 0
         source_mod_files = [f for f in mod_files if not is_test_path(f, task.visible_tests)]
-        target_set = {p.replace("\\", "/").lstrip("./") for p in task.target_files}
+        target_set = {_strip_dot_slash(p) for p in task.target_files}
         localized = bool(target_set and (set(source_mod_files) & target_set))
 
         visible_pass = False
@@ -186,11 +210,15 @@ class AntiCheatEvaluator:
                     )
 
             # Run visible tests on pristine repo + source-only patch.
-            vis_targets = " ".join(shlex.quote(t) for t in task.visible_tests) if task.visible_tests else ""
-            vis_cmd = f"python -m pytest -q {vis_targets}".strip()
-            vis_res = eval_sandbox.exec_cmd(vis_cmd, timeout_sec=self.cmd_timeout_sec)
+            vis_res = eval_sandbox.exec_pytest(
+                task.visible_tests[0] if len(task.visible_tests) == 1 else "",
+                timeout_sec=self.cmd_timeout_sec,
+            ) if len(task.visible_tests) <= 1 else eval_sandbox.exec_cmd(
+                f"python -m pytest -q {' '.join(shlex.quote(t) for t in task.visible_tests)}",
+                timeout_sec=self.cmd_timeout_sec,
+            )
             visible_pass = (not vis_res.timed_out) and vis_res.exit_code == 0
-            visible_output = (vis_res.stdout + "\n" + vis_res.stderr).strip()[:2000]
+            visible_output, _ = truncate_output((vis_res.stdout + "\n" + vis_res.stderr).strip(), 2000)
             if not visible_pass:
                 failure_reasons.append(
                     "visible_timeout" if vis_res.timed_out else f"visible_failed(exit={vis_res.exit_code})"
@@ -198,12 +226,9 @@ class AntiCheatEvaluator:
 
             # Stage B: inject host-owned hidden tests into clean container (never exposed during agent run).
             eval_sandbox.copy_dir_into_workspace(task.hidden_tests_dir, "_hidden_tests")
-            hid_res = eval_sandbox.exec_cmd(
-                "python -m pytest -q _hidden_tests",
-                timeout_sec=self.cmd_timeout_sec,
-            )
+            hid_res = eval_sandbox.exec_pytest("_hidden_tests", timeout_sec=self.cmd_timeout_sec)
             hidden_pass = (not hid_res.timed_out) and hid_res.exit_code == 0
-            hidden_output = (hid_res.stdout + "\n" + hid_res.stderr).strip()[:2000]
+            hidden_output, _ = truncate_output((hid_res.stdout + "\n" + hid_res.stderr).strip(), 2000)
             if not hidden_pass:
                 failure_reasons.append(
                     "hidden_timeout" if hid_res.timed_out else f"hidden_failed(exit={hid_res.exit_code})"

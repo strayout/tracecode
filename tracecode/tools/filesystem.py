@@ -39,7 +39,7 @@ def _match_line_numbers(content: str, needle: str) -> list[int]:
         if pos == -1:
             break
         lines.append(content.count("\n", 0, pos) + 1)
-        start = pos + max(1, len(needle))
+        start = pos + 1
     return lines
 
 
@@ -113,21 +113,29 @@ def make_filesystem_tools(
                 f"Policy denied: editing test/config file {norm!r} is forbidden. Fix source code instead."
             )
         content = sandbox.read_file(norm)
-        count = content.count(old_text)
-        if count == 0:
+        # Preserve original file line endings while accepting LF-normalized LLM patches.
+        uses_crlf = "\r\n" in content
+        match_old = old_text
+        match_new = new_text
+        if uses_crlf and "\r\n" not in old_text and "\n" in old_text:
+            match_old = old_text.replace("\n", "\r\n")
+            if "\r\n" not in new_text and "\n" in new_text:
+                match_new = new_text.replace("\n", "\r\n")
+        first = content.find(match_old)
+        if first == -1:
             hint = _closest_match_hint(content, old_text)
             raise ValueError(
                 f"old_text not found verbatim in {norm}. Copy exact indentation and context.\n{hint}"
             )
-        if count > 1:
-            line_nos = _match_line_numbers(content, old_text)
+        if content.find(match_old, first + 1) != -1:
+            line_nos = _match_line_numbers(content, match_old)
             raise ValueError(
-                f"Ambiguous edit: old_text matched {count} times in {norm} at lines {line_nos}. "
+                f"Ambiguous edit: old_text matched {len(line_nos)} times in {norm} at lines {line_nos}. "
                 "Provide more surrounding context lines to make the match unique."
             )
-        updated = content.replace(old_text, new_text, 1)
+        updated = content[:first] + match_new + content[first + len(match_old) :]
         sandbox.write_file(norm, updated)
-        line_no = _match_line_numbers(content, old_text)[0]
+        line_no = content.count("\n", 0, first) + 1
         return f"Updated {norm} at line {line_no} ({len(old_text.splitlines())} -> {len(new_text.splitlines())} lines)."
 
     return [

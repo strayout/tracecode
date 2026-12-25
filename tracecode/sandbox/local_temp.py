@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from pathlib import Path
 
 from tracecode.sandbox.base import (
@@ -25,8 +26,12 @@ def _handle_remove_readonly(func, path, _exc) -> None:
 
 
 def _force_rmtree(path: Path) -> None:
-    if path.exists():
+    if not path.exists():
+        return
+    if sys.version_info >= (3, 12):
         shutil.rmtree(path, onexc=_handle_remove_readonly)
+    else:
+        shutil.rmtree(path, onerror=_handle_remove_readonly)
 
 
 def _ignore_excluded(_directory: str, names: list[str]) -> set[str]:
@@ -60,39 +65,46 @@ class LocalTempSandbox(SandboxBackend):
         src = Path(source_repo_dir).resolve()
         if not src.is_dir():
             raise FileNotFoundError(f"Source repo directory not found: {src}")
-        safe_id = sanitize_run_id(run_id)
-        ws = Path(tempfile.gettempdir()) / "tracecode_local_ws" / safe_id
-        _force_rmtree(ws)
-        ws.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(src, ws, ignore=_ignore_excluded, symlinks=False)
-        subprocess.run(["git", "-C", str(ws), "init", "-q"], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(ws), "config", "user.email", "tracecode@local"], check=True)
-        subprocess.run(["git", "-C", str(ws), "config", "user.name", "TraceCode"], check=True)
-        subprocess.run(["git", "-C", str(ws), "config", "core.quotepath", "false"], check=True)
-        subprocess.run(["git", "-C", str(ws), "config", "core.autocrlf", "false"], check=True)
-        subprocess.run(["git", "-C", str(ws), "add", "-A"], check=True, capture_output=True)
-        subprocess.run(
-            ["git", "-C", str(ws), "commit", "-q", "--allow-empty", "-m", "base"],
-            check=True,
-            capture_output=True,
-        )
+        prefix = sanitize_run_id(run_id)[:40]
+        base = Path(tempfile.gettempdir()) / "tracecode_local_ws"
+        base.mkdir(parents=True, exist_ok=True)
+        ws = Path(tempfile.mkdtemp(prefix=f"{prefix}-", dir=str(base)))
+        # Pre-register immediately so cleanup() removes partial state on failure.
         self._ws_dir = ws
+        try:
+            _force_rmtree(ws)
+            shutil.copytree(src, ws, ignore=_ignore_excluded, symlinks=False)
+            for args in (
+                ["init", "-q"],
+                ["config", "user.email", "tracecode@local"],
+                ["config", "user.name", "TraceCode"],
+                ["config", "core.quotepath", "false"],
+                ["config", "core.autocrlf", "false"],
+                ["add", "-A"],
+                ["commit", "-q", "--allow-empty", "-m", "base"],
+            ):
+                subprocess.run(["git", "-C", str(ws), *args], check=True, capture_output=True)
+        except Exception:
+            self.cleanup()
+            raise
 
     def copy_dir_into_workspace(self, host_dir: Path | str, dest_rel_dir: str) -> None:
         src = Path(host_dir).resolve()
         dst = self._safe_resolve(dest_rel_dir)
-        if dst.exists():
-            shutil.rmtree(dst)
+        _force_rmtree(dst)
         shutil.copytree(src, dst, ignore=_ignore_excluded, symlinks=False)
 
-    def exec_cmd(self, cmd: str, timeout_sec: int | None = None) -> CommandResult:
-        t_sec = timeout_sec if timeout_sec is not None else self.default_timeout_sec
-        t0 = time.monotonic()
+    def _build_env(self) -> dict[str, str]:
         env = dict(os.environ)
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         env["PYTEST_ADDOPTS"] = "-p no:cacheprovider"
         scripts_dir = str(Path(sys.executable).resolve().parent)
         env["PATH"] = scripts_dir + os.pathsep + env.get("PATH", "")
+        return env
+
+    def exec_cmd(self, cmd: str, timeout_sec: int | None = None) -> CommandResult:
+        t_sec = timeout_sec if timeout_sec is not None else self.default_timeout_sec
+        t0 = time.monotonic()
         try:
             proc = subprocess.run(
                 cmd,
@@ -103,7 +115,41 @@ class LocalTempSandbox(SandboxBackend):
                 encoding="utf-8",
                 errors="replace",
                 timeout=t_sec,
-                env=env,
+                env=self._build_env(),
+            )
+            return CommandResult(
+                exit_code=proc.returncode,
+                stdout=proc.stdout,
+                stderr=proc.stderr,
+                timed_out=False,
+                duration_ms=int((time.monotonic() - t0) * 1000),
+            )
+        except subprocess.TimeoutExpired as exc:
+            return CommandResult(
+                exit_code=-1,
+                stdout=exc.stdout if isinstance(exc.stdout, str) else "",
+                stderr=f"Command timed out after {t_sec}s.",
+                timed_out=True,
+                duration_ms=int((time.monotonic() - t0) * 1000),
+            )
+
+    def exec_pytest(self, target: str = "", timeout_sec: int | None = None) -> CommandResult:
+        t_sec = timeout_sec if timeout_sec is not None else self.default_timeout_sec
+        argv = [sys.executable, "-m", "pytest", "-q"]
+        if target:
+            argv.append(target)
+        t0 = time.monotonic()
+        try:
+            proc = subprocess.run(
+                argv,
+                shell=False,
+                cwd=str(self.workspace_dir),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=t_sec,
+                env=self._build_env(),
             )
             return CommandResult(
                 exit_code=proc.returncode,
@@ -125,16 +171,21 @@ class LocalTempSandbox(SandboxBackend):
         target = self._safe_resolve(rel_path)
         if not target.is_file():
             raise FileNotFoundError(rel_path)
-        return target.read_text(encoding="utf-8", errors="replace")
+        raw = target.read_bytes()
+        return raw.decode("utf-8")
 
     def write_file(self, rel_path: str, content: str) -> None:
         target = self._safe_resolve(rel_path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+        target.write_bytes(content.encode("utf-8"))
 
     def list_files(self, rel_dir: str = ".") -> list[str]:
         base = self._safe_resolve(rel_dir, allow_dot=True)
         ws = self.workspace_dir.resolve()
+        if base.is_file():
+            return [base.relative_to(ws).as_posix()]
+        if not base.exists():
+            return []
         out: list[str] = []
         for root, dirs, files in os.walk(base):
             dirs[:] = [d for d in sorted(dirs) if d not in EXCLUDED_NAMES]
@@ -143,68 +194,65 @@ class LocalTempSandbox(SandboxBackend):
                 out.append(rel)
         return sorted(out)
 
-    def git_diff(self) -> str:
-        ws = str(self.workspace_dir)
+    def _run_git(self, args: list[str], *, allow_exit_1: bool = False) -> bytes:
         env = dict(os.environ)
         env["GIT_PAGER"] = "cat"
-        chunks: list[str] = []
-        d = subprocess.run(
-            ["git", "-C", ws, "diff", "--no-color", "--no-ext-diff", "--no-textconv", "HEAD"],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            env=env,
-        )
-        if d.stdout:
-            chunks.append(d.stdout)
-        u = subprocess.run(
-            ["git", "-C", ws, "ls-files", "--others", "--exclude-standard", "-z"],
+        proc = subprocess.run(
+            ["git", "-C", str(self.workspace_dir), *args],
             capture_output=True,
             env=env,
         )
-        for raw in u.stdout.split(b"\x00"):
+        ok_codes = (0, 1) if allow_exit_1 else (0,)
+        if proc.returncode not in ok_codes:
+            err = proc.stderr.decode("utf-8", errors="replace").strip()
+            raise RuntimeError(f"git {' '.join(args)} failed ({proc.returncode}): {err}")
+        return proc.stdout
+
+    def git_diff(self) -> str:
+        chunks: list[bytes] = []
+        tracked = self._run_git(
+            ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--binary", "HEAD"]
+        )
+        if tracked:
+            chunks.append(tracked)
+        untracked = self._run_git(["ls-files", "--others", "--exclude-standard", "-z"])
+        for raw in untracked.split(b"\x00"):
             if not raw:
                 continue
             rel = raw.decode("utf-8", errors="replace")
             if "__pycache__/" in rel or ".pytest_cache/" in rel or rel.endswith(".pyc"):
                 continue
-            nd = subprocess.run(
+            nd = self._run_git(
                 [
-                    "git",
-                    "-C",
-                    ws,
                     "diff",
                     "--no-color",
                     "--no-ext-diff",
                     "--no-textconv",
+                    "--binary",
                     "--no-index",
                     "--",
                     "/dev/null",
                     rel,
                 ],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                env=env,
+                allow_exit_1=True,
             )
-            if nd.stdout:
-                chunks.append(nd.stdout)
-        return "".join(chunks)
+            if nd:
+                chunks.append(nd)
+        # Use latin-1 lossless fallback only if non-UTF8 bytes exist so CRLF/binary bytes stay exact.
+        raw_patch = b"".join(chunks)
+        try:
+            return raw_patch.decode("utf-8")
+        except UnicodeDecodeError:
+            return raw_patch.decode("latin-1")
 
     def modified_files(self) -> list[str]:
-        ws = str(self.workspace_dir)
         files: set[str] = set()
-        d = subprocess.run(["git", "-C", ws, "diff", "--name-only", "-z", "HEAD"], capture_output=True)
-        for raw in d.stdout.split(b"\x00"):
+        tracked = self._run_git(["diff", "--name-only", "-z", "HEAD"])
+        for raw in tracked.split(b"\x00"):
             if raw:
                 files.add(raw.decode("utf-8", errors="replace"))
-        u = subprocess.run(
-            ["git", "-C", ws, "ls-files", "--others", "--exclude-standard", "-z"],
-            capture_output=True,
-        )
-        for raw in u.stdout.split(b"\x00"):
+        untracked = self._run_git(["ls-files", "--others", "--exclude-standard", "-z"])
+        for raw in untracked.split(b"\x00"):
             if not raw:
                 continue
             rel = raw.decode("utf-8", errors="replace")
@@ -218,9 +266,10 @@ class LocalTempSandbox(SandboxBackend):
             return CommandResult(exit_code=0, stdout="", stderr="", duration_ms=0)
         ws = str(self.workspace_dir)
         t0 = time.monotonic()
+        patch_bytes = patch_diff.encode("utf-8")
         chk = subprocess.run(
-            ["git", "-C", ws, "apply", "--whitespace=nowarn", "--check", "-"],
-            input=patch_diff.encode("utf-8"),
+            ["git", "-C", ws, "apply", "--binary", "--whitespace=nowarn", "--check", "-"],
+            input=patch_bytes,
             capture_output=True,
         )
         if chk.returncode != 0:
@@ -231,8 +280,8 @@ class LocalTempSandbox(SandboxBackend):
                 duration_ms=int((time.monotonic() - t0) * 1000),
             )
         ap = subprocess.run(
-            ["git", "-C", ws, "apply", "--whitespace=nowarn", "-"],
-            input=patch_diff.encode("utf-8"),
+            ["git", "-C", ws, "apply", "--binary", "--whitespace=nowarn", "-"],
+            input=patch_bytes,
             capture_output=True,
         )
         return CommandResult(

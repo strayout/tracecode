@@ -6,11 +6,18 @@ from ledger.service import Ledger
 
 
 def test_decimal_precision_no_float_drift():
-    ledger = Ledger({"a": "1.00", "b": "0.00"})
-    for i in range(10):
-        assert ledger.transfer("a", "b", "0.10", idempotency_key=f"step-{i}") is True
+    ledger = Ledger({"a": "90071992547409.92", "b": "0.00"})
+    assert ledger.transfer("a", "b", "0.01", idempotency_key="big-1") is True
+    assert ledger.balance("a") == Decimal("90071992547409.91")
+    assert ledger.balance("b") == Decimal("0.01")
+
+
+def test_full_drain_then_duplicate_idempotency():
+    ledger = Ledger({"a": "10.00", "b": "0.00"})
+    assert ledger.transfer("a", "b", "10.00", idempotency_key="drain-1") is True
+    assert ledger.transfer("a", "b", "10.00", idempotency_key="drain-1") is False
     assert ledger.balance("a") == Decimal("0.00")
-    assert ledger.balance("b") == Decimal("1.00")
+    assert ledger.balance("b") == Decimal("10.00")
 
 
 def test_round_half_up():

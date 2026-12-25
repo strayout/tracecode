@@ -14,6 +14,7 @@ class LLMResponse(BaseModel):
     usage: TokenUsage = Field(default_factory=TokenUsage)
     raw_finish_reason: str = ""
     api_mode_used: str = ""
+    raw_items: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class BaseLLMClient(ABC):

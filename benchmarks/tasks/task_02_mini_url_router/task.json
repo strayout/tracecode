@@ -1,7 +1,7 @@
 {
   "task_id": "task_02_mini_url_router",
   "title": "Fix static vs parameterized route precedence and query percent-decoding",
-  "description": "In mini_router, static path segments must always take precedence over parameterized segments like {id} regardless of registration order (e.g., /users/me must beat /users/{id}). Additionally, query parameters should decode percent-encoded UTF-8 sequences and treat '+' as space only in query values (not in path segments). Fix the bugs without modifying tests.",
+  "description": "In mini_router, static path segments must always take precedence over parameterized segments like {id} regardless of registration order (higher count of static segments wins; ties break in favor of static segments appearing earlier). Additionally, query parameters should decode percent-encoded UTF-8 sequences and treat '+' as space only in query values (not in query keys or path segments). Fix the bugs without modifying tests.",
   "repo_dir": "repo",
   "visible_tests": ["tests/test_router.py"],
   "hidden_tests_dir": "hidden_tests",

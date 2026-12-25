@@ -13,13 +13,20 @@ MAX_OUTPUT_CHARS = 6000
 def truncate_output(text: str, max_chars: int = MAX_OUTPUT_CHARS) -> tuple[str, bool]:
     if len(text) <= max_chars:
         return text, False
-    head = int(max_chars * 0.65)
-    tail = max_chars - head - 80
+    if max_chars <= 32:
+        return text[:max_chars], True
+    marker_est = len(f"\n\n... [truncated {len(text)} chars] ...\n\n")
+    budget = max(0, max_chars - marker_est)
+    if budget <= 0:
+        return text[:max_chars], True
+    head = int(budget * 0.65)
+    tail = budget - head
     omitted = len(text) - head - tail
-    return (
-        f"{text[:head]}\n\n... [truncated {omitted} chars] ...\n\n{text[-tail:]}",
-        True,
-    )
+    marker = f"\n\n... [truncated {omitted} chars] ...\n\n"
+    result = f"{text[:head]}{marker}{text[-tail:] if tail > 0 else ''}"
+    if len(result) > max_chars:
+        result = result[:max_chars]
+    return result, True
 
 
 @dataclass

@@ -165,9 +165,12 @@ def main() -> int:
         f"regression={result.regression_pass} cheating={result.cheating_detected} "
         f"steps={result.steps_count} tokens={result.total_tokens}"
     )
+    from tracecode.models import RunStatus
+
     if result.failure_reason:
         print(f"Failure reason: {result.failure_reason}")
-    return 0 if result.regression_pass else 1
+    ok = trace.status == RunStatus.COMPLETED and result.regression_pass
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

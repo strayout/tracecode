@@ -14,15 +14,13 @@ def make_execution_tools(sandbox: SandboxBackend, default_timeout_sec: int = 20)
     def run_tests_handler(args: dict[str, Any]) -> str:
         target = str(args.get("target", "") or "").strip()
         if target:
+            if target.startswith("-"):
+                raise ValueError(f"Pytest CLI flags are forbidden in target: {target!r}")
             if _UNSAFE_TARGET_RE.search(target):
                 raise ValueError(f"Forbidden shell metacharacters in pytest target: {target!r}")
-            # Allow node ids like tests/test_foo.py::test_bar
             path_part = target.split("::", 1)[0]
             validate_rel_path(path_part, allow_dot=True)
-            cmd = f"python -m pytest -q {shlex.quote(target)}"
-        else:
-            cmd = "python -m pytest -q"
-        res = sandbox.exec_cmd(cmd, timeout_sec=default_timeout_sec)
+        res = sandbox.exec_pytest(target, timeout_sec=default_timeout_sec)
         status = "TIMEOUT" if res.timed_out else f"EXIT={res.exit_code}"
         parts = [f"[{status} | {res.duration_ms}ms | isolation={sandbox.isolation_mode}]"]
         if res.stdout.strip():

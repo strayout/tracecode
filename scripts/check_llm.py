@@ -1,7 +1,8 @@
-"""Verify .env OpenAI relay connectivity and tool-calling compatibility."""
+"""Verify .env OpenAI relay connectivity with a real 2-turn tool-calling roundtrip."""
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -39,19 +40,43 @@ def main() -> int:
             },
         }
     ]
-    resp = client.generate(
-        messages=[
-            {"role": "system", "content": "Call ping_tool with msg='hello'."},
-            {"role": "user", "content": "Please call ping_tool now."},
+    messages: list[dict] = [
+        {"role": "system", "content": "You must call ping_tool with msg='hello' first, then after receiving its output reply with the exact tool output."},
+        {"role": "user", "content": "Please run ping_tool now."},
+    ]
+    r1 = client.generate(messages=messages, tools=tools)
+    print(f"Round 1 mode={r1.api_mode_used} finish={r1.raw_finish_reason} usage={r1.usage.model_dump()}")
+    if not r1.tool_calls or r1.tool_calls[0].name != "ping_tool":
+        print(f"FAIL: Round 1 did not call ping_tool. tool_calls={r1.tool_calls} text={r1.text!r}")
+        return 2
+
+    tc = r1.tool_calls[0]
+    if tc.arguments.get("msg") != "hello":
+        print(f"FAIL: Unexpected tool arguments: {tc.arguments}")
+        return 3
+
+    assistant_msg: dict = {
+        "role": "assistant",
+        "content": r1.text or None,
+        "tool_calls": [
+            {
+                "id": tc.id,
+                "type": "function",
+                "function": {"name": tc.name, "arguments": json.dumps(tc.arguments)},
+            }
         ],
-        tools=tools,
-    )
-    print(f"API mode used: {resp.api_mode_used}")
-    print(f"Tokens: {resp.usage.model_dump()}")
-    print(f"Tool calls: {[tc.model_dump() for tc in resp.tool_calls]}")
-    if resp.text:
-        print(f"Text: {resp.text[:200]}")
-    print("CHECK_LLM_OK" if resp.tool_calls or resp.text else "CHECK_LLM_EMPTY")
+    }
+    if r1.raw_items:
+        assistant_msg["_responses_items"] = r1.raw_items
+    messages.append(assistant_msg)
+    messages.append({"role": "tool", "tool_call_id": tc.id, "content": "pong:hello"})
+
+    r2 = client.generate(messages=messages, tools=tools)
+    print(f"Round 2 mode={r2.api_mode_used} finish={r2.raw_finish_reason} usage={r2.usage.model_dump()} text={r2.text!r}")
+    if not r2.text.strip():
+        print("FAIL: Round 2 returned empty final text.")
+        return 4
+    print("CHECK_LLM_OK")
     return 0
 
 

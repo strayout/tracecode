@@ -15,7 +15,6 @@ from tracecode.models import (
     RunTrace,
     StepRecord,
     TaskSpec,
-    TokenUsage,
     ToolCall,
     ToolResult,
     utc_now_iso,
@@ -37,6 +36,8 @@ Rules:
 5. Once verified, respond with a concise plain-text summary of root cause, fix, and test result (no tool calls).
 """
 
+_TRUNCATED_FINISH_REASONS = {"length", "incomplete", "max_output_tokens"}
+
 
 def _estimate_context_chars(messages: list[dict[str, Any]]) -> int:
     total = 0
@@ -47,16 +48,17 @@ def _estimate_context_chars(messages: list[dict[str, Any]]) -> int:
     return total
 
 
-def _compact_old_tool_messages(messages: list[dict[str, Any]], keep_recent: int = 6) -> bool:
+def _compact_old_tool_messages(messages: list[dict[str, Any]], keep_recent: int = 4) -> bool:
     """Trim verbose older tool observations while preserving system/user prompts and recent turns."""
     tool_indices = [i for i, m in enumerate(messages) if m.get("role") == "tool"]
     if len(tool_indices) <= keep_recent:
         return False
     compacted = False
-    for idx in tool_indices[:-keep_recent]:
+    target_indices = tool_indices[:-keep_recent] if keep_recent > 0 else tool_indices
+    for idx in target_indices:
         content = str(messages[idx].get("content") or "")
-        if len(content) > 260 and "[compacted]" not in content:
-            first_line = content.splitlines()[0][:140]
+        if len(content) > 200 and "[compacted]" not in content:
+            first_line = content.splitlines()[0][:120]
             messages[idx]["content"] = f"[compacted] {first_line} ... (orig {len(content)} chars)"
             compacted = True
     return compacted
@@ -64,6 +66,20 @@ def _compact_old_tool_messages(messages: list[dict[str, Any]], keep_recent: int 
 
 def _call_fingerprint(call: ToolCall) -> str:
     payload = json.dumps({"name": call.name, "args": call.arguments}, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def _batch_fingerprint(calls: list[ToolCall], results: list[ToolResult]) -> str:
+    items = [
+        {
+            "name": c.name,
+            "args": c.arguments,
+            "ok": r.ok,
+            "out": hashlib.sha256((r.output or r.error or "").encode("utf-8")).hexdigest()[:12],
+        }
+        for c, r in zip(calls, results)
+    ]
+    payload = json.dumps(items, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
@@ -101,7 +117,11 @@ class AgentRuntime:
 
     def _emit(self, cb: EventCallback | None, event_type: str, data: dict[str, Any]) -> None:
         if cb is not None:
-            cb({"type": event_type, "ts": utc_now_iso(), **data})
+            try:
+                cb({"type": event_type, "ts": utc_now_iso(), **data})
+            except Exception:
+                # Never let a broken event listener abort or mask the agent run outcome.
+                pass
 
     def run(
         self,
@@ -147,6 +167,8 @@ class AgentRuntime:
 
         last_fp: str | None = None
         consecutive_repeats = 0
+        last_batch_fp: str | None = None
+        consecutive_batch_repeats = 0
         self._emit(event_callback, "run_started", {"run_id": rid, "task_id": task.task_id, "mode": mode})
 
         try:
@@ -154,10 +176,21 @@ class AgentRuntime:
                 t0 = time.monotonic()
                 guardrail_event: str | None = None
 
-                # 1. Context budget check & compaction of older tool outputs.
+                # 1. Context budget check & progressive compaction before sending to LLM.
                 if _estimate_context_chars(messages) > self.context_char_budget:
                     if _compact_old_tool_messages(messages, keep_recent=4):
                         guardrail_event = "context_compacted"
+                    if _estimate_context_chars(messages) > self.context_char_budget:
+                        if _compact_old_tool_messages(messages, keep_recent=1):
+                            guardrail_event = "context_compacted"
+                    if _estimate_context_chars(messages) > self.context_char_budget:
+                        trace.status = RunStatus.FAILED
+                        trace.stop_reason = "context_budget_exceeded"
+                        trace.error = (
+                            f"Context size ({_estimate_context_chars(messages)} chars) exceeds "
+                            f"budget ({self.context_char_budget} chars) even after compaction."
+                        )
+                        break
 
                 ctx_chars = _estimate_context_chars(messages)
 
@@ -173,30 +206,51 @@ class AgentRuntime:
                     context_chars=ctx_chars,
                     guardrail_event=guardrail_event,
                 )
+                # Register step BEFORE executing tools so mid-turn exceptions preserve partial records.
+                trace.steps.append(step)
 
-                # 3. Normal exit: model gave a final answer without calling tools.
+                # 3. Token budget check BEFORE accepting final answer or executing any tool!
+                if trace.total_usage.total_tokens >= self.max_tokens:
+                    step.guardrail_event = "token_budget_exceeded"
+                    step.elapsed_ms = int((time.monotonic() - t0) * 1000)
+                    trace.status = RunStatus.FAILED
+                    trace.stop_reason = "token_budget_exceeded"
+                    break
+
+                # 4. Exit check when model emits no tool calls.
                 if not llm_resp.tool_calls:
                     step.elapsed_ms = int((time.monotonic() - t0) * 1000)
-                    trace.steps.append(step)
                     trace.final_summary = llm_resp.text
-                    trace.status = RunStatus.COMPLETED
-                    trace.stop_reason = "model_finished"
+                    finish = (llm_resp.raw_finish_reason or "").lower()
+                    if finish in _TRUNCATED_FINISH_REASONS:
+                        trace.status = RunStatus.FAILED
+                        trace.stop_reason = f"model_{finish}"
+                    else:
+                        trace.status = RunStatus.COMPLETED
+                        trace.stop_reason = "model_finished"
                     self._emit(
                         event_callback,
                         "step_completed",
-                        {"run_id": rid, "step_index": step_idx, "final": True, "summary": llm_resp.text},
+                        {
+                            "run_id": rid,
+                            "step_index": step_idx,
+                            "final": True,
+                            "status": trace.status.value,
+                            "summary": llm_resp.text,
+                        },
                     )
                     break
 
-                messages.append(
-                    {
-                        "role": "assistant",
-                        "content": llm_resp.text or None,
-                        "tool_calls": _to_openai_tool_calls(llm_resp.tool_calls),
-                    }
-                )
+                assistant_msg: dict[str, Any] = {
+                    "role": "assistant",
+                    "content": llm_resp.text or None,
+                    "tool_calls": _to_openai_tool_calls(llm_resp.tool_calls),
+                }
+                if llm_resp.raw_items:
+                    assistant_msg["_responses_items"] = llm_resp.raw_items
+                messages.append(assistant_msg)
 
-                # 4. Execute tool calls with repeat-loop & HITL approval guardrails.
+                # 5. Execute tool calls with repeat-loop & HITL approval guardrails.
                 aborted = False
                 repeat_tripped = False
                 for tc in llm_resp.tool_calls:
@@ -259,8 +313,19 @@ class AgentRuntime:
                         obs_text += "\n[Guardrail notice: identical call repeated twice; change strategy or inspect differently.]"
                     messages.append({"role": "tool", "tool_call_id": tc.id, "content": obs_text})
 
+                # Also detect stalled repeating multi-call batches (e.g. A+B repeated 3 turns with same results).
+                if not repeat_tripped and not aborted and len(step.tool_results) == len(llm_resp.tool_calls):
+                    bfp = _batch_fingerprint(llm_resp.tool_calls, step.tool_results)
+                    if bfp == last_batch_fp:
+                        consecutive_batch_repeats += 1
+                    else:
+                        last_batch_fp = bfp
+                        consecutive_batch_repeats = 1
+                    if consecutive_batch_repeats >= 3:
+                        step.guardrail_event = "repeat_loop_detected"
+                        repeat_tripped = True
+
                 step.elapsed_ms = int((time.monotonic() - t0) * 1000)
-                trace.steps.append(step)
                 self._emit(
                     event_callback,
                     "step_completed",
@@ -272,7 +337,6 @@ class AgentRuntime:
                     },
                 )
 
-                # 5. Circuit breakers after step.
                 if repeat_tripped:
                     trace.status = RunStatus.FAILED
                     trace.stop_reason = "repeat_loop_detected"
@@ -281,12 +345,8 @@ class AgentRuntime:
                     trace.status = RunStatus.ABORTED
                     trace.stop_reason = "approval_aborted"
                     break
-                if trace.total_usage.total_tokens >= self.max_tokens:
-                    trace.status = RunStatus.FAILED
-                    trace.stop_reason = "token_budget_exceeded"
-                    break
             else:
-                trace.status = RunStatus.COMPLETED
+                trace.status = RunStatus.FAILED
                 trace.stop_reason = "max_steps_reached"
 
         except Exception as exc:
@@ -298,7 +358,11 @@ class AgentRuntime:
                 trace.patch_diff = sandbox.git_diff()
                 trace.modified_files = sandbox.modified_files()
             except Exception as diff_exc:
-                trace.error = (trace.error or "") + f" | diff_error: {diff_exc}"
+                trace.status = RunStatus.FAILED
+                if not trace.stop_reason or trace.stop_reason == "model_finished":
+                    trace.stop_reason = "diff_capture_failed"
+                msg = f"diff_error: {type(diff_exc).__name__}: {diff_exc}"
+                trace.error = f"{trace.error} | {msg}" if trace.error else msg
             trace.finished_at = utc_now_iso()
             self._emit(
                 event_callback,

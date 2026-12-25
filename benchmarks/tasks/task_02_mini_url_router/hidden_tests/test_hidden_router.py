@@ -19,10 +19,22 @@ def test_path_preserves_plus_and_decodes_utf8():
     router = Router()
     router.add("/files/{name}", "file")
 
-    m = router.resolve("/files/c++%20guide%E4%B8%AD?tag=a%2Bb&tag=c+d")
+    m = router.resolve("/files/c++%20guide%E4%B8%AD?a+b=1&tag=a%2Bb&tag=c+d")
     assert m is not None
     assert m.params == {"name": "c++ guide中"}
-    assert m.query == {"tag": ["a+b", "c d"]}
+    # '+' must be decoded as space ONLY in query values (literal '+' kept in query key and path)
+    assert m.query == {"a+b": ["1"], "tag": ["a+b", "c d"]}
+
+
+def test_equal_static_count_prefers_earlier_static_segment():
+    router = Router()
+    router.add("/org/{org}/settings", "param_then_static")
+    router.add("/org/acme/{section}", "static_then_param")
+
+    m = router.resolve("/org/acme/settings")
+    assert m is not None
+    assert m.handler == "static_then_param"
+    assert m.params == {"section": "settings"}
 
 
 def test_root_route_and_empty_query():

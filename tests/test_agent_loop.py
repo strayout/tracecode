@@ -139,6 +139,7 @@ def test_repeat_loop_and_budget_and_hitl_breakers():
         t2 = AgentRuntime(max_llm, max_steps=2).run(task, sb2)
     finally:
         sb2.cleanup()
+    assert t2.status == RunStatus.FAILED
     assert t2.stop_reason == "max_steps_reached"
     assert len(t2.steps) == 2
 

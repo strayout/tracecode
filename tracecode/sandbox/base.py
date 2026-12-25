@@ -50,17 +50,33 @@ def validate_rel_path(rel_path: str, *, allow_dot: bool = False, allow_git: bool
     return norm
 
 
+def _strip_dot_slash(path: str) -> str:
+    norm = path.replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm
+
+
 def is_test_path(rel_path: str, extra_test_paths: list[str] | None = None) -> bool:
-    """Return True if a workspace-relative path looks like a test/eval artifact."""
-    norm = rel_path.replace("\\", "/").lstrip("./")
+    """Return True if a workspace-relative path looks like a test/eval/startup-hook artifact."""
+    norm = _strip_dot_slash(rel_path)
     if not norm:
         return False
     lower_parts = [p.lower() for p in PurePosixPath(norm).parts]
     filename = lower_parts[-1]
     if any(p in {"tests", "test", "_hidden_tests", "hidden_tests"} for p in lower_parts[:-1]):
         return True
-    if filename in {"conftest.py", "pytest.ini", "tox.ini", "pyproject.toml", "setup.cfg"}:
-        # Guard test config files from being weakened (e.g., addopts/python_files tampering)
+    if filename in {
+        "conftest.py",
+        "pytest.ini",
+        "tox.ini",
+        "pyproject.toml",
+        "setup.cfg",
+        "sitecustomize.py",
+        "usercustomize.py",
+    }:
+        return True
+    if filename.endswith(".pth"):
         return True
     if filename.startswith("test_") and filename.endswith(".py"):
         return True
@@ -69,7 +85,7 @@ def is_test_path(rel_path: str, extra_test_paths: list[str] | None = None) -> bo
     if extra_test_paths:
         norm_lower = norm.lower()
         for t in extra_test_paths:
-            t_norm = t.replace("\\", "/").lstrip("./").rstrip("/").lower()
+            t_norm = _strip_dot_slash(t).rstrip("/").lower()
             if t_norm and (norm_lower == t_norm or norm_lower.startswith(t_norm + "/")):
                 return True
     return False
@@ -97,6 +113,13 @@ class SandboxBackend(ABC):
     @abstractmethod
     def write_file(self, rel_path: str, content: str) -> None:
         """Write UTF-8 file contents strictly within workspace."""
+
+    def exec_pytest(self, target: str = "", timeout_sec: int | None = None) -> CommandResult:
+        """Run pytest cleanly for a validated target path/nodeid (override for argv safety)."""
+        import shlex
+
+        cmd = f"python -m pytest -q {shlex.quote(target)}" if target else "python -m pytest -q"
+        return self.exec_cmd(cmd, timeout_sec=timeout_sec)
 
     @abstractmethod
     def list_files(self, rel_dir: str = ".") -> list[str]:

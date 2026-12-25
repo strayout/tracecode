@@ -95,6 +95,10 @@ class TraceStore:
                     completion_tokens, total_tokens, started_at, finished_at, error
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(run_id) DO UPDATE SET
+                    task_id=excluded.task_id,
+                    mode=excluded.mode,
+                    model=excluded.model,
+                    sandbox_backend=excluded.sandbox_backend,
                     status=excluded.status,
                     stop_reason=excluded.stop_reason,
                     final_summary=excluded.final_summary,
@@ -103,6 +107,7 @@ class TraceStore:
                     prompt_tokens=excluded.prompt_tokens,
                     completion_tokens=excluded.completion_tokens,
                     total_tokens=excluded.total_tokens,
+                    started_at=excluded.started_at,
                     finished_at=excluded.finished_at,
                     error=excluded.error
                 """,
@@ -125,6 +130,8 @@ class TraceStore:
                     trace.error,
                 ),
             )
+            # Invalidate any stale eval tied to an overwritten run_id.
+            conn.execute("DELETE FROM eval_results WHERE run_id = ?", (trace.run_id,))
             conn.execute("DELETE FROM steps WHERE run_id = ?", (trace.run_id,))
             for step in trace.steps:
                 conn.execute(
@@ -147,6 +154,9 @@ class TraceStore:
                     ),
                 )
 
+        stale_eval = self.runs_dir / f"{trace.run_id}.eval.json"
+        if stale_eval.exists():
+            stale_eval.unlink()
         json_path = self.runs_dir / f"{trace.run_id}.json"
         json_path.write_text(trace.model_dump_json(indent=2), encoding="utf-8")
         return json_path

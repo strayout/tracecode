@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import shlex
 import subprocess
 import tarfile
 import time
@@ -37,14 +38,7 @@ def _clean_wsl_stderr(raw_bytes: bytes) -> str:
             if idx2 != -1:
                 data = data[idx2 + len(nl_marker) :]
     text = data.decode("utf-8", errors="replace")
-    if "\x00" in text:
-        text = text.replace("\x00", "")
-    lines = [
-        ln
-        for ln in text.splitlines()
-        if not ("localhost" in ln.lower() and "nat" in ln.lower())
-    ]
-    return "\n".join(lines).strip()
+    return text.replace("\x00", "").strip()
 
 
 def _tar_directory_bytes(src_dir: Path) -> bytes:
@@ -150,17 +144,21 @@ class WSL2DockerSandbox(SandboxBackend):
         src = Path(source_repo_dir).resolve()
         if not src.is_dir():
             raise FileNotFoundError(f"Source repo directory not found: {src}")
-        safe_id = sanitize_run_id(run_id)
-        ws = f"/tmp/tracecode_ws/{safe_id}"
+        prefix = sanitize_run_id(run_id)[:40]
+        unique_id = f"{prefix}-{uuid.uuid4().hex[:8]}"
+        ws = f"/tmp/tracecode_ws/{unique_id}"
         tar_bytes = _tar_directory_bytes(src)
+        # Pre-register immediately so cleanup() removes partial state on failure.
+        self._ws_path = ws
+        self._run_id = unique_id
 
         py_code = """
-import io, os, posixpath, shutil, subprocess, sys, tarfile
+import io, os, posixpath, subprocess, sys, tarfile
 
 ws = os.path.realpath(sys.argv[2])
-if os.path.exists(ws):
-    shutil.rmtree(ws)
-os.makedirs(ws, exist_ok=True)
+os.makedirs(os.path.dirname(ws), exist_ok=True)
+# Atomic exclusive directory creation prevents parallel collisions.
+os.mkdir(ws)
 
 raw = sys.stdin.buffer.read()
 with tarfile.open(fileobj=io.BytesIO(raw), mode='r:') as tf:
@@ -196,9 +194,11 @@ for root, dirs, files in os.walk(ws):
         if not os.path.islink(p):
             os.chown(p, 1000, 1000)
 """
-        self._run_ws_py(py_code, [ws], stdin_bytes=tar_bytes, timeout_sec=45)
-        self._ws_path = ws
-        self._run_id = safe_id
+        try:
+            self._run_ws_py(py_code, [ws], stdin_bytes=tar_bytes, timeout_sec=45)
+        except Exception:
+            self.cleanup()
+            raise
 
     def copy_dir_into_workspace(self, host_dir: Path | str, dest_rel_dir: str) -> None:
         src = Path(host_dir).resolve()
@@ -283,23 +283,34 @@ for root, dirs, files in os.walk(target):
         t0 = time.monotonic()
         rc, stdout, stderr, timed_out = self._wsl_exec(docker_argv, timeout_sec=t_sec)
         if timed_out:
-            self._wsl_exec(["docker", "rm", "-f", cname], timeout_sec=15)
-            duration_ms = int((time.monotonic() - t0) * 1000)
+            rm_rc, _, rm_err, rm_to = self._wsl_exec(["docker", "rm", "-f", cname], timeout_sec=15)
+            insp_rc, _, _, insp_to = self._wsl_exec(["docker", "container", "inspect", cname], timeout_sec=10)
+            gone = (not insp_to) and insp_rc != 0
+            if gone:
+                msg = f"Command timed out after {t_sec}s (container {cname} killed and removed)."
+            else:
+                msg = (
+                    f"Command timed out after {t_sec}s (WARNING: cleanup of {cname} unverified; "
+                    f"rm_rc={rm_rc}, rm_to={rm_to}, err={rm_err})."
+                )
             return CommandResult(
                 exit_code=-1,
                 stdout=stdout,
-                stderr=f"Command timed out after {t_sec}s (container {cname} killed).",
+                stderr=msg,
                 timed_out=True,
-                duration_ms=duration_ms,
+                duration_ms=int((time.monotonic() - t0) * 1000),
             )
-        duration_ms = int((time.monotonic() - t0) * 1000)
         return CommandResult(
             exit_code=rc,
             stdout=stdout,
             stderr=stderr,
             timed_out=False,
-            duration_ms=duration_ms,
+            duration_ms=int((time.monotonic() - t0) * 1000),
         )
+
+    def exec_pytest(self, target: str = "", timeout_sec: int | None = None) -> CommandResult:
+        cmd = f"python -m pytest -q {shlex.quote(target)}" if target else "python -m pytest -q"
+        return self.exec_cmd(cmd, timeout_sec=timeout_sec)
 
     def read_file(self, rel_path: str) -> str:
         norm = validate_rel_path(rel_path)
@@ -321,7 +332,7 @@ with open(real, 'rb') as f:
 """
         payload = base64.b64encode(norm.encode("utf-8")).decode("ascii")
         encoded = self._run_ws_py(py_code, [self.workspace_path, payload])
-        return base64.b64decode(encoded.strip()).decode("utf-8", errors="replace")
+        return base64.b64decode(encoded.strip()).decode("utf-8")
 
     def write_file(self, rel_path: str, content: str) -> None:
         norm = validate_rel_path(rel_path)
@@ -361,6 +372,12 @@ base = ws if rel == '.' else os.path.realpath(os.path.join(ws, rel))
 if not (base == ws or base.startswith(ws + os.sep)):
     sys.stderr.write('SYMLINK_ESCAPE\\n')
     sys.exit(2)
+if os.path.isfile(base):
+    print(json.dumps([os.path.relpath(base, ws).replace('\\\\', '/')]))
+    sys.exit(0)
+if not os.path.exists(base):
+    print('[]')
+    sys.exit(0)
 skip = {'.git', '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.venv'}
 out = []
 for r, ds, fs in os.walk(base):
@@ -375,7 +392,7 @@ print(json.dumps(sorted(out)))
 
     def git_diff(self) -> str:
         py_code = """
-import os, subprocess, sys
+import base64, os, subprocess, sys
 
 ws = sys.argv[2]
 env = dict(os.environ)
@@ -383,15 +400,21 @@ env['GIT_PAGER'] = 'cat'
 git_base = ['git', '-c', f'safe.directory={ws}', '-C', ws]
 chunks = []
 d = subprocess.run(
-    git_base + ['diff', '--no-color', '--no-ext-diff', '--no-textconv', 'HEAD'],
-    capture_output=True, text=True, errors='replace', env=env,
+    git_base + ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--binary', 'HEAD'],
+    capture_output=True, env=env,
 )
+if d.returncode != 0:
+    sys.stderr.buffer.write(d.stderr)
+    sys.exit(d.returncode)
 if d.stdout:
     chunks.append(d.stdout)
 u = subprocess.run(
     git_base + ['ls-files', '--others', '--exclude-standard', '-z'],
     capture_output=True, env=env,
 )
+if u.returncode != 0:
+    sys.stderr.buffer.write(u.stderr)
+    sys.exit(u.returncode)
 skip = ('__pycache__/', '.pytest_cache/')
 for raw in u.stdout.split(b'\\x00'):
     if not raw:
@@ -400,14 +423,22 @@ for raw in u.stdout.split(b'\\x00'):
     if any(s in rel for s in skip) or rel.endswith('.pyc'):
         continue
     nd = subprocess.run(
-        git_base + ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--no-index', '--', '/dev/null', rel],
-        capture_output=True, text=True, errors='replace', env=env,
+        git_base + ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--binary', '--no-index', '--', '/dev/null', rel],
+        capture_output=True, env=env,
     )
+    if nd.returncode not in (0, 1):
+        sys.stderr.buffer.write(nd.stderr)
+        sys.exit(nd.returncode)
     if nd.stdout:
         chunks.append(nd.stdout)
-sys.stdout.write(''.join(chunks))
+sys.stdout.buffer.write(base64.b64encode(b''.join(chunks)))
 """
-        return self._run_ws_py(py_code, [self.workspace_path])
+        encoded = self._run_ws_py(py_code, [self.workspace_path])
+        raw_patch = base64.b64decode(encoded.strip()) if encoded.strip() else b""
+        try:
+            return raw_patch.decode("utf-8")
+        except UnicodeDecodeError:
+            return raw_patch.decode("latin-1")
 
     def modified_files(self) -> list[str]:
         py_code = """
@@ -419,10 +450,16 @@ env['GIT_PAGER'] = 'cat'
 git_base = ['git', '-c', f'safe.directory={ws}', '-C', ws]
 files = set()
 d = subprocess.run(git_base + ['diff', '--name-only', '-z', 'HEAD'], capture_output=True, env=env)
+if d.returncode != 0:
+    sys.stderr.buffer.write(d.stderr)
+    sys.exit(d.returncode)
 for raw in d.stdout.split(b'\\x00'):
     if raw:
         files.add(raw.decode('utf-8', errors='replace'))
 u = subprocess.run(git_base + ['ls-files', '--others', '--exclude-standard', '-z'], capture_output=True, env=env)
+if u.returncode != 0:
+    sys.stderr.buffer.write(u.stderr)
+    sys.exit(u.returncode)
 skip = ('__pycache__/', '.pytest_cache/')
 for raw in u.stdout.split(b'\\x00'):
     if not raw:
@@ -447,12 +484,12 @@ import os, subprocess, sys
 ws = sys.argv[2]
 patch = sys.stdin.buffer.read()
 git_base = ['git', '-c', f'safe.directory={ws}', '-C', ws]
-chk = subprocess.run(git_base + ['apply', '--whitespace=nowarn', '--check', '-'], input=patch, capture_output=True)
+chk = subprocess.run(git_base + ['apply', '--binary', '--whitespace=nowarn', '--check', '-'], input=patch, capture_output=True)
 if chk.returncode != 0:
     sys.stdout.buffer.write(chk.stdout)
     sys.stderr.buffer.write(chk.stderr)
     sys.exit(chk.returncode)
-ap = subprocess.run(git_base + ['apply', '--whitespace=nowarn', '-'], input=patch, capture_output=True)
+ap = subprocess.run(git_base + ['apply', '--binary', '--whitespace=nowarn', '-'], input=patch, capture_output=True)
 if ap.returncode != 0:
     sys.stdout.buffer.write(ap.stdout)
     sys.stderr.buffer.write(ap.stderr)
@@ -487,5 +524,10 @@ for root, dirs, files in os.walk(ws):
         if not self._ws_path:
             return
         ws = self._ws_path
-        self._wsl_exec(["rm", "-rf", ws], timeout_sec=15)
-        self._ws_path = None
+        rc, _, err, timed_out = self._wsl_exec(["rm", "-rf", ws], timeout_sec=15)
+        if rc == 0 and not timed_out:
+            self._ws_path = None
+            self._run_id = None
+        else:
+            # Keep _ws_path so callers can inspect or retry cleanup later.
+            raise RuntimeError(f"Failed to clean up WSL2 workspace {ws} (rc={rc}, timeout={timed_out}): {err}")

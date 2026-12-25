@@ -26,22 +26,28 @@ def _safe_parse_args(raw: str | dict[str, Any] | None) -> dict[str, Any]:
 
 
 def _is_responses_fallback_error(exc: Exception) -> bool:
+    """Only fall back from /v1/chat/completions to /v1/responses on endpoint-mismatch errors."""
     if not isinstance(exc, APIStatusError):
         return False
     status = getattr(exc, "status_code", None)
     body_text = str(exc).lower()
-    if status in (400, 404, 405, 422):
+    # Parameter rejection (e.g. temperature, tools schema) must NOT trigger endpoint switch.
+    if any(p in body_text for p in ("temperature", "max_tokens", "tool_choice", "invalid parameter")):
+        return False
+    if status == 404:
+        return True
+    if status in (400, 405, 422):
         keywords = (
-            "responses",
-            "chat/completions",
-            "not supported",
-            "unsupported endpoint",
-            "unknown url",
-            "not found",
             "use /v1/responses",
-            "only available in",
+            "responses api",
+            "endpoint is not supported",
+            "unsupported endpoint",
+            "not supported on /v1/chat/completions",
+            "only available in the responses",
+            "unknown url",
+            "method not allowed",
         )
-        return any(k in body_text for k in keywords) or status == 404
+        return any(k in body_text for k in keywords)
     return False
 
 
@@ -85,18 +91,23 @@ def _chat_messages_to_responses_input(
         elif role == "user":
             items.append({"role": "user", "content": str(content or "")})
         elif role == "assistant":
-            if content:
-                items.append({"role": "assistant", "content": str(content)})
-            for tc in msg.get("tool_calls") or []:
-                fn = tc.get("function", {})
-                items.append(
-                    {
-                        "type": "function_call",
-                        "call_id": tc.get("id", "call_unknown"),
-                        "name": fn.get("name", ""),
-                        "arguments": fn.get("arguments", "{}"),
-                    }
-                )
+            raw_items = msg.get("_responses_items")
+            if raw_items:
+                # Preserve exact native output item order from prior Responses API turn.
+                items.extend(raw_items)
+            else:
+                if content:
+                    items.append({"role": "assistant", "content": str(content)})
+                for tc in msg.get("tool_calls") or []:
+                    fn = tc.get("function", {})
+                    items.append(
+                        {
+                            "type": "function_call",
+                            "call_id": tc.get("id", "call_unknown"),
+                            "name": fn.get("name", ""),
+                            "arguments": fn.get("arguments", "{}"),
+                        }
+                    )
         elif role == "tool":
             items.append(
                 {
@@ -126,7 +137,7 @@ class OpenAIRelayClient(BaseLLMClient):
         client_kwargs: dict[str, Any] = {
             "api_key": api_key,
             "timeout": timeout_sec,
-            "max_retries": 0,  # Managed explicitly below for predictable backoff.
+            "max_retries": 0,
         }
         if base_url:
             client_kwargs["base_url"] = base_url
@@ -150,8 +161,14 @@ class OpenAIRelayClient(BaseLLMClient):
         mode = self._detected_mode or "chat"
         try:
             if mode == "responses":
-                return self._call_with_retry(self._call_responses, messages, tools)
-            return self._call_with_retry(self._call_chat, messages, tools)
+                resp = self._call_with_retry(self._call_responses, messages, tools)
+                if self._detected_mode is None:
+                    self._detected_mode = "responses"
+                return resp
+            resp = self._call_with_retry(self._call_chat, messages, tools)
+            if self._detected_mode is None:
+                self._detected_mode = "chat"
+            return resp
         except Exception as exc:
             if (
                 self._configured_mode == "auto"
@@ -159,18 +176,22 @@ class OpenAIRelayClient(BaseLLMClient):
                 and mode == "chat"
                 and _is_responses_fallback_error(exc)
             ):
+                # Do NOT cache "responses" until the fallback call actually succeeds!
+                resp = self._call_with_retry(self._call_responses, messages, tools)
                 self._detected_mode = "responses"
-                return self._call_with_retry(self._call_responses, messages, tools)
+                return resp
             raise
 
-    def _call_with_retry(self, fn, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> LLMResponse:
+    def _call_with_retry(
+        self,
+        fn,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+    ) -> LLMResponse:
         last_exc: Exception | None = None
         for attempt in range(self._max_retries + 1):
             try:
-                resp = fn(messages, tools)
-                if self._detected_mode is None:
-                    self._detected_mode = "chat" if fn == self._call_chat else "responses"
-                return resp
+                return fn(messages, tools)
             except Exception as exc:
                 last_exc = exc
                 if attempt < self._max_retries and _is_transient_error(exc):
@@ -185,10 +206,14 @@ class OpenAIRelayClient(BaseLLMClient):
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
     ) -> LLMResponse:
+        # Strip private internal keys before sending to Chat Completions API.
+        clean_messages = [
+            {k: v for k, v in m.items() if not k.startswith("_")} for m in messages
+        ]
+        # Omit temperature so reasoning models (e.g. gpt-6.3-astra / o-series) never reject it.
         kwargs: dict[str, Any] = {
             "model": self.model_name,
-            "messages": messages,
-            "temperature": 0,
+            "messages": clean_messages,
         }
         if tools:
             kwargs["tools"] = tools
@@ -208,15 +233,14 @@ class OpenAIRelayClient(BaseLLMClient):
                 )
             )
         usage_obj = getattr(resp, "usage", None)
-        usage = TokenUsage(
-            prompt_tokens=int(getattr(usage_obj, "prompt_tokens", 0) or 0),
-            completion_tokens=int(getattr(usage_obj, "completion_tokens", 0) or 0),
-            total_tokens=int(getattr(usage_obj, "total_tokens", 0) or 0),
-        )
+        p_tok = int(getattr(usage_obj, "prompt_tokens", 0) or 0)
+        c_tok = int(getattr(usage_obj, "completion_tokens", 0) or 0)
+        raw_total = int(getattr(usage_obj, "total_tokens", 0) or 0)
+        t_tok = raw_total if raw_total > 0 else (p_tok + c_tok)
         return LLMResponse(
             text=msg.content or "",
             tool_calls=parsed_calls,
-            usage=usage,
+            usage=TokenUsage(prompt_tokens=p_tok, completion_tokens=c_tok, total_tokens=t_tok),
             raw_finish_reason=str(getattr(choice, "finish_reason", "") or ""),
             api_mode_used="chat",
         )
@@ -230,7 +254,6 @@ class OpenAIRelayClient(BaseLLMClient):
         kwargs: dict[str, Any] = {
             "model": self.model_name,
             "input": input_items,
-            "temperature": 0,
         }
         if instructions:
             kwargs["instructions"] = instructions
@@ -240,35 +263,56 @@ class OpenAIRelayClient(BaseLLMClient):
         resp = self._client.responses.create(**kwargs)
         text_parts: list[str] = []
         parsed_calls: list[ToolCall] = []
+        raw_items: list[dict[str, Any]] = []
         for item in getattr(resp, "output", None) or []:
             item_type = getattr(item, "type", None)
             if item_type == "message":
+                content_texts: list[str] = []
                 for c in getattr(item, "content", None) or []:
                     if getattr(c, "type", None) in ("output_text", "text"):
                         txt = getattr(c, "text", "")
                         if txt:
                             text_parts.append(txt)
+                            content_texts.append(txt)
+                if content_texts:
+                    raw_items.append({"role": "assistant", "content": "\n".join(content_texts)})
             elif item_type == "function_call":
+                call_id = getattr(item, "call_id", None) or getattr(item, "id", "call_unknown")
+                fn_name = getattr(item, "name", "")
+                fn_args = getattr(item, "arguments", "{}")
+                if not isinstance(fn_args, str):
+                    fn_args = json.dumps(fn_args, ensure_ascii=False)
+                raw_items.append(
+                    {
+                        "type": "function_call",
+                        "call_id": call_id,
+                        "name": fn_name,
+                        "arguments": fn_args,
+                    }
+                )
                 parsed_calls.append(
                     ToolCall(
-                        id=getattr(item, "call_id", None) or getattr(item, "id", "call_unknown"),
-                        name=getattr(item, "name", ""),
-                        arguments=_safe_parse_args(getattr(item, "arguments", "{}")),
+                        id=call_id,
+                        name=fn_name,
+                        arguments=_safe_parse_args(fn_args),
                     )
                 )
         if not text_parts:
             fallback_text = getattr(resp, "output_text", "") or ""
             if fallback_text:
                 text_parts.append(fallback_text)
+                raw_items.insert(0, {"role": "assistant", "content": fallback_text})
 
         usage_obj = getattr(resp, "usage", None)
         p_tok = int(getattr(usage_obj, "input_tokens", 0) or 0)
         c_tok = int(getattr(usage_obj, "output_tokens", 0) or 0)
-        t_tok = int(getattr(usage_obj, "total_tokens", 0) or (p_tok + c_tok))
+        raw_total = int(getattr(usage_obj, "total_tokens", 0) or 0)
+        t_tok = raw_total if raw_total > 0 else (p_tok + c_tok)
         return LLMResponse(
             text="\n".join(text_parts),
             tool_calls=parsed_calls,
             usage=TokenUsage(prompt_tokens=p_tok, completion_tokens=c_tok, total_tokens=t_tok),
             raw_finish_reason=str(getattr(resp, "status", "") or ""),
             api_mode_used="responses",
+            raw_items=raw_items,
         )
