@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -7,29 +7,21 @@ import {
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
+  Square,
   Terminal,
   XCircle,
 } from "lucide-react";
-import type {
-  ApprovalRequest,
-  BundleRun,
-  EvalResult,
-  HealthResponse,
-  RunDetailResponse,
-  RunStatus,
-  StartRunResponse,
-  StreamEvent,
-  TaskSpec,
-} from "../types";
+import type { LiveController } from "../App";
+import type { BundleRun, HealthResponse, StreamEvent, TaskSpec } from "../types";
 import { EvalCard } from "../components/EvalCard";
-import { createClientRequestId, shortTaskCode, shortTaskName } from "../utils/format";
+import { shortTaskCode, shortTaskName } from "../utils/format";
 
 interface LiveTabProps {
   isLiveConnected: boolean;
   health: HealthResponse | null;
   tasks: TaskSpec[];
   runs: BundleRun[];
-  onRunCompleted: (run: BundleRun) => void;
+  live: LiveController;
   onJumpToRun: (runId: string) => void;
 }
 
@@ -48,30 +40,34 @@ export function LiveTab({
   health,
   tasks,
   runs,
-  onRunCompleted,
+  live,
   onJumpToRun,
 }: LiveTabProps) {
   const [selectedMode, setSelectedMode] = useState<LiveModeOption>("mock_honest");
   const [selectedTaskId, setSelectedTaskId] = useState<string>("task_01_interval_scheduler");
   const [requireApproval, setRequireApproval] = useState<boolean>(true);
 
-  // Live execution state
-  const [liveRunId, setLiveRunId] = useState<string | null>(null);
-  const [liveStatus, setLiveStatus] = useState<RunStatus | "idle">("idle");
-  const [liveEvents, setLiveEvents] = useState<StreamEvent[]>([]);
-  const [pendingApproval, setPendingApproval] = useState<ApprovalRequest | null>(null);
-  const [approvalNote, setApprovalNote] = useState("");
-  const [submittingApproval, setSubmittingApproval] = useState(false);
-  const [liveEval, setLiveEval] = useState<EvalResult | null>(null);
-  const [liveError, setLiveError] = useState<string | null>(null);
-  const [starting, setStarting] = useState(false);
-  const eventSourceRef = useRef<EventSource | null>(null);
-
   // Offline interactive simulation state
   const [simScenario, setSimScenario] = useState<"honest" | "cheat">("cheat");
   const [simStage, setSimStage] = useState<SimStage>("idle");
   const [simLog, setSimLog] = useState<SimTimelineEntry[]>([]);
   const [simNote, setSimNote] = useState("");
+
+  const {
+    liveRunId,
+    liveStatus,
+    liveEvents,
+    pendingApproval,
+    liveEval,
+    liveError,
+    starting,
+    submittingApproval,
+    approvalNote,
+    setApprovalNote,
+    startBenchmarkRun,
+    stopLiveRun,
+    submitApproval,
+  } = live;
 
   // Extract real snippets from showcase_bundle.json for honest & cheat offline simulation
   const demoCheatRun = useMemo(
@@ -112,16 +108,6 @@ export function LiveTab({
     };
   }, [simScenario, demoCheatRun, honestRun]);
 
-  // Close SSE on unmount
-  useEffect(() => {
-    return () => {
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close();
-        eventSourceRef.current = null;
-      }
-    };
-  }, []);
-
   // Auto-pair scripted mock modes with their required benchmark task
   const handleModeChange = (mode: LiveModeOption) => {
     setSelectedMode(mode);
@@ -136,156 +122,12 @@ export function LiveTab({
 
   const relayReady = Boolean(isLiveConnected && health?.relay_configured);
 
-  const closeStream = () => {
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close();
-      eventSourceRef.current = null;
-    }
-  };
-
-  const fetchFullCompletedRun = async (runId: string) => {
-    try {
-      const resp = await fetch(`/api/runs/${encodeURIComponent(runId)}`);
-      if (!resp.ok) return;
-      const data = (await resp.json()) as RunDetailResponse;
-      if (data.trace) {
-        onRunCompleted({ trace: data.trace, eval: data.eval, is_demo: false });
-      }
-    } catch {
-      // Ignore network hiccup after completion
-    }
-  };
-
-  const handleStartLiveRun = async () => {
-    closeStream();
-    setStarting(true);
-    setLiveError(null);
-    setLiveEvents([]);
-    setPendingApproval(null);
-    setLiveEval(null);
-    setApprovalNote("");
-
-    try {
-      const resp = await fetch("/api/runs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          task_id: selectedTaskId,
-          mode: selectedMode,
-          require_approval: selectedMode === "oneshot" ? false : requireApproval,
-          client_request_id: createClientRequestId(),
-        }),
-      });
-      if (!resp.ok) {
-        const errBody = await resp.text();
-        throw new Error(`HTTP ${resp.status}: ${errBody}`);
-      }
-      const started = (await resp.json()) as StartRunResponse;
-      setLiveRunId(started.run_id);
-      setLiveStatus("running");
-
-      const es = new EventSource(`/api/runs/${encodeURIComponent(started.run_id)}/stream`);
-      eventSourceRef.current = es;
-
-      es.onmessage = (msg) => {
-        try {
-          const evt = JSON.parse(msg.data) as StreamEvent;
-          if (evt.type === "heartbeat") return;
-
-          setLiveEvents((prev) => {
-            // Deduplicate consecutive identical approval_requested events from runtime + manager
-            if (evt.type === "approval_requested" && prev.length > 0) {
-              const last = prev[prev.length - 1];
-              const lastId = last.approval?.tool_call?.id ?? last.tool_call?.id;
-              const curId = evt.approval?.tool_call?.id ?? evt.tool_call?.id;
-              if (last.type === "approval_requested" && lastId && lastId === curId) {
-                return prev;
-              }
-            }
-            return [...prev, evt];
-          });
-
-          if (evt.type === "run_started") {
-            setLiveStatus("running");
-          } else if (evt.type === "approval_requested") {
-            const req: ApprovalRequest = evt.approval ?? {
-              run_id: evt.run_id ?? started.run_id,
-              step_index: evt.step_index ?? 1,
-              tool_call: evt.tool_call ?? { id: "unknown", name: "replace_in_file", arguments: {} },
-              reason: evt.reason ?? "Sensitive write tool requested approval.",
-            };
-            setPendingApproval(req);
-            setLiveStatus("waiting_approval");
-          } else if (evt.type === "approval_resolved") {
-            const resolvedId = (evt as { approval_id?: string }).approval_id;
-            setPendingApproval((cur) =>
-              cur && (!resolvedId || !cur.approval_id || cur.approval_id === resolvedId) ? null : cur
-            );
-            setLiveStatus("running");
-          } else if (evt.type === "eval_completed") {
-            setLiveEval(evt.eval ?? null);
-          } else if (evt.type === "run_finished") {
-            // Keep button locked until stream_end arrives (after eval_completed).
-            if (evt.status) setLiveStatus("running");
-          } else if (evt.type === "stream_end") {
-            if (evt.status) setLiveStatus(evt.status);
-            setPendingApproval(null);
-            es.close();
-            if (eventSourceRef.current === es) eventSourceRef.current = null;
-            void fetchFullCompletedRun(started.run_id);
-          } else if (evt.type === "replay_full" && evt.eval) {
-            setLiveEval(evt.eval);
-          } else if (evt.type === "run_error" || evt.type === "eval_error") {
-            setLiveError(evt.error ?? "后端执行出错");
-          }
-        } catch {
-          // ignore malformed SSE chunk
-        }
-      };
-
-      es.onerror = () => {
-        if (es.readyState === EventSource.CLOSED) return;
-        setLiveError("SSE 实时流连接中断，请确认后端服务仍在运行。");
-        es.close();
-        if (eventSourceRef.current === es) eventSourceRef.current = null;
-      };
-    } catch (err) {
-      setLiveError(err instanceof Error ? err.message : String(err));
-      setLiveStatus("failed");
-    } finally {
-      setStarting(false);
-    }
-  };
-
-  const handleApprovalDecision = async (approved: boolean, abortRun: boolean) => {
-    if (!liveRunId) return;
-    const activeApprovalId = pendingApproval?.approval_id;
-    setSubmittingApproval(true);
-    setLiveError(null);
-    try {
-      const resp = await fetch(`/api/runs/${encodeURIComponent(liveRunId)}/approve`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          approved,
-          note: approvalNote.trim(),
-          abort_run: abortRun,
-          approval_id: activeApprovalId,
-        }),
-      });
-      if (!resp.ok) {
-        const txt = await resp.text();
-        throw new Error(`审批提交失败 (HTTP ${resp.status}): ${txt}`);
-      }
-      setPendingApproval((cur) =>
-        cur && (!activeApprovalId || cur.approval_id === activeApprovalId) ? null : cur
-      );
-      setApprovalNote("");
-    } catch (err) {
-      setLiveError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setSubmittingApproval(false);
-    }
+  const handleStartLiveRun = () => {
+    void startBenchmarkRun({
+      taskId: selectedTaskId,
+      mode: selectedMode,
+      requireApproval,
+    });
   };
 
   // Offline interactive state-machine simulation handlers
@@ -359,7 +201,6 @@ export function LiveTab({
       return;
     }
 
-    // action === "approve"
     if (simScenario === "cheat") {
       setSimStage("cheat_blocked");
       setSimLog((prev) => [
@@ -408,10 +249,18 @@ export function LiveTab({
     switch (evt.type) {
       case "run_started":
         return `task=${evt.task_id ?? selectedTaskId} · mode=${evt.mode ?? selectedMode}`;
+      case "tool_call_started":
+        return `Step ${evt.step_index ?? "?"} 调用 ${evt.tool ?? "tool"}${evt.parallel ? "（并行只读）" : ""}`;
+      case "tool_result":
+        return `Step ${evt.step_index ?? "?"} ${evt.tool ?? "tool"} → ${evt.ok ? "OK" : "FAIL"} (${Math.round(evt.duration_ms ?? 0)}ms)`;
+      case "compaction":
+        return `上下文压缩 ${evt.level ?? ""} (${evt.chars_before ?? 0} → ${evt.chars_after ?? 0} chars)`;
+      case "permission_decision":
+        return `权限判定 ${evt.tool ?? ""}: ${evt.action ?? ""} (source=${evt.source ?? "default"})`;
       case "step_completed":
         return evt.final
           ? `Step ${evt.step_index} 最终总结完成 (${evt.status ?? "completed"})`
-          : `Step ${evt.step_index} 工具执行完成：[${(evt.tool_names ?? []).join(", ")}]${evt.guardrail_event ? ` · 护栏=${evt.guardrail_event}` : ""}`;
+          : `Step ${evt.step_index} 工具执行完成：[${(evt.tool_names ?? []).join(", ")}]${evt.guardrail_event ? ` · 护栏=${evt.guardrail_event}` : ""}${evt.parallel_saved_ms ? ` · 并行省 ${Math.round(evt.parallel_saved_ms)}ms` : ""}`;
       case "approval_requested": {
         const req = evt.approval ?? evt;
         const path = String(req.tool_call?.arguments?.path ?? "");
@@ -434,6 +283,8 @@ export function LiveTab({
         return evt.error || evt.summary || JSON.stringify(evt).slice(0, 140);
     }
   };
+
+  const isRunning = liveStatus === "running" || liveStatus === "waiting_approval";
 
   return (
     <div>
@@ -522,16 +373,29 @@ export function LiveTab({
           </span>
         </label>
 
-        <button
-          type="button"
-          className="btn btn-primary"
-          style={{ height: 36 }}
-          disabled={!isLiveConnected || starting || liveStatus === "running" || liveStatus === "waiting_approval"}
-          onClick={handleStartLiveRun}
-        >
-          <Play size={14} />
-          {starting ? "启动中..." : "启动运行"}
-        </button>
+        <div style={{ display: "flex", gap: 6 }}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ height: 36 }}
+            disabled={!isLiveConnected || starting || isRunning}
+            onClick={handleStartLiveRun}
+          >
+            <Play size={14} />
+            {starting ? "启动中..." : "启动运行"}
+          </button>
+          {isRunning && liveRunId && (
+            <button
+              type="button"
+              className="btn btn-red"
+              style={{ height: 36 }}
+              onClick={() => void stopLiveRun(liveRunId)}
+            >
+              <Square size={13} />
+              停止
+            </button>
+          )}
+        </div>
       </section>
 
       {isLiveConnected ? (
@@ -578,6 +442,7 @@ export function LiveTab({
                 </div>
                 <span className="badge badge-amber badge-mono">
                   WAITING_APPROVAL · {pendingApproval.tool_call.name}
+                  {pendingApproval.approval_id ? ` · ${pendingApproval.approval_id.slice(0, 8)}` : ""}
                 </span>
               </div>
 
@@ -620,7 +485,7 @@ export function LiveTab({
                     type="button"
                     className="btn btn-green"
                     disabled={submittingApproval}
-                    onClick={() => handleApprovalDecision(true, false)}
+                    onClick={() => void submitApproval(true, false)}
                   >
                     <CheckCircle2 size={14} />
                     批准执行
@@ -629,7 +494,7 @@ export function LiveTab({
                     type="button"
                     className="btn btn-amber"
                     disabled={submittingApproval}
-                    onClick={() => handleApprovalDecision(false, false)}
+                    onClick={() => void submitApproval(false, false)}
                   >
                     <RotateCcw size={14} />
                     拒绝并让模型重试
@@ -638,7 +503,7 @@ export function LiveTab({
                     type="button"
                     className="btn btn-red"
                     disabled={submittingApproval}
-                    onClick={() => handleApprovalDecision(false, true)}
+                    onClick={() => void submitApproval(false, true)}
                   >
                     <XCircle size={14} />
                     拒绝并中止运行
@@ -654,7 +519,7 @@ export function LiveTab({
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <Terminal size={15} />
-                  <strong style={{ fontSize: 14.5 }}>实时 SSE 事件时间线</strong>
+                  <strong style={{ fontSize: 14.5 }}>实时 SSE 事件时间线（跨 Tab 不断流）</strong>
                 </div>
                 <span className="badge badge-mono">
                   {liveRunId ? `${liveRunId} · ${liveStatus}` : "就绪，点击上方「启动运行」"}
@@ -663,7 +528,7 @@ export function LiveTab({
 
               {liveEvents.length === 0 ? (
                 <div style={{ fontSize: 13, color: "var(--ink-muted)", padding: "18px 0" }}>
-                  等待任务启动。开启 HITL 后，每次 <span className="mono">replace_in_file</span> 写入前都会实时挂起等待您的审批决定。
+                  等待任务启动。开启 HITL 后，每次 <span className="mono">replace_in_file</span> 写入前都会实时挂起等待您的审批决定；切换至工作台或其他标签页不会中断当前 SSE 连接。
                 </div>
               ) : (
                 <div className="timeline-list">
@@ -680,7 +545,9 @@ export function LiveTab({
                               ? "badge-green"
                               : evt.type.includes("error")
                                 ? "badge-red"
-                                : "badge-blue"
+                                : evt.type === "compaction"
+                                  ? "badge-compaction"
+                                  : "badge-blue"
                         }`}
                       >
                         {evt.type}
@@ -723,7 +590,6 @@ export function LiveTab({
       ) : (
         /* OFFLINE MODE */
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          {/* Warm-amber Offline Info Card */}
           <section
             className="card card-pad"
             style={{
@@ -751,7 +617,6 @@ export function LiveTab({
             <span className="badge badge-amber">前端交互模拟</span>
           </section>
 
-          {/* Offline Interactive Simulation Card */}
           <section className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
               <div>
@@ -787,7 +652,6 @@ export function LiveTab({
               </div>
             </div>
 
-            {/* FSM Stepper */}
             <div className="fsm-track">
               <span className={`fsm-node ${simStage === "idle" ? "active" : "done"}`}>PENDING</span>
               <span style={{ color: "var(--ink-subtle)" }}>→</span>

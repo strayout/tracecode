@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Columns3,
+  Layers,
   Pause,
   Play,
   Search,
@@ -10,16 +11,20 @@ import {
   SkipBack,
   SkipForward,
   XCircle,
+  Zap,
 } from "lucide-react";
 import type { BundleRun, TaskSpec } from "../types";
 import { DiffViewer } from "../components/DiffViewer";
 import { EvalCard } from "../components/EvalCard";
 import { ToolCallCard } from "../components/ToolCallCard";
 import {
+  compactionLabel,
+  computeCacheHitRate,
   formatCny,
   formatDuration,
   formatInt,
   formatMs,
+  formatPct,
   modeLabel,
   shortTaskCode,
   shortTaskName,
@@ -305,6 +310,11 @@ export function ReplayTab({ runs, tasks, selectedRunId, onSelectRun }: ReplayTab
                     localized_correct: {ev.localized_correct ? "true" : "false"}
                   </span>
                 )}
+                {ev?.failure_category && (
+                  <span className="badge badge-red badge-mono">
+                    failure: {ev.failure_category}
+                  </span>
+                )}
                 {renderStatusPill(selectedRun)}
               </div>
               <h2 className="editorial-h2" style={{ fontSize: 21 }}>
@@ -341,9 +351,16 @@ export function ReplayTab({ runs, tasks, selectedRunId, onSelectRun }: ReplayTab
               <span className="meta-stat-val">{ev?.steps_count ?? trace.steps.length} 步</span>
             </div>
             <div className="meta-stat">
-              <span className="meta-stat-label">总 Token</span>
+              <span className="meta-stat-label">总 Token{computeCacheHitRate(trace.total_usage.cached_prompt_tokens ?? ev?.cached_prompt_tokens, trace.total_usage.prompt_tokens) !== null ? " / 缓存命中" : ""}</span>
               <span className="meta-stat-val">
                 {formatInt(ev?.total_tokens ?? trace.total_usage.total_tokens)}
+                {(() => {
+                  const rate = computeCacheHitRate(
+                    trace.total_usage.cached_prompt_tokens ?? ev?.cached_prompt_tokens,
+                    trace.total_usage.prompt_tokens
+                  );
+                  return rate !== null ? ` · ${formatPct(rate, 1)}` : "";
+                })()}
               </span>
             </div>
             <div className="meta-stat">
@@ -512,11 +529,57 @@ export function ReplayTab({ runs, tasks, selectedRunId, onSelectRun }: ReplayTab
                     护栏触发：{currentStep.guardrail_event}
                   </span>
                 )}
+                {(currentStep.parallel_saved_ms ?? 0) > 0 && (
+                  <span className="badge badge-parallel badge-mono">
+                    <Zap size={11} />
+                    并行省 {formatMs(currentStep.parallel_saved_ms)}
+                  </span>
+                )}
+                {(currentStep.compactions ?? []).map((c, ci) => (
+                  <span
+                    key={ci}
+                    className="badge badge-compaction badge-mono"
+                    title={`${formatInt(c.chars_before)} → ${formatInt(c.chars_after)} chars`}
+                  >
+                    <Layers size={11} />
+                    {compactionLabel(c.level)}
+                  </span>
+                ))}
               </div>
-              <div className="mono tabular" style={{ fontSize: 11.5, color: "var(--ink-muted)", display: "flex", gap: 12 }}>
+              <div className="mono tabular" style={{ fontSize: 11.5, color: "var(--ink-muted)", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
                 <span>耗时 {formatMs(currentStep.elapsed_ms)}</span>
+                {(() => {
+                  const llmMs = currentStep.llm_ms ?? 0;
+                  const toolMs = currentStep.tool_exec_ms ?? 0;
+                  const waitMs = currentStep.approval_wait_ms ?? 0;
+                  const sum = llmMs + toolMs + waitMs;
+                  if (sum <= 0) return null;
+                  return (
+                    <span
+                      style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                      title={`LLM ${formatMs(llmMs)} · Tool ${formatMs(toolMs)} · HITL ${formatMs(waitMs)}`}
+                    >
+                      <span className="latency-bar mini" style={{ width: 78 }}>
+                        <span className="latency-seg-llm" style={{ width: `${(llmMs / sum) * 100}%` }} />
+                        <span className="latency-seg-tool" style={{ width: `${(toolMs / sum) * 100}%` }} />
+                        <span className="latency-seg-wait" style={{ width: `${(waitMs / sum) * 100}%` }} />
+                      </span>
+                      <span>
+                        L:{formatMs(llmMs)} T:{formatMs(toolMs)}
+                        {waitMs > 0 ? ` W:${formatMs(waitMs)}` : ""}
+                      </span>
+                    </span>
+                  );
+                })()}
                 <span>
                   Token {formatInt(currentStep.usage.prompt_tokens)} in / {formatInt(currentStep.usage.completion_tokens)} out
+                  {(() => {
+                    const rate = computeCacheHitRate(
+                      currentStep.usage.cached_prompt_tokens,
+                      currentStep.usage.prompt_tokens
+                    );
+                    return rate !== null ? ` (cache ${formatPct(rate, 0)})` : "";
+                  })()}
                 </span>
                 <span>上下文 {formatInt(currentStep.context_chars)} chars</span>
               </div>

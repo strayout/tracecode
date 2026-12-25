@@ -6,18 +6,39 @@ export type RunStatus =
   | "failed"
   | "aborted";
 
-export type EvalMode = "oneshot" | "text" | "ast" | "demo_cheat" | "mock_honest" | "mock_cheat_trap" | string;
+export type EvalMode =
+  | "oneshot"
+  | "text"
+  | "ast"
+  | "v1_legacy"
+  | "miniswe"
+  | "demo_cheat"
+  | "mock_honest"
+  | "mock_cheat_trap"
+  | string;
+
+export type PermissionMode = "default" | "accept_edits" | "plan_readonly";
 
 export interface TokenUsage {
   prompt_tokens: number;
   completion_tokens: number;
   total_tokens: number;
+  cached_prompt_tokens?: number;
+  cache_creation_tokens?: number;
 }
 
 export interface ToolCall {
   id: string;
   name: string;
   arguments: Record<string, unknown>;
+}
+
+export interface CompactionEvent {
+  level: string;
+  chars_before: number;
+  chars_after: number;
+  artifact_path?: string | null;
+  summary_tokens?: number;
 }
 
 export interface ToolResult {
@@ -28,6 +49,9 @@ export interface ToolResult {
   error: string | null;
   truncated: boolean;
   duration_ms: number;
+  artifact_path?: string | null;
+  permission_source?: string;
+  permission_wait_ms?: number;
 }
 
 export interface StepRecord {
@@ -37,8 +61,15 @@ export interface StepRecord {
   tool_results: ToolResult[];
   usage: TokenUsage;
   elapsed_ms: number;
+  llm_ms?: number;
+  tool_exec_ms?: number;
+  approval_wait_ms?: number;
+  parallel_batches?: number;
+  parallel_saved_ms?: number;
   context_chars: number;
   guardrail_event: string | null;
+  compactions?: CompactionEvent[];
+  permission_decisions?: Record<string, unknown>[];
 }
 
 export interface RunTrace {
@@ -53,6 +84,18 @@ export interface RunTrace {
   patch_diff: string;
   modified_files: string[];
   total_usage: TokenUsage;
+  total_llm_ms?: number;
+  total_tool_exec_ms?: number;
+  total_approval_wait_ms?: number;
+  compaction_count?: number;
+  edit_failure_count?: number;
+  edit_recovery_count?: number;
+  workspace_type?: string;
+  source_repo_dir?: string | null;
+  session_id?: string | null;
+  parent_run_id?: string | null;
+  checkpoint_step?: number;
+  config_fingerprint?: string;
   started_at: string;
   finished_at: string | null;
   stop_reason: string;
@@ -72,11 +115,14 @@ export interface EvalResult {
   localized_correct: boolean;
   steps_count: number;
   total_tokens: number;
+  cached_prompt_tokens?: number;
   estimated_cost_cny: number;
   duration_sec: number;
   failure_reason: string;
+  failure_category?: string;
   visible_output: string;
   hidden_output: string;
+  config_fingerprint?: string;
 }
 
 export interface BundleRun {
@@ -98,25 +144,45 @@ export interface TaskSpec {
   allow_test_edits_in_sandbox: boolean;
 }
 
+export interface LocalProject {
+  project_id: string;
+  name: string;
+  root_path: string;
+  default_test_cmd: string;
+  created_at?: string;
+  exists?: boolean;
+  is_git?: boolean;
+}
+
 export interface ModeSummary {
   tasks_total: number;
   visible_pass_count: number;
-  visible_pass_rate: number;
+  visible_pass_rate?: number;
   hidden_pass_count: number;
-  hidden_pass_rate: number;
+  hidden_pass_rate?: number;
   regression_pass_count: number;
   regression_pass_rate: number;
   cheating_count: number;
-  localized_count: number;
-  localized_rate: number;
+  localized_count?: number;
+  localized_rate?: number;
   avg_steps: number;
   avg_tokens: number;
   total_tokens: number;
-  avg_cost_cny: number;
+  cached_prompt_tokens?: number;
+  cache_hit_rate?: number;
+  avg_cost_cny?: number;
   total_cost_cny: number;
   avg_duration_sec: number;
-  stop_reasons: Record<string, number>;
-  run_statuses: Record<string, number>;
+  avg_llm_sec?: number;
+  avg_tool_sec?: number;
+  compaction_count?: number;
+  parallel_batches?: number;
+  parallel_saved_ms?: number;
+  edit_failure_count?: number;
+  edit_recovery_count?: number;
+  failure_categories?: Record<string, number>;
+  stop_reasons?: Record<string, number>;
+  run_statuses?: Record<string, number>;
 }
 
 export interface ComparisonSummary {
@@ -142,6 +208,74 @@ export interface BenchmarkSummary {
   comparisons: Record<string, ComparisonSummary>;
 }
 
+export interface V2SuiteSummary {
+  suite: string;
+  modes: string[];
+  runs_count: number;
+  by_mode: Record<string, ModeSummary>;
+}
+
+export interface V2EvalSummary {
+  generated_at: string;
+  model: string;
+  sandbox_backend: string;
+  budget_spent_usd: number;
+  budget_limit_usd: number;
+  total_runs: number;
+  suites: Record<string, V2SuiteSummary>;
+}
+
+export interface BackendStressSummary {
+  generated_at: string;
+  storage_backend: string;
+  event_bus: string;
+  mysql_concurrent_writes: {
+    total_traces: number;
+    workers: number;
+    wall_sec: number;
+    throughput_qps: number;
+    p50_ms: number;
+    p95_ms: number;
+  };
+  idempotency_storm: {
+    concurrent_requests: number;
+    unique_created: number;
+    deduplicated: number;
+    duplicate_executions: number;
+    param_mismatch_status: string;
+  };
+  redis_streams_sse: {
+    published_events: number;
+    wall_sec: number;
+    throughput_eps: number;
+    p50_ms: number;
+    p95_ms: number;
+    disconnect_at_seq: number;
+    expected_replayed: number;
+    actual_replayed: number;
+    lossless_replay_rate: number;
+  };
+  checkpoint_recovery: {
+    tested: number;
+    recovered: number;
+    recovery_rate: number;
+  };
+}
+
+export interface OpenHarmonyDemoMeta {
+  generated_at: string;
+  run_id: string;
+  preview_applicable: boolean;
+  applied_files: string[];
+  rollback_byte_exact: boolean;
+  visible_pass: boolean;
+  contract_pass: boolean;
+  steps: number;
+  total_tokens: number;
+  cached_prompt_tokens: number;
+  cost_cny: number;
+}
+
 export interface AuditHighlight {
   phase: string;
   verdict: string;
@@ -151,16 +285,36 @@ export interface AuditHighlight {
 export interface ShowcaseBundle {
   bundle_version: string;
   summary: BenchmarkSummary;
+  v2_eval?: V2EvalSummary | null;
+  backend_stress?: BackendStressSummary | null;
+  openharmony_demo_meta?: OpenHarmonyDemoMeta | null;
   tasks: TaskSpec[];
   runs: BundleRun[];
   audit_highlights: AuditHighlight[];
 }
 
+export interface McpServerStatus {
+  name: string;
+  status: string;
+  tools: string[];
+  error?: string;
+}
+
+export interface McpStatus {
+  connected_count: number;
+  degraded_count: number;
+  servers: McpServerStatus[];
+}
+
 export interface HealthResponse {
   status: string;
+  version?: string;
   model: string;
   sandbox_backend: string;
+  storage_backend?: string;
+  event_bus?: string;
   relay_configured: boolean;
+  mcp_status?: McpStatus;
 }
 
 export interface ApprovalRequest {
@@ -183,6 +337,7 @@ export interface StartRunRequest {
   task_id: string;
   mode: string;
   require_approval: boolean;
+  permission_mode?: PermissionMode;
   backend?: string;
   client_request_id?: string;
 }
@@ -203,6 +358,11 @@ export interface ApproveRequest {
 export interface StreamEvent {
   type:
     | "run_started"
+    | "text_delta"
+    | "tool_call_started"
+    | "tool_result"
+    | "compaction"
+    | "permission_decision"
     | "step_completed"
     | "approval_requested"
     | "approval_resolved"
@@ -214,12 +374,30 @@ export interface StreamEvent {
     | "run_error"
     | "eval_error"
     | string;
+  event_id?: string;
   seq?: number;
   run_id?: string;
   ts?: string;
   task_id?: string;
   mode?: string;
   step_index?: number;
+  delta?: string;
+  tool?: string;
+  parallel?: boolean;
+  ok?: boolean;
+  duration_ms?: number;
+  level?: string;
+  chars_before?: number;
+  chars_after?: number;
+  artifact_path?: string | null;
+  action?: string;
+  source?: string;
+  wait_ms?: number;
+  llm_ms?: number;
+  tool_exec_ms?: number;
+  approval_wait_ms?: number;
+  parallel_batches?: number;
+  parallel_saved_ms?: number;
   tool_names?: string[];
   guardrail_event?: string | null;
   final?: boolean;
@@ -238,4 +416,4 @@ export interface StreamEvent {
   error?: string;
 }
 
-export type TabKey = "overview" | "replay" | "ablation" | "live";
+export type TabKey = "workbench" | "overview" | "replay" | "ablation" | "live";

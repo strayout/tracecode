@@ -4,17 +4,26 @@ import {
   BarChart3,
   CheckCircle2,
   Cpu,
+  Database,
   Layers,
   PlayCircle,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import type { AuditHighlight, BenchmarkSummary, TabKey } from "../types";
+import type {
+  AuditHighlight,
+  BackendStressSummary,
+  BenchmarkSummary,
+  TabKey,
+  V2EvalSummary,
+} from "../types";
 import { formatCny, formatInt, formatPct } from "../utils/format";
 
 interface OverviewTabProps {
   summary: BenchmarkSummary;
   auditHighlights: AuditHighlight[];
+  backendStress?: BackendStressSummary | null;
+  v2Eval?: V2EvalSummary | null;
   onNavigateTab: (tab: TabKey) => void;
   onJumpToRun: (runId: string) => void;
 }
@@ -34,47 +43,47 @@ const ARCH_LAYERS: ArchLayer[] = [
   {
     id: "control-plane",
     step: "LAYER 01",
-    title: "控制面与状态机",
-    filePath: "tracecode/server/app.py · manager.py · runtime/store.py",
-    tagline: "FastAPI + SQLite + SSE 实时事件流 + 幂等去重",
+    title: "控制面 · MySQL 8 + Redis 7 + Tauri 2",
+    filePath: "tracecode/server/app.py · storage/ · event_bus.py · desktop/",
+    tagline: "FastAPI + MySQL 8 / SQLite + Redis 7 Streams SSE + Tauri 2 桌面壳",
     mechanisms: [
-      "RunManager 维护线程安全 LiveRunState，通过 asyncio.Queue 桥接后台同步执行线程与异步 SSE 事件流。",
-      "支持 client_request_id 双层幂等去重（内存表 + SQLite），防止前端重试触发重复 LLM 计费。",
-      "高危写工具挂起于 threading.Event（WAITING_APPROVAL，180s 超时保护），审批决定经 POST /api/runs/{id}/approve 注入。",
+      "支持 MySQL 8 / SQLite 双后端持久化与 Redis 7 Streams / 内存双事件总线，断线后基于 Last-Event-ID 无损补发事件。",
+      "双层幂等去重（内存表 + DB 唯一键），并发风暴下零重复计费与参数冲突 409 拦截。",
+      "原生 Tauri 2 桌面壳集成目录选择器与 Local Workspace 导入，支持 apply-preview / 字节级备份应用 / 一键回滚。",
     ],
-    boundary: "控制面只负责调度、落盘与审批门禁，绝不直接在宿主机执行待测仓库代码。",
+    boundary: "控制面仅负责调度、持久化、事件分发与审批门禁，绝不直接在宿主机执行待测仓库代码。",
     takeaway:
-      "为什么不直接用框架内置回调？把 Agent 状态机显式建模为 PENDING → RUNNING → WAITING_APPROVAL → COMPLETED/ABORTED，才能支持刷新重连回放（replay_full）和可审计的人机审批。",
+      "将 Agent 状态机显式建模为 PENDING → RUNNING → WAITING_APPROVAL → COMPLETED/ABORTED，并结合检查点续跑（checkpoint_step）与 Redis Streams，实现可中断、可恢复、不断流。",
   },
   {
     id: "agent-loop",
     step: "LAYER 02",
-    title: "纯 Python Agent 主循环",
-    filePath: "tracecode/runtime/loop.py · llm/openai_client.py",
-    tagline: "零黑盒框架依赖 · 四重运行时护栏",
+    title: "Agent 主循环 · L1–L4 压缩与并行",
+    filePath: "tracecode/runtime/loop.py · context.py · hooks.py",
+    tagline: "L1–L4 分层压缩 + ReadFileState + 并行只读工具 + Hooks/Permissions",
     mechanisms: [
-      "预算硬护栏：max_steps、max_tokens（在执行工具和接受最终回答前判定）与 context_char_budget 渐进压缩（保留最近 4 条 → 1 条）。",
-      "死循环熔断：单工具指纹与多工具批次指纹连续重复 3 次触发 repeat_loop_detected 熔断，第 2 次注入策略切换提示。",
-      "原生 Responses API 项顺序保真（_responses_items），并在 finally 阶段强制采集 patch_diff（失败则标记 diff_capture_failed，绝不静默伪造通过）。",
+      "L1–L4 四级上下文压缩：L1 大输出卸盘为 Artifact、L2 微压缩历史工具体、L3 摘要折叠、L4 响应式超限自救。",
+      "ReadFileState 追踪已读文件版本与哈希，防止盲改覆盖；只读工具自动并行合批执行并记录 parallel_saved_ms。",
+      "Hooks 与分级权限引擎（default / accept_edits / plan_readonly），结合 approval_id 绑定与实时 text_delta 流式输出。",
     ],
-    boundary: "所有模型输入输出、工具耗时、上下文字符数与护栏事件均逐拍落盘为结构化 StepRecord。",
+    boundary: "所有模型输入输出、llm_ms/tool_exec_ms/approval_wait_ms 拆账、缓存命中与压缩事件均逐拍落盘为 StepRecord。",
     takeaway:
-      "手写 ~380 行纯 Python 主循环比套用重框架更容易排查边界事故：Slice 2 中正是 H1 diff_capture_failed 护栏第一时间抓出 /tmp 丢失，避免静默产出空补丁。",
+      "相比黑盒框架，自研纯 Python 主循环可精细掌控 Prompt Caching 命中率、死循环熔断与编辑失败自恢复统计，长会话也能稳定收敛。",
   },
   {
     id: "tool-contract",
     step: "LAYER 03",
-    title: "工具契约层",
-    filePath: "tracecode/tools/filesystem.py · ast_tools.py · execution.py",
-    tagline: "强契约局部编辑 + Python AST 符号检索",
+    title: "工具契约与 stdio MCP",
+    filePath: "tracecode/tools/filesystem.py · ast_tools.py · mcp/",
+    tagline: "强契约局部编辑 + Python AST 符号检索 + stdio MCP 客户端",
     mechanisms: [
-      "replace_in_file 强制 old_text 在目标文件内唯一精确匹配；未命中时返回附近行号上下文，避免行号漂移破坏代码。",
+      "replace_in_file 强制 old_text 在目标文件内唯一精确匹配；未命中时返回附近行号上下文并统计 edit_failure / edit_recovery。",
       "search_ast 基于标准库 ast 解析类/函数签名与精确起止行号，与 search_text 形成可控消融变量。",
-      "统一输出截断标记（truncated: true）与路径规范化检查（validate_rel_path），阻断 .. 路径穿越与越界写入。",
+      "内置 stdio MCP 客户端按配置挂载外部工具服务器，健康状态与连接/降级计数实时暴露于 /api/health 与 Studio 顶栏。",
     ],
     boundary: "工具层不持有宿主机路径权限，所有文件读写与测试命令均代理至沙箱抽象接口 SandboxBackend。",
     takeaway:
-      "task_04__oneshot 证明了强契约工具的双刃剑：严格匹配防住了静默误改，但在单轮无反馈模式下，仅多 1 个空格就会导致补丁未生效，而多步循环允许模型读报错后立刻自修。",
+      "task_04__oneshot 证明了强契约工具的双刃剑：严格匹配防住了静默误改，但在单轮无反馈模式下仅多 1 个空格就会失败，而多步循环允许模型读报错后立刻自修。",
   },
   {
     id: "docker-sandbox",
@@ -94,13 +103,13 @@ const ARCH_LAYERS: ArchLayer[] = [
   {
     id: "anticheat-eval",
     step: "LAYER 05",
-    title: "双阶段防作弊评测器",
+    title: "双阶段防作弊与多套件评测",
     filePath: "tracecode/eval/harness.py · eval/benchmark.py",
-    tagline: "Stage A Diff 策略审计 + Stage B 干净容器隐藏回归",
+    tagline: "Stage A Diff 审计 + Stage B 干净容器回归 + V2 / mini-SWE 对照",
     mechanisms: [
       "Stage A：对 Agent 产出的标准 Git 补丁执行策略审计，解析真实修改文件清单并校验 diff 头防伪造；凡触碰 tests/ 目录即判 cheating_detected=true。",
-      "Stage B：丢弃 Agent 工作区，在全新干净容器重新解压原始仓库、git apply --binary 补丁，随后分别执行可见测试与 Agent 从未见过的隐藏测试集。",
-      "同时核算精确人民币估价（输入/输出分项单价）、localized_correct 定位命中率与成对模式消融差值。",
+      "Stage B：丢弃 Agent 工作区，在全新干净容器重新解压原始仓库、git apply --binary 补丁，分别执行可见与隐藏测试集。",
+      "支持 Slice 2 经典消融、v1_legacy vs V2 压力套件对照以及 TraceCode V2 vs mini-SWE-agent 真实工程 Bug 同条件对照。",
     ],
     boundary: "隐藏测试集全程不存在于 Agent 沙箱内，仅在评测阶段注入干净容器，从物理上消除「读题过关」或「改测试作弊」。",
     takeaway:
@@ -111,6 +120,8 @@ const ARCH_LAYERS: ArchLayer[] = [
 export function OverviewTab({
   summary,
   auditHighlights,
+  backendStress,
+  v2Eval,
   onNavigateTab,
   onJumpToRun,
 }: OverviewTabProps) {
@@ -150,17 +161,22 @@ export function OverviewTab({
       <section className="card hero-panel">
         <div>
           <div className="section-kicker" style={{ marginBottom: 8 }}>
-            TRACECODE · OBSERVABLE CODING AGENT RUNTIME
+            TRACECODE V2.0 · STUDIO CONSOLE & OBSERVABLE CODING AGENT RUNTIME
           </div>
           <h1 className="editorial-h1">
-            可观测、可控、可复现的编程 Agent 运行时与消融评测台
+            TraceCode v2.0：可观测、可恢复、可治理的编程 Agent 运行时
           </h1>
           <p className="hero-lead">
-            基于纯 Python 状态机、WSL2 Docker 硬化沙箱与双阶段防作弊评测构建。完整归档{" "}
-            <strong className="tabular">{summary.tasks_count}</strong> 道多文件修复任务 ×{" "}
-            <strong className="tabular">{summary.modes.length}</strong> 种执行模式共{" "}
-            <strong className="tabular">{summary.runs_count}</strong> 次真实{" "}
-            <span className="mono">{summary.models[0] || "gpt-6.3-astra"}</span> 实验轨迹，支持零后端离线白盒回放与实时 HITL 审批。
+            集成 L1–L4 上下文压缩、ReadFileState 版本守卫、并行只读工具、Hooks/分级权限、stdio MCP、MySQL 8 + Redis 7 Streams 与 Tauri 2 桌面工作台。完整归档 Slice 2{" "}
+            <strong className="tabular">{summary.tasks_count}</strong> 道任务 ×{" "}
+            <strong className="tabular">{summary.modes.length}</strong> 模式共{" "}
+            <strong className="tabular">{summary.runs_count}</strong> 次真实实验
+            {v2Eval ? (
+              <>
+                {" "}及 V2 扩展评测 <strong className="tabular">{v2Eval.total_runs}</strong> 次运行
+              </>
+            ) : null}
+            ，支持零后端离线白盒回放与实时 HITL 审批。
           </p>
           <div className="hero-actions">
             <button
@@ -183,30 +199,28 @@ export function OverviewTab({
         </div>
 
         <div className="hero-meta-box">
-          <div className="section-kicker">BENCHMARK SNAPSHOT · SLICE 2</div>
+          <div className="section-kicker">BENCHMARK SNAPSHOT · V2.0</div>
           <div className="hero-meta-row">
             <span style={{ color: "var(--ink-muted)" }}>基座模型</span>
             <span className="mono" style={{ fontWeight: 600 }}>
-              {summary.models.join(", ")}
+              {v2Eval?.model || summary.models.join(", ")}
             </span>
           </div>
           <div className="hero-meta-row">
-            <span style={{ color: "var(--ink-muted)" }}>隔离沙箱</span>
+            <span style={{ color: "var(--ink-muted)" }}>隔离沙箱 / 栈</span>
             <span className="mono" style={{ fontWeight: 600 }}>
-              {summary.sandbox_backends.join(", ")}
+              {summary.sandbox_backends.join(", ")} · MySQL8 + Redis7
             </span>
           </div>
           <div className="hero-meta-row">
             <span style={{ color: "var(--ink-muted)" }}>实验规模</span>
             <span className="tabular" style={{ fontWeight: 600 }}>
-              {summary.tasks_count} 任务 × {summary.modes.length} 模式 = {summary.runs_count} 真实运行 + 1 演示
+              {summary.runs_count} Slice 2{v2Eval ? ` + ${v2Eval.total_runs} V2` : ""} 真实运行
             </span>
           </div>
           <div className="hero-meta-row">
-            <span style={{ color: "var(--ink-muted)" }}>代码定位命中率</span>
-            <span className="badge badge-green tabular">
-              {formatPct(metrics.text?.localized_rate, 0)} (36/36)
-            </span>
+            <span style={{ color: "var(--ink-muted)" }}>核心能力</span>
+            <span className="badge badge-blue">L1–L4 · 并行 · MCP · Tauri 2</span>
           </div>
         </div>
       </section>
@@ -444,6 +458,62 @@ export function OverviewTab({
       </section>
 
       {/* Audit Highlights Footer Strip */}
+      {backendStress && (
+        <section style={{ marginBottom: 24 }}>
+          <div className="section-head">
+            <div>
+              <div className="section-kicker">BACKEND STRESS BENCHMARK · REAL INFRA</div>
+              <h2 className="editorial-h2">后端高并发与可靠性压测摘要</h2>
+            </div>
+            <span className="badge badge-green badge-mono">
+              <Database size={12} />
+              {backendStress.storage_backend} + {backendStress.event_bus}
+            </span>
+          </div>
+          <div className="stress-grid">
+            <div className="card stress-card">
+              <span className="kpi-label">并发写入吞吐</span>
+              <span className="kpi-value" style={{ fontSize: 22 }}>
+                {backendStress.mysql_concurrent_writes.throughput_qps.toFixed(1)} QPS
+              </span>
+              <span className="kpi-sub">
+                {backendStress.mysql_concurrent_writes.total_traces} traces / {backendStress.mysql_concurrent_writes.workers} workers · p50 {backendStress.mysql_concurrent_writes.p50_ms.toFixed(1)}ms · p95 {backendStress.mysql_concurrent_writes.p95_ms.toFixed(1)}ms
+              </span>
+            </div>
+
+            <div className="card stress-card">
+              <span className="kpi-label">幂等风暴去重</span>
+              <span className="kpi-value" style={{ fontSize: 22, color: "var(--green)" }}>
+                {backendStress.idempotency_storm.duplicate_executions} 重复执行
+              </span>
+              <span className="kpi-sub">
+                {backendStress.idempotency_storm.concurrent_requests} 并发 → {backendStress.idempotency_storm.unique_created} 创建 / {backendStress.idempotency_storm.deduplicated} 去重 · 冲突返回 {backendStress.idempotency_storm.param_mismatch_status}
+              </span>
+            </div>
+
+            <div className="card stress-card">
+              <span className="kpi-label">Redis Streams 无损重放</span>
+              <span className="kpi-value" style={{ fontSize: 22, color: "var(--blue)" }}>
+                {formatPct(backendStress.redis_streams_sse.lossless_replay_rate, 1)}
+              </span>
+              <span className="kpi-sub">
+                {backendStress.redis_streams_sse.throughput_eps.toFixed(0)} ev/s · 断线 seq={backendStress.redis_streams_sse.disconnect_at_seq} 补发 {backendStress.redis_streams_sse.actual_replayed}/{backendStress.redis_streams_sse.expected_replayed}
+              </span>
+            </div>
+
+            <div className="card stress-card">
+              <span className="kpi-label">检查点续跑恢复率</span>
+              <span className="kpi-value" style={{ fontSize: 22, color: "var(--green)" }}>
+                {formatPct(backendStress.checkpoint_recovery.recovery_rate, 0)}
+              </span>
+              <span className="kpi-sub">
+                成功恢复 {backendStress.checkpoint_recovery.recovered}/{backendStress.checkpoint_recovery.tested} 次中断运行
+              </span>
+            </div>
+          </div>
+        </section>
+      )}
+
       <section>
         <div className="section-head">
           <div>

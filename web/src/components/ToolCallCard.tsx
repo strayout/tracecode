@@ -184,7 +184,17 @@ export function ToolCallCard({ call, result }: ToolCallCardProps) {
           )}
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          {result?.permission_source && (
+            <span className="badge badge-blue badge-mono" title={result.permission_wait_ms ? `permission wait: ${Math.round(result.permission_wait_ms)}ms` : undefined}>
+              perm: {result.permission_source}
+            </span>
+          )}
+          {result?.artifact_path && (
+            <span className="badge badge-mono" title={`Offloaded artifact: ${result.artifact_path}`}>
+              artifact
+            </span>
+          )}
           {result?.truncated && (
             <span className="badge badge-amber">
               <AlertTriangle size={11} />

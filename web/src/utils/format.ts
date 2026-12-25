@@ -49,6 +49,10 @@ export function modeLabel(mode: string, isDemo?: boolean): string {
       return "text";
     case "ast":
       return "ast";
+    case "v1_legacy":
+      return "v1_legacy";
+    case "miniswe":
+      return "mini-SWE-agent";
     case "mock_honest":
       return "mock_honest";
     case "mock_cheat_trap":
@@ -56,6 +60,49 @@ export function modeLabel(mode: string, isDemo?: boolean): string {
     default:
       return mode;
   }
+}
+
+export function formatBytes(bytes: number | undefined | null): string {
+  if (bytes === undefined || bytes === null || Number.isNaN(bytes)) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function computeCacheHitRate(
+  cachedPromptTokens: number | undefined | null,
+  promptTokens: number | undefined | null
+): number | null {
+  if (!promptTokens || promptTokens <= 0) return null;
+  if (cachedPromptTokens === undefined || cachedPromptTokens === null) return null;
+  return Math.max(0, Math.min(1, cachedPromptTokens / promptTokens));
+}
+
+export function compactionLabel(level: string): string {
+  switch (level) {
+    case "L1_offload":
+      return "L1 Offload";
+    case "L2_micro":
+      return "L2 Micro";
+    case "L3_summary":
+      return "L3 Summary";
+    case "L4_reactive":
+      return "L4 Reactive";
+    default:
+      return level;
+  }
+}
+
+export function downloadTextFile(filename: string, content: string): void {
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 export interface DiffLine {

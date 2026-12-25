@@ -1,16 +1,27 @@
 import { useMemo, useState } from "react";
 import { ArrowUpRight, CheckCircle2, XCircle } from "lucide-react";
-import type { BenchmarkSummary, BundleRun, TaskSpec } from "../types";
+import type {
+  BenchmarkSummary,
+  BundleRun,
+  ModeSummary,
+  TaskSpec,
+  V2EvalSummary,
+  V2SuiteSummary,
+} from "../types";
 import {
   formatCny,
+  formatDuration,
   formatInt,
+  formatMs,
   formatPct,
+  modeLabel,
   shortTaskCode,
   shortTaskName,
 } from "../utils/format";
 
 interface AblationTabProps {
   summary: BenchmarkSummary;
+  v2Eval?: V2EvalSummary | null;
   tasks: TaskSpec[];
   runs: BundleRun[];
   onJumpToRun: (runId: string) => void;
@@ -18,7 +29,7 @@ interface AblationTabProps {
 
 const MODES = ["oneshot", "text", "ast"] as const;
 
-export function AblationTab({ summary, tasks, runs, onJumpToRun }: AblationTabProps) {
+export function AblationTab({ summary, v2Eval, tasks, runs, onJumpToRun }: AblationTabProps) {
   const [hoveredTaskIdx, setHoveredTaskIdx] = useState<number | null>(null);
 
   // Build task_id -> mode -> BundleRun map (real benchmark runs only)
@@ -529,6 +540,174 @@ export function AblationTab({ summary, tasks, runs, onJumpToRun }: AblationTabPr
           </div>
         )}
       </section>
+
+      {/* V2 Eval Suites (rendered automatically when showcaseBundle.v2_eval is present) */}
+      {v2Eval && (v2Eval.suites.v2_stress || v2Eval.suites.realworld) && (
+        <section style={{ marginTop: 24, display: "flex", flexDirection: "column", gap: 18 }}>
+          <div className="section-head" style={{ marginBottom: 0 }}>
+            <div>
+              <div className="section-kicker">
+                TRACECODE V2.0 EVALUATION SUITES · MODEL: {v2Eval.model}
+              </div>
+              <h2 className="editorial-h2" style={{ fontSize: 22 }}>
+                V2 运行时压力套件与真实工程 Bug 同条件对照
+              </h2>
+            </div>
+            <span className="badge badge-mono tabular">
+              {v2Eval.total_runs} runs · budget ${v2Eval.budget_spent_usd.toFixed(2)} / ${v2Eval.budget_limit_usd.toFixed(2)}
+            </span>
+          </div>
+
+          {v2Eval.suites.v2_stress && (
+            <V2SuiteCard
+              kicker="SUITE A · V1-LEGACY VS V2-TRACECODE PRESSURE SUITE"
+              title="V1-legacy vs V2-TraceCode 压力套件对照"
+              suite={v2Eval.suites.v2_stress}
+              preferredModes={["v1_legacy", "text", "ast"]}
+            />
+          )}
+
+          {v2Eval.suites.realworld && (
+            <V2SuiteCard
+              kicker="SUITE B · TRACECODE V2 VS MINI-SWE-AGENT"
+              title="TraceCode V2 vs mini-SWE-agent 真实工程 Bug 同条件对照"
+              suite={v2Eval.suites.realworld}
+              preferredModes={["text", "ast", "miniswe"]}
+            />
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function V2SuiteCard({
+  kicker,
+  title,
+  suite,
+  preferredModes,
+}: {
+  kicker: string;
+  title: string;
+  suite: V2SuiteSummary;
+  preferredModes: string[];
+}) {
+  const orderedModes = useMemo(() => {
+    const keys = Object.keys(suite.by_mode || {});
+    const sorted: string[] = [];
+    for (const m of preferredModes) {
+      if (keys.includes(m)) sorted.push(m);
+    }
+    for (const m of keys) {
+      if (!sorted.includes(m)) sorted.push(m);
+    }
+    return sorted;
+  }, [suite.by_mode, preferredModes]);
+
+  return (
+    <div className="card" style={{ overflow: "hidden" }}>
+      <div
+        style={{
+          padding: "14px 18px",
+          borderBottom: "1px solid var(--border)",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 8,
+        }}
+      >
+        <div>
+          <div className="section-kicker">{kicker}</div>
+          <h3 style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 700 }}>{title}</h3>
+        </div>
+        <span className="badge badge-blue badge-mono tabular">
+          {suite.runs_count} runs · modes: {orderedModes.join(" / ")}
+        </span>
+      </div>
+
+      <div className="matrix-wrap" style={{ marginBottom: 0 }}>
+        <table className="matrix-table">
+          <thead>
+            <tr>
+              <th>模式</th>
+              <th>回归通过率</th>
+              <th>均步数</th>
+              <th>均 Token / 缓存命中</th>
+              <th>均耗时 (LLM / Tool)</th>
+              <th>压缩 / 并行省时</th>
+              <th>编辑失败 / 自恢复</th>
+              <th>总估价</th>
+            </tr>
+          </thead>
+          <tbody>
+            {orderedModes.map((mode) => {
+              const ms: ModeSummary = suite.by_mode[mode];
+              return (
+                <tr key={mode}>
+                  <td>
+                    <span
+                      className={`badge badge-mono ${
+                        mode === "text" || mode === "ast"
+                          ? "badge-blue"
+                          : mode === "miniswe"
+                            ? "badge-amber"
+                            : ""
+                      }`}
+                    >
+                      {modeLabel(mode)}
+                    </span>
+                  </td>
+                  <td>
+                    <strong
+                      style={{
+                        color:
+                          ms.regression_pass_rate >= 0.8
+                            ? "var(--green)"
+                            : ms.regression_pass_rate >= 0.5
+                              ? "var(--amber)"
+                              : "var(--red)",
+                      }}
+                    >
+                      {formatPct(ms.regression_pass_rate, 1)}
+                    </strong>{" "}
+                    <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
+                      ({ms.regression_pass_count}/{ms.tasks_total})
+                    </span>
+                  </td>
+                  <td>{ms.avg_steps.toFixed(2)}</td>
+                  <td>
+                    {formatInt(ms.avg_tokens)}
+                    {ms.cache_hit_rate !== undefined && (
+                      <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>
+                        cache {formatPct(ms.cache_hit_rate, 1)}
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    {formatDuration(ms.avg_duration_sec)}
+                    {(ms.avg_llm_sec !== undefined || ms.avg_tool_sec !== undefined) && (
+                      <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>
+                        L {formatDuration(ms.avg_llm_sec)} / T {formatDuration(ms.avg_tool_sec)}
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    <span>{ms.compaction_count ?? 0} 次</span>
+                    <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>
+                      {ms.parallel_saved_ms ? `省 ${formatMs(ms.parallel_saved_ms)}` : "0ms"}
+                    </div>
+                  </td>
+                  <td>
+                    {ms.edit_failure_count ?? 0} / {ms.edit_recovery_count ?? 0}
+                  </td>
+                  <td>{formatCny(ms.total_cost_cny, 2)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
