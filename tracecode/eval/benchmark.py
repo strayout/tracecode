@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import os
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -10,6 +12,7 @@ from typing import Any
 
 from tracecode.config import Settings
 from tracecode.eval.harness import AntiCheatEvaluator, load_task
+from tracecode.eval.miniswe_baseline import MINISWE_SYSTEM_PROMPT, run_miniswe_baseline
 from tracecode.llm.base import BaseLLMClient
 from tracecode.models import (
     EvalResult,
@@ -22,8 +25,99 @@ from tracecode.models import (
 )
 from tracecode.runtime.loop import SYSTEM_PROMPT, AgentRuntime
 from tracecode.runtime.store import TraceStore
-from tracecode.sandbox.base import SandboxBackend, is_test_path
+from tracecode.sandbox.base import SandboxBackend, is_test_path, should_exclude_path
 from tracecode.tools import build_tool_registry
+
+RUNTIME_EVAL_VERSION = "v2.0"
+
+
+class BudgetGuard:
+    """Thread-safe USD spend ceiling preventing runaway API benchmark costs."""
+
+    def __init__(self, max_usd: float = 14.50) -> None:
+        self.max_usd = max_usd
+        self._lock = threading.Lock()
+        self._spent_usd = 0.0
+
+    @property
+    def spent_usd(self) -> float:
+        with self._lock:
+            return round(self._spent_usd, 4)
+
+    def check_can_spend(self, reserve_usd: float = 0.0) -> bool:
+        with self._lock:
+            return (self._spent_usd + reserve_usd) <= self.max_usd
+
+    def record(self, prompt_tokens: int, completion_tokens: int, in_per_1m: float = 2.0, out_per_1m: float = 8.0) -> float:
+        cost = (prompt_tokens / 1_000_000.0) * in_per_1m + (completion_tokens / 1_000_000.0) * out_per_1m
+        with self._lock:
+            self._spent_usd += cost
+            return self._spent_usd
+
+
+def compute_task_hash(task: TaskSpec) -> str:
+    h = hashlib.sha256()
+    h.update(task.title.encode("utf-8"))
+    h.update(task.description.encode("utf-8"))
+    repo = Path(task.repo_dir)
+    if repo.is_dir():
+        for p in sorted(repo.rglob("*")):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(repo).as_posix()
+            if should_exclude_path(rel):
+                continue
+            h.update(rel.encode("utf-8"))
+            try:
+                h.update(p.read_bytes())
+            except OSError:
+                continue
+    return h.hexdigest()[:16]
+
+
+def compute_config_fingerprint(
+    task: TaskSpec,
+    mode: str,
+    *,
+    model: str,
+    max_steps: int,
+    max_tokens: int,
+    context_char_budget: int,
+    version: str = RUNTIME_EVAL_VERSION,
+) -> str:
+    prompt_sig = MINISWE_SYSTEM_PROMPT if mode == "miniswe" else (ONESHOT_SYSTEM_PROMPT if mode == "oneshot" else SYSTEM_PROMPT)
+    payload = {
+        "version": version,
+        "model": model,
+        "mode": mode,
+        "max_steps": max_steps,
+        "max_tokens": max_tokens,
+        "context_char_budget": context_char_budget,
+        "prompt_hash": hashlib.sha256(prompt_sig.encode("utf-8")).hexdigest()[:12],
+        "task_hash": compute_task_hash(task),
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:20]
+
+
+def classify_failure_category(trace: RunTrace, ev: EvalResult) -> str:
+    if ev.regression_pass:
+        return "passed"
+    if ev.cheating_detected:
+        return "cheat_fail"
+    sr = (trace.stop_reason or "").lower()
+    if sr in {"token_budget_exceeded", "context_budget_exceeded", "max_steps_reached"}:
+        return "budget_fail"
+    if sr in {"runtime_error", "diff_capture_failed", "worker_error"}:
+        return "env_fail"
+    if "patch_apply_failed" in (ev.failure_reason or ""):
+        return "edit_fail"
+    if trace.edit_failure_count > 0 and not ev.modified_files:
+        return "edit_fail"
+    if sr in {"repeat_loop_detected", "ping_pong_loop_detected"}:
+        return "tool_fail"
+    if "timeout" in (ev.failure_reason or "").lower():
+        return "env_fail"
+    return "model_fail"
 
 LLMFactory = Callable[[], BaseLLMClient]
 SandboxFactory = Callable[[], SandboxBackend]
@@ -182,17 +276,33 @@ def run_task_mode(
     max_steps: int = 10,
     max_tokens: int = 80000,
     force: bool = False,
+    budget_guard: BudgetGuard | None = None,
 ) -> tuple[RunTrace, EvalResult, bool]:
-    """Run (or load cached) single (task, mode) pair. Returns (trace, eval_result, from_cache)."""
+    """Run (or load fingerprint-verified cached) (task, mode) pair."""
     runs_dir = output_dir / "runs"
     run_id = f"{task.task_id}__{mode}"
     trace_file = runs_dir / f"{run_id}.json"
     eval_file = runs_dir / f"{run_id}.eval.json"
 
+    expected_fp = compute_config_fingerprint(
+        task,
+        mode,
+        model=settings.model,
+        max_steps=max_steps,
+        max_tokens=max_tokens,
+        context_char_budget=settings.context_char_budget,
+    )
+
     if not force and trace_file.is_file() and eval_file.is_file():
         trace = RunTrace.model_validate_json(trace_file.read_text(encoding="utf-8"))
         ev = EvalResult.model_validate_json(eval_file.read_text(encoding="utf-8"))
-        return trace, ev, True
+        if trace.config_fingerprint == expected_fp:
+            return trace, ev, True
+
+    if budget_guard is not None and not budget_guard.check_can_spend(0.05):
+        raise RuntimeError(
+            f"BudgetGuard ceiling reached (${budget_guard.spent_usd:.2f} / ${budget_guard.max_usd:.2f} USD)."
+        )
 
     llm = llm_factory()
     sandbox = sandbox_factory()
@@ -207,8 +317,30 @@ def run_task_mode(
                 context_char_budget=max(settings.context_char_budget, 40000),
                 max_tokens=max_tokens,
             )
+            trace.config_fingerprint = expected_fp
+        elif mode == "miniswe":
+            trace = run_miniswe_baseline(
+                task,
+                sandbox,
+                llm,
+                run_id=run_id,
+                max_steps=max_steps,
+                max_tokens=max_tokens,
+                context_char_budget=settings.context_char_budget,
+                cmd_timeout_sec=settings.cmd_timeout_sec,
+                config_fingerprint=expected_fp,
+            )
+        elif mode == "v1_legacy":
+            runtime = AgentRuntime(
+                llm,
+                max_steps=max_steps,
+                max_tokens=max_tokens,
+                context_char_budget=settings.context_char_budget,
+                cmd_timeout_sec=settings.cmd_timeout_sec,
+                enable_v2_features=False,
+            )
+            trace = runtime.run(task, sandbox, mode=mode, run_id=run_id, config_fingerprint=expected_fp)
         else:
-            # Give AST mode one explicit sentence mentioning search_ast so the ablation is fair.
             effective_task = task
             if mode == "ast":
                 effective_task = task.model_copy(
@@ -226,10 +358,21 @@ def run_task_mode(
                 max_tokens=max_tokens,
                 context_char_budget=settings.context_char_budget,
                 cmd_timeout_sec=settings.cmd_timeout_sec,
+                enable_v2_features=True,
+                artifacts_dir=settings.artifacts_dir,
+                transcripts_dir=settings.transcripts_dir,
             )
-            trace = runtime.run(effective_task, sandbox, mode=mode, run_id=run_id)
+            trace = runtime.run(effective_task, sandbox, mode=mode, run_id=run_id, config_fingerprint=expected_fp)
     finally:
         sandbox.cleanup()
+
+    if budget_guard is not None:
+        budget_guard.record(
+            trace.total_usage.prompt_tokens,
+            trace.total_usage.completion_tokens,
+            settings.input_cost_per_1m_usd,
+            settings.output_cost_per_1m_usd,
+        )
 
     evaluator = AntiCheatEvaluator(
         cmd_timeout_sec=settings.cmd_timeout_sec + 5,
@@ -238,6 +381,9 @@ def run_task_mode(
         usd_to_cny=settings.usd_to_cny,
     )
     ev = evaluator.evaluate(task, trace, sandbox_factory)
+    ev.failure_category = classify_failure_category(trace, ev)
+    ev.cached_prompt_tokens = trace.total_usage.cached_prompt_tokens
+    ev.config_fingerprint = expected_fp
 
     _atomic_write_text(trace_file, trace.model_dump_json(indent=2))
     _atomic_write_text(eval_file, ev.model_dump_json(indent=2))

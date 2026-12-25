@@ -1,0 +1,18 @@
+{
+  "generated_at": "2026-12-25T16:50:26.071491+00:00",
+  "run_id": "demo_openharmony_rag",
+  "source_repo_untouched": "E:\\resume\\01-求职\\实战交付\\harmony-doc-qa-local",
+  "demo_copy_used": "D:\\tracecode\\data\\demo_workspaces\\harmony_rag_copy",
+  "preview_applicable": true,
+  "applied_files": [
+    "src/cache.py",
+    "src/hybrid.py"
+  ],
+  "rollback_byte_exact": true,
+  "visible_pass": true,
+  "contract_pass": true,
+  "steps": 6,
+  "total_tokens": 33684,
+  "cached_prompt_tokens": 21888,
+  "cost_cny": 0.5405
+}

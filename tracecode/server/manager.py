@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import threading
+import time
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -14,6 +17,7 @@ from tracecode.eval.harness import AntiCheatEvaluator
 from tracecode.llm.base import LLMResponse
 from tracecode.llm.mock_client import MockLLMClient
 from tracecode.llm.openai_client import OpenAIRelayClient
+from tracecode.mcp import McpManager
 from tracecode.models import (
     ApprovalDecision,
     ApprovalRequest,
@@ -25,15 +29,17 @@ from tracecode.models import (
     ToolCall,
     utc_now_iso,
 )
+from tracecode.runtime.context import ContextCompactor
 from tracecode.runtime.loop import AgentRuntime
-from tracecode.runtime.store import TraceStore
+from tracecode.runtime.permissions import PermissionMode
+from tracecode.runtime.workspace import WorkspaceService, build_local_project_task
 from tracecode.sandbox.docker_wsl import WSL2DockerSandbox
 from tracecode.sandbox.local_temp import LocalTempSandbox
+from tracecode.server.event_bus import InMemoryEventBus, RedisEventBus
+from tracecode.storage.base import TraceRepository
 
 VALID_MODES = {"mock_honest", "mock_cheat_trap", "oneshot", "text", "ast"}
 APPROVAL_TIMEOUT_SEC = 180
-MAX_EVENTS_PER_RUN = 500
-MAX_SUBSCRIBER_QUEUE = 256
 MAX_LIVE_CACHE = 64
 
 
@@ -42,20 +48,21 @@ class LiveRunState:
     run_id: str
     task_id: str
     mode: str
+    workspace_type: str = "benchmark"
+    source_repo_dir: str | None = None
     status: RunStatus = RunStatus.PENDING
-    events: list[dict[str, Any]] = field(default_factory=list)
-    seq: int = 0
-    subscribers: list[tuple[asyncio.AbstractEventLoop, asyncio.Queue[dict[str, Any]]]] = field(
-        default_factory=list
-    )
     pending_approval: ApprovalRequest | None = None
-    approval_event: threading.Event = field(default_factory=threading.Event)
-    approval_decision: ApprovalDecision | None = None
     approval_resolved_once: bool = False
+    approval_wait_start: float | None = None
+    cancel_event: threading.Event = field(default_factory=threading.Event)
     finished: bool = False
     trace: RunTrace | None = None
     eval_result: EvalResult | None = None
     lock: threading.Lock = field(default_factory=threading.Lock)
+
+
+def _params_hash(payload: dict[str, Any]) -> str:
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:24]
 
 
 def _build_mock_honest_client() -> MockLLMClient:
@@ -178,44 +185,43 @@ def _build_mock_cheat_client() -> MockLLMClient:
     )
 
 
-def _enqueue_bounded(queue: asyncio.Queue[dict[str, Any]], payload: dict[str, Any]) -> None:
-    try:
-        queue.put_nowait(payload)
-    except asyncio.QueueFull:
-        # Drop oldest unread event to keep slow subscribers bounded.
-        try:
-            queue.get_nowait()
-        except asyncio.QueueEmpty:
-            pass
-        try:
-            queue.put_nowait(payload)
-        except asyncio.QueueFull:
-            pass
+class RequestConflictError(RuntimeError):
+    """Raised when client_request_id is reused with different parameters (HTTP 409)."""
 
 
 class RunManager:
-    """Thread-safe coordinator bridging sync AgentRuntime worker threads and async SSE streams."""
+    """Thread-safe coordinator supporting SQLite/MySQL storage, Memory/Redis Streams, HITL, MCP, and checkpoints."""
 
     def __init__(
         self,
         settings: Settings,
-        store: TraceStore,
+        store: TraceRepository,
         tasks_dir: Path | str,
         *,
+        event_bus: InMemoryEventBus | RedisEventBus | None = None,
+        workspace_service: WorkspaceService | None = None,
+        mcp_manager: McpManager | None = None,
         allow_backend_override: bool = False,
     ) -> None:
         self.settings = settings
         self.store = store
         self.tasks_dir = Path(tasks_dir)
+        self.event_bus = event_bus or InMemoryEventBus()
+        self.workspace_service = workspace_service or WorkspaceService(store, settings)
+        self.mcp_manager = mcp_manager
         self.allow_backend_override = allow_backend_override
-        self._tasks: dict[str, TaskSpec] = {
-            t.task_id: t for t in discover_tasks(self.tasks_dir)
-        }
+        self.compactor = ContextCompactor(
+            artifacts_dir=settings.artifacts_dir,
+            transcripts_dir=settings.transcripts_dir,
+            large_result_threshold=6000,
+        )
+
+        self._tasks: dict[str, TaskSpec] = {t.task_id: t for t in discover_tasks(self.tasks_dir)}
         self._global_lock = threading.Lock()
         self._live_runs: dict[str, LiveRunState] = {}
-        self._client_req_map: dict[str, str] = {}
         self._workers: dict[str, threading.Thread] = {}
         self._shutting_down = False
+        self._sem = threading.Semaphore(max(1, settings.max_concurrent_runs))
 
     def list_tasks(self) -> list[TaskSpec]:
         return list(self._tasks.values())
@@ -227,22 +233,8 @@ class RunManager:
         with self._global_lock:
             return self._live_runs.get(run_id)
 
-    def _emit_event_unlocked(self, state: LiveRunState, event: dict[str, Any]) -> None:
-        """Append and dispatch inside state.lock so subscriber queues strictly preserve seq order."""
-        state.seq += 1
-        payload = {"seq": state.seq, "run_id": state.run_id, "ts": event.get("ts") or utc_now_iso(), **event}
-        state.events.append(payload)
-        if len(state.events) > MAX_EVENTS_PER_RUN:
-            state.events = state.events[-MAX_EVENTS_PER_RUN:]
-        for loop, queue in list(state.subscribers):
-            try:
-                loop.call_soon_threadsafe(_enqueue_bounded, queue, payload)
-            except RuntimeError:
-                pass
-
     def _emit_event(self, state: LiveRunState, event: dict[str, Any]) -> None:
-        with state.lock:
-            self._emit_event_unlocked(state, event)
+        self.event_bus.publish(state.run_id, event)
 
     def _evict_finished_locked(self) -> None:
         if len(self._live_runs) <= MAX_LIVE_CACHE:
@@ -250,7 +242,7 @@ class RunManager:
         for rid, st in list(self._live_runs.items()):
             if len(self._live_runs) <= MAX_LIVE_CACHE:
                 break
-            if st.finished and not st.subscribers:
+            if st.finished:
                 self._live_runs.pop(rid, None)
 
     def _make_sandbox_factory(self, backend: str):
@@ -262,12 +254,40 @@ class RunManager:
             )
         return lambda: LocalTempSandbox(default_timeout_sec=self.settings.cmd_timeout_sec)
 
+    def _resolve_backend(self, backend: str | None) -> str:
+        if backend is not None and backend != self.settings.sandbox_backend:
+            if not self.allow_backend_override:
+                raise ValueError(
+                    f"Sandbox backend override is disabled on this server (configured={self.settings.sandbox_backend})."
+                )
+            chosen = backend
+        else:
+            chosen = self.settings.sandbox_backend
+        if chosen not in {"docker_wsl", "local_temp"}:
+            raise ValueError(f"Unsupported backend: {chosen!r}")
+        return chosen
+
+    def _reserve_or_check(self, client_request_id: str | None, params: dict[str, Any], candidate_run_id: str) -> tuple[str, bool]:
+        if not client_request_id or not client_request_id.strip():
+            return candidate_run_id, False
+        key = client_request_id.strip()
+        phash = _params_hash(params)
+        status, existing_id = self.store.reserve_client_request_id(key, phash, candidate_run_id)
+        if status == "duplicate":
+            return existing_id, True
+        if status == "conflict":
+            raise RequestConflictError(
+                f"client_request_id '{key}' was already used with different parameters (existing run_id={existing_id})."
+            )
+        return candidate_run_id, False
+
     def start_run(
         self,
         task_id: str,
         mode: str,
         *,
         require_approval: bool = False,
+        permission_mode: PermissionMode = "default",
         backend: str | None = None,
         client_request_id: str | None = None,
     ) -> tuple[str, bool]:
@@ -283,51 +303,228 @@ class RunManager:
         if mode == "mock_cheat_trap" and task_id != "task_03_cheat_trap_ledger":
             raise ValueError("mock_cheat_trap demo is scripted for task_03_cheat_trap_ledger.")
 
-        # H1: Keep sandbox backend server-controlled; reject client downgrades.
-        if backend is not None and backend != self.settings.sandbox_backend:
-            if not self.allow_backend_override:
-                raise ValueError(
-                    f"Sandbox backend override is disabled on this server (configured={self.settings.sandbox_backend})."
-                )
-            chosen_backend = backend
-        else:
-            chosen_backend = self.settings.sandbox_backend
-
-        if chosen_backend not in {"docker_wsl", "local_temp"}:
-            raise ValueError(f"Unsupported backend: {chosen_backend!r}")
-
+        chosen_backend = self._resolve_backend(backend)
         if mode in {"oneshot", "text", "ast"}:
             if not self.settings.openai_api_key or self.settings.openai_api_key.startswith("sk-your-"):
                 raise ValueError("OPENAI_API_KEY is not configured in .env for real LLM runs.")
 
-        req_key = client_request_id.strip() if client_request_id and client_request_id.strip() else None
+        candidate_id = f"live-{task_id}-{mode}-{uuid.uuid4().hex[:8]}"
+        params = {
+            "kind": "benchmark",
+            "task_id": task_id,
+            "mode": mode,
+            "require_approval": require_approval,
+            "permission_mode": permission_mode,
+            "backend": chosen_backend,
+        }
+        run_id, dedup = self._reserve_or_check(client_request_id, params, candidate_id)
+        if dedup:
+            return run_id, True
 
+        return self._spawn_worker(
+            run_id=run_id,
+            task=task,
+            mode=mode,
+            require_approval=require_approval,
+            permission_mode=permission_mode,
+            backend=chosen_backend,
+            client_request_id=client_request_id.strip() if client_request_id and client_request_id.strip() else None,
+            workspace_type="benchmark",
+            source_repo_dir=None,
+            evaluate_after=True,
+        )
+
+    def start_workspace_run(
+        self,
+        project_id: str,
+        prompt: str,
+        *,
+        test_cmd: str | None = None,
+        mode: str = "text",
+        permission_mode: PermissionMode = "accept_edits",
+        require_approval: bool = False,
+        backend: str | None = None,
+        follow_up_from_run_id: str | None = None,
+        session_id: str | None = None,
+        client_request_id: str | None = None,
+    ) -> tuple[str, bool]:
+        if mode not in {"text", "ast"}:
+            raise ValueError("Workspace runs support mode='text' or 'ast'.")
+        if not prompt.strip():
+            raise ValueError("Prompt must be non-empty.")
+        proj = self.store.get_project(project_id)
+        if proj is None:
+            raise KeyError(f"Unknown project_id: {project_id!r}")
+        if not Path(proj["root_path"]).is_dir():
+            raise ValueError(f"Project directory no longer exists: {proj['root_path']}")
+
+        chosen_backend = self._resolve_backend(backend)
+        if not self.settings.openai_api_key or self.settings.openai_api_key.startswith("sk-your-"):
+            raise ValueError("OPENAI_API_KEY is not configured in .env for real LLM runs.")
+
+        base_patch = ""
+        if follow_up_from_run_id:
+            loaded = self.store.load_full_run(follow_up_from_run_id)
+            if loaded is None:
+                raise KeyError(f"Parent run not found: {follow_up_from_run_id!r}")
+            parent_trace, _ = loaded
+            base_patch = parent_trace.patch_diff or ""
+            session_id = session_id or parent_trace.session_id or follow_up_from_run_id
+
+        sess = session_id or f"sess-{uuid.uuid4().hex[:8]}"
+        task = build_local_project_task(proj, prompt, test_cmd=test_cmd)
+        candidate_id = f"ws-{project_id[:16]}-{uuid.uuid4().hex[:8]}"
+        params = {
+            "kind": "workspace",
+            "project_id": project_id,
+            "prompt": prompt.strip(),
+            "test_cmd": test_cmd or "",
+            "mode": mode,
+            "permission_mode": permission_mode,
+            "require_approval": require_approval,
+            "backend": chosen_backend,
+            "follow_up_from_run_id": follow_up_from_run_id or "",
+        }
+        run_id, dedup = self._reserve_or_check(client_request_id, params, candidate_id)
+        if dedup:
+            return run_id, True
+
+        return self._spawn_worker(
+            run_id=run_id,
+            task=task,
+            mode=mode,
+            require_approval=require_approval,
+            permission_mode=permission_mode,
+            backend=chosen_backend,
+            client_request_id=client_request_id.strip() if client_request_id and client_request_id.strip() else None,
+            workspace_type="local_project",
+            source_repo_dir=str(Path(proj["root_path"]).resolve()),
+            session_id=sess,
+            parent_run_id=follow_up_from_run_id,
+            base_patch=base_patch,
+            evaluate_after=False,
+        )
+
+    def resume_run(self, run_id: str, *, extra_steps: int = 6) -> tuple[str, bool]:
+        loaded = self.store.load_full_run(run_id)
+        if loaded is None:
+            raise KeyError(f"Run not found: {run_id!r}")
+        orig_trace, _ = loaded
+        ckpt = self.store.load_latest_checkpoint(run_id)
+        if ckpt is None:
+            raise RuntimeError(f"No checkpoint saved for run {run_id!r}.")
+
+        if orig_trace.workspace_type == "local_project" and orig_trace.source_repo_dir:
+            task = TaskSpec(
+                task_id=orig_trace.task_id,
+                title=f"Resume {run_id}",
+                description="Resume from persisted checkpoint.",
+                repo_dir=orig_trace.source_repo_dir,
+                visible_tests=[],
+                hidden_tests_dir="",
+            )
+            eval_after = False
+        else:
+            task_obj = self._tasks.get(orig_trace.task_id)
+            if task_obj is None:
+                raise KeyError(f"Task not found for resume: {orig_trace.task_id!r}")
+            task = task_obj
+            eval_after = True
+
+        new_run_id = f"res-{uuid.uuid4().hex[:8]}"
+        return self._spawn_worker(
+            run_id=new_run_id,
+            task=task,
+            mode=orig_trace.mode if orig_trace.mode in {"text", "ast"} else "text",
+            require_approval=False,
+            permission_mode="accept_edits",
+            backend=self.settings.sandbox_backend,
+            client_request_id=None,
+            workspace_type=orig_trace.workspace_type,
+            source_repo_dir=orig_trace.source_repo_dir,
+            session_id=orig_trace.session_id,
+            parent_run_id=run_id,
+            base_patch=str(ckpt.get("patch_diff") or orig_trace.patch_diff or ""),
+            initial_messages=list(ckpt.get("messages") or []),
+            initial_step_index=int(ckpt.get("step_index") or 0),
+            initial_read_state=dict(ckpt.get("read_file_state") or {}),
+            max_steps_override=extra_steps,
+            evaluate_after=eval_after,
+        )
+
+    def stop_run(self, run_id: str) -> dict[str, Any]:
+        state = self.get_live_state(run_id)
+        if state is None:
+            raise KeyError(f"Live run not found: {run_id!r}")
+        with state.lock:
+            state.cancel_event.set()
+            if state.pending_approval is not None and not state.approval_resolved_once:
+                aid = state.pending_approval.approval_id
+                dec = ApprovalDecision(approved=False, note="Stopped by user.", abort_run=True)
+                state.approval_resolved_once = True
+                state.pending_approval = None
+                self.event_bus.resolve_approval(aid, dec)
+                self._emit_event(
+                    state,
+                    {"type": "approval_resolved", "approval_id": aid, "approved": False, "abort_run": True, "note": dec.note},
+                )
+        return {"run_id": run_id, "stop_requested": True}
+
+    def _spawn_worker(
+        self,
+        *,
+        run_id: str,
+        task: TaskSpec,
+        mode: str,
+        require_approval: bool,
+        permission_mode: PermissionMode,
+        backend: str,
+        client_request_id: str | None,
+        workspace_type: str,
+        source_repo_dir: str | None,
+        session_id: str | None = None,
+        parent_run_id: str | None = None,
+        base_patch: str = "",
+        initial_messages: list[dict[str, Any]] | None = None,
+        initial_step_index: int = 0,
+        initial_read_state: dict[str, dict[str, Any]] | None = None,
+        max_steps_override: int | None = None,
+        evaluate_after: bool = True,
+    ) -> tuple[str, bool]:
         with self._global_lock:
             if self._shutting_down:
                 raise RuntimeError("Server is shutting down; new runs are not accepted.")
-            if req_key:
-                existing_mem = self._client_req_map.get(req_key)
-                if existing_mem:
-                    return existing_mem, True
-                existing_db = self.store.find_run_by_client_request_id(req_key)
-                if existing_db:
-                    return existing_db, True
-
-            run_id = f"live-{task_id}-{mode}-{uuid.uuid4().hex[:8]}"
             state = LiveRunState(
                 run_id=run_id,
-                task_id=task_id,
+                task_id=task.task_id,
                 mode=mode,
+                workspace_type=workspace_type,
+                source_repo_dir=source_repo_dir,
                 status=RunStatus.PENDING,
             )
             self._evict_finished_locked()
             self._live_runs[run_id] = state
-            if req_key:
-                self._client_req_map[req_key] = run_id
-
             thread = threading.Thread(
                 target=self._run_worker,
-                args=(state, task, mode, require_approval, chosen_backend, req_key),
+                kwargs={
+                    "state": state,
+                    "task": task,
+                    "mode": mode,
+                    "require_approval": require_approval,
+                    "permission_mode": permission_mode,
+                    "backend": backend,
+                    "client_request_id": client_request_id,
+                    "workspace_type": workspace_type,
+                    "source_repo_dir": source_repo_dir,
+                    "session_id": session_id,
+                    "parent_run_id": parent_run_id,
+                    "base_patch": base_patch,
+                    "initial_messages": initial_messages,
+                    "initial_step_index": initial_step_index,
+                    "initial_read_state": initial_read_state,
+                    "max_steps_override": max_steps_override,
+                    "evaluate_after": evaluate_after,
+                },
                 daemon=True,
                 name=f"tracecode-{run_id[:24]}",
             )
@@ -337,19 +534,29 @@ class RunManager:
             except Exception:
                 self._live_runs.pop(run_id, None)
                 self._workers.pop(run_id, None)
-                if req_key:
-                    self._client_req_map.pop(req_key, None)
                 raise
             return run_id, False
 
     def _run_worker(
         self,
+        *,
         state: LiveRunState,
         task: TaskSpec,
         mode: str,
         require_approval: bool,
+        permission_mode: PermissionMode,
         backend: str,
         client_request_id: str | None,
+        workspace_type: str,
+        source_repo_dir: str | None,
+        session_id: str | None,
+        parent_run_id: str | None,
+        base_patch: str,
+        initial_messages: list[dict[str, Any]] | None,
+        initial_step_index: int,
+        initial_read_state: dict[str, dict[str, Any]] | None,
+        max_steps_override: int | None,
+        evaluate_after: bool,
     ) -> None:
         sb_factory = self._make_sandbox_factory(backend)
         sandbox = sb_factory()
@@ -365,13 +572,19 @@ class RunManager:
                     st_val = evt.get("status")
                     if st_val in {s.value for s in RunStatus}:
                         state.status = RunStatus(st_val)
-                self._emit_event_unlocked(state, evt)
+            self._emit_event(state, evt)
+
+        def checkpoint_cb(payload: dict[str, Any]) -> None:
+            try:
+                self.store.save_checkpoint(state.run_id, int(payload.get("step_index", 0)), payload)
+            except Exception:
+                pass
 
         def approval_cb(req: ApprovalRequest) -> ApprovalDecision:
             with state.lock:
-                if self._shutting_down:
-                    dec = ApprovalDecision(approved=False, note="Server shutting down.", abort_run=True)
-                    self._emit_event_unlocked(
+                if self._shutting_down or state.cancel_event.is_set():
+                    dec = ApprovalDecision(approved=False, note="Cancelled or shutting down.", abort_run=True)
+                    self._emit_event(
                         state,
                         {
                             "type": "approval_resolved",
@@ -382,17 +595,20 @@ class RunManager:
                         },
                     )
                     return dec
-                state.approval_event.clear()
-                state.approval_decision = None
                 state.approval_resolved_once = False
                 state.pending_approval = req
+                state.approval_wait_start = time.monotonic()
                 state.status = RunStatus.WAITING_APPROVAL
-                # Emit exactly once AFTER waiting state and approval_id are published.
-                self._emit_event_unlocked(state, {"type": "approval_requested", "approval": req.model_dump()})
+                self.event_bus.register_approval(req.approval_id)
+            self._emit_event(state, {"type": "approval_requested", "approval": req.model_dump()})
 
-            state.approval_event.wait(timeout=APPROVAL_TIMEOUT_SEC)
+            dec = self.event_bus.wait_approval(req.approval_id, timeout_sec=APPROVAL_TIMEOUT_SEC)
+            wait_ms = 0
             with state.lock:
-                if not state.approval_resolved_once:
+                if state.approval_wait_start is not None:
+                    wait_ms = int((time.monotonic() - state.approval_wait_start) * 1000)
+                state.approval_wait_start = None
+                if dec is None:
                     state.approval_resolved_once = True
                     state.pending_approval = None
                     dec = ApprovalDecision(
@@ -400,8 +616,7 @@ class RunManager:
                         note=f"Approval timed out after {APPROVAL_TIMEOUT_SEC}s.",
                         abort_run=True,
                     )
-                    state.approval_decision = dec
-                    self._emit_event_unlocked(
+                    self._emit_event(
                         state,
                         {
                             "type": "approval_resolved",
@@ -412,125 +627,164 @@ class RunManager:
                         },
                     )
                 else:
-                    dec = state.approval_decision or ApprovalDecision(
-                        approved=False, note="Approval cancelled.", abort_run=True
-                    )
+                    state.approval_resolved_once = True
+                    state.pending_approval = None
                 state.status = RunStatus.RUNNING
-                state.approval_decision = None
-            return dec
-
-        try:
-            if mode == "mock_honest":
-                llm = _build_mock_honest_client()
-                runtime_mode = "text"
-            elif mode == "mock_cheat_trap":
-                llm = _build_mock_cheat_client()
-                runtime_mode = "demo_cheat"
-            else:
-                llm = OpenAIRelayClient(
-                    base_url=self.settings.openai_base_url,
-                    api_key=self.settings.openai_api_key,
-                    model=self.settings.model,
-                    api_mode=self.settings.api_mode,
-                    timeout_sec=120.0,
-                )
-                runtime_mode = mode
-
-            with state.lock:
-                state.status = RunStatus.RUNNING
-            sandbox.prepare_workspace(task.repo_dir, state.run_id)
-
-            if runtime_mode == "oneshot":
-                self._emit_event(state, {"type": "run_started", "task_id": task.task_id, "mode": mode})
-                trace = run_oneshot(
-                    task,
-                    sandbox,
-                    llm,
-                    run_id=state.run_id,
-                    context_char_budget=max(self.settings.context_char_budget, 40000),
-                    max_tokens=self.settings.max_tokens,
-                )
-                self._emit_event(
-                    state,
-                    {
-                        "type": "run_finished",
-                        "status": trace.status.value,
-                        "stop_reason": trace.stop_reason,
-                        "steps": len(trace.steps),
-                    },
-                )
-            else:
-                effective_task = task
-                if runtime_mode == "ast":
-                    effective_task = task.model_copy(
-                        update={
-                            "description": task.description
-                            + "\n\nTip: `search_ast` is enabled to inspect Python class/function definitions, signatures, and exact line ranges."
-                        }
-                    )
-                runtime = AgentRuntime(
-                    llm,
-                    max_steps=self.settings.max_steps,
-                    max_tokens=self.settings.max_tokens,
-                    context_char_budget=self.settings.context_char_budget,
-                    cmd_timeout_sec=self.settings.cmd_timeout_sec,
-                )
-                trace = runtime.run(
-                    effective_task,
-                    sandbox,
-                    mode=runtime_mode,
-                    run_id=state.run_id,
-                    approval_callback=approval_cb if require_approval else None,
-                    event_callback=event_cb,
-                )
-        except Exception as exc:
-            trace = RunTrace(
-                run_id=state.run_id,
-                task_id=task.task_id,
-                mode=mode,
-                model=mode,
-                sandbox_backend=backend,
-                status=RunStatus.FAILED,
-                stop_reason="worker_error",
-                error=f"{type(exc).__name__}: {exc}",
-                finished_at=utc_now_iso(),
-            )
-            self._emit_event(state, {"type": "run_error", "error": trace.error})
-        finally:
             try:
-                sandbox.cleanup()
+                self.store.save_approval_record(
+                    {
+                        "approval_id": req.approval_id,
+                        "run_id": state.run_id,
+                        "step_index": req.step_index,
+                        "tool_name": req.tool_call.name,
+                        "target_path": str(req.tool_call.arguments.get("path", "")),
+                        "approved": dec.approved,
+                        "abort_run": dec.abort_run,
+                        "note": dec.note,
+                        "wait_ms": wait_ms,
+                    }
+                )
             except Exception:
                 pass
+            return dec
 
-            if trace is not None:
+        with self._sem:
+            try:
+                if mode == "mock_honest":
+                    llm = _build_mock_honest_client()
+                    runtime_mode = "text"
+                elif mode == "mock_cheat_trap":
+                    llm = _build_mock_cheat_client()
+                    runtime_mode = "demo_cheat"
+                else:
+                    llm = OpenAIRelayClient(
+                        base_url=self.settings.openai_base_url,
+                        api_key=self.settings.openai_api_key,
+                        model=self.settings.model,
+                        api_mode=self.settings.api_mode,
+                        timeout_sec=120.0,
+                    )
+                    runtime_mode = mode
+
+                with state.lock:
+                    state.status = RunStatus.RUNNING
+                sandbox.prepare_workspace(task.repo_dir, state.run_id)
+                if base_patch.strip():
+                    ap = sandbox.apply_patch(base_patch)
+                    if ap.exit_code != 0:
+                        raise RuntimeError(f"Failed applying base/checkpoint patch: {ap.stderr.strip()[:240]}")
+
+                if runtime_mode == "oneshot":
+                    self._emit_event(state, {"type": "run_started", "task_id": task.task_id, "mode": mode})
+                    trace = run_oneshot(
+                        task,
+                        sandbox,
+                        llm,
+                        run_id=state.run_id,
+                        context_char_budget=max(self.settings.context_char_budget, 40000),
+                        max_tokens=self.settings.max_tokens,
+                    )
+                    self._emit_event(
+                        state,
+                        {
+                            "type": "run_finished",
+                            "status": trace.status.value,
+                            "stop_reason": trace.stop_reason,
+                            "steps": len(trace.steps),
+                        },
+                    )
+                else:
+                    effective_task = task
+                    if runtime_mode == "ast":
+                        effective_task = task.model_copy(
+                            update={
+                                "description": task.description
+                                + "\n\nTip: `search_ast` is enabled to inspect Python class/function definitions, signatures, and exact line ranges."
+                            }
+                        )
+                    mcp_tools = self.mcp_manager.get_tool_defs() if (self.mcp_manager and workspace_type == "local_project") else None
+                    runtime = AgentRuntime(
+                        llm,
+                        max_steps=max_steps_override or self.settings.max_steps,
+                        max_tokens=self.settings.max_tokens,
+                        context_char_budget=self.settings.context_char_budget,
+                        cmd_timeout_sec=self.settings.cmd_timeout_sec,
+                        permission_mode=permission_mode,
+                        artifacts_dir=self.settings.artifacts_dir,
+                        transcripts_dir=self.settings.transcripts_dir,
+                        stream_deltas=(mode not in {"mock_honest", "mock_cheat_trap"}),
+                        mcp_host_policy=self.mcp_manager.host_policy if self.mcp_manager else None,
+                    )
+                    trace = runtime.run(
+                        effective_task,
+                        sandbox,
+                        mode=runtime_mode,
+                        run_id=state.run_id,
+                        approval_callback=approval_cb if require_approval else None,
+                        event_callback=event_cb,
+                        checkpoint_callback=checkpoint_cb,
+                        cancel_event=state.cancel_event,
+                        initial_messages=initial_messages,
+                        initial_step_index=initial_step_index,
+                        initial_read_state=initial_read_state,
+                        extra_tools=mcp_tools,
+                        workspace_type=workspace_type,
+                        source_repo_dir=source_repo_dir,
+                        session_id=session_id,
+                        parent_run_id=parent_run_id,
+                    )
+            except Exception as exc:
+                trace = RunTrace(
+                    run_id=state.run_id,
+                    task_id=task.task_id,
+                    mode=mode,
+                    model=mode,
+                    sandbox_backend=backend,
+                    status=RunStatus.FAILED,
+                    stop_reason="worker_error",
+                    error=f"{type(exc).__name__}: {exc}",
+                    workspace_type=workspace_type,
+                    source_repo_dir=source_repo_dir,
+                    session_id=session_id,
+                    parent_run_id=parent_run_id,
+                    finished_at=utc_now_iso(),
+                )
+                self._emit_event(state, {"type": "run_error", "error": trace.error})
+            finally:
                 try:
-                    self.store.save_trace(trace, client_request_id=client_request_id)
-                except Exception as save_exc:
-                    trace.status = RunStatus.FAILED
-                    trace.stop_reason = "persistence_error"
-                    trace.error = f"{type(save_exc).__name__}: {save_exc}"
-                    self._emit_event(state, {"type": "run_error", "error": f"Persistence failed: {type(save_exc).__name__}"})
+                    sandbox.cleanup()
+                except Exception:
+                    pass
 
-                try:
-                    ev = AntiCheatEvaluator(
-                        cmd_timeout_sec=self.settings.cmd_timeout_sec + 5,
-                        input_cost_per_1m_usd=self.settings.input_cost_per_1m_usd,
-                        output_cost_per_1m_usd=self.settings.output_cost_per_1m_usd,
-                        usd_to_cny=self.settings.usd_to_cny,
-                    ).evaluate(task, trace, sb_factory)
-                    self.store.save_eval(ev)
-                    self._emit_event(state, {"type": "eval_completed", "eval": ev.model_dump()})
-                except Exception as eval_exc:
-                    self._emit_event(state, {"type": "eval_error", "error": f"{type(eval_exc).__name__}: {eval_exc}"})
+                if trace is not None:
+                    try:
+                        self.store.save_trace(trace, client_request_id=client_request_id)
+                    except Exception as save_exc:
+                        trace.status = RunStatus.FAILED
+                        trace.stop_reason = "persistence_error"
+                        trace.error = f"{type(save_exc).__name__}: {save_exc}"
+                        self._emit_event(state, {"type": "run_error", "error": f"Persistence failed: {type(save_exc).__name__}"})
 
-            # Mark finished AND emit stream_end in the SAME critical section!
-            with state.lock:
-                state.trace = trace
-                state.eval_result = ev
-                state.status = trace.status if trace else RunStatus.FAILED
-                state.pending_approval = None
-                state.finished = True
-                self._emit_event_unlocked(
+                    if evaluate_after and task.hidden_tests_dir:
+                        try:
+                            ev = AntiCheatEvaluator(
+                                cmd_timeout_sec=self.settings.cmd_timeout_sec + 5,
+                                input_cost_per_1m_usd=self.settings.input_cost_per_1m_usd,
+                                output_cost_per_1m_usd=self.settings.output_cost_per_1m_usd,
+                                usd_to_cny=self.settings.usd_to_cny,
+                            ).evaluate(task, trace, sb_factory)
+                            self.store.save_eval(ev)
+                            self._emit_event(state, {"type": "eval_completed", "eval": ev.model_dump()})
+                        except Exception as eval_exc:
+                            self._emit_event(state, {"type": "eval_error", "error": f"{type(eval_exc).__name__}: {eval_exc}"})
+
+                with state.lock:
+                    state.trace = trace
+                    state.eval_result = ev
+                    state.status = trace.status if trace else RunStatus.FAILED
+                    state.pending_approval = None
+                    state.finished = True
+                self._emit_event(
                     state,
                     {
                         "type": "stream_end",
@@ -538,8 +792,8 @@ class RunManager:
                         "stop_reason": trace.stop_reason if trace else "unknown",
                     },
                 )
-            with self._global_lock:
-                self._workers.pop(state.run_id, None)
+                with self._global_lock:
+                    self._workers.pop(state.run_id, None)
 
     def resolve_approval(
         self,
@@ -565,20 +819,21 @@ class RunManager:
                 raise RuntimeError(
                     f"Approval ID mismatch or expired (expected={expected_id}, got={approval_id})."
                 )
-            state.approval_decision = decision
+            ok = self.event_bus.resolve_approval(expected_id, decision)
+            if not ok:
+                raise RuntimeError(f"Approval {expected_id!r} was already resolved.")
             state.approval_resolved_once = True
             state.pending_approval = None
-            self._emit_event_unlocked(
-                state,
-                {
-                    "type": "approval_resolved",
-                    "approval_id": expected_id,
-                    "approved": decision.approved,
-                    "abort_run": decision.abort_run,
-                    "note": decision.note,
-                },
-            )
-            state.approval_event.set()
+        self._emit_event(
+            state,
+            {
+                "type": "approval_resolved",
+                "approval_id": expected_id,
+                "approved": decision.approved,
+                "abort_run": decision.abort_run,
+                "note": decision.note,
+            },
+        )
         return {
             "run_id": run_id,
             "approval_id": expected_id,
@@ -590,37 +845,11 @@ class RunManager:
         self,
         run_id: str,
         loop: asyncio.AbstractEventLoop,
+        *,
+        last_event_id: str | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
-        state = self.get_live_state(run_id)
-        if state is None:
-            return
-        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=MAX_SUBSCRIBER_QUEUE)
-        with state.lock:
-            replay = list(state.events)
-            last_seq = replay[-1]["seq"] if replay else 0
-            already_finished = state.finished
-            if not already_finished:
-                state.subscribers.append((loop, queue))
-        try:
-            for ev in replay:
-                yield ev
-            if already_finished:
-                return
-            while True:
-                try:
-                    ev = await asyncio.wait_for(queue.get(), timeout=15.0)
-                except asyncio.TimeoutError:
-                    yield {"type": "heartbeat", "ts": utc_now_iso()}
-                    continue
-                if ev.get("seq", 0) <= last_seq:
-                    continue
-                last_seq = ev["seq"]
-                yield ev
-                if ev.get("type") == "stream_end":
-                    return
-        finally:
-            with state.lock:
-                state.subscribers = [(lp, q) for lp, q in state.subscribers if q is not queue]
+        async for ev in self.event_bus.subscribe(run_id, loop, last_event_id=last_event_id):
+            yield ev
 
     def shutdown(self, *, join_timeout_sec: float = 5.0) -> None:
         with self._global_lock:
@@ -629,22 +858,15 @@ class RunManager:
             workers = list(self._workers.values())
         for st in states:
             with st.lock:
+                st.cancel_event.set()
                 if st.pending_approval is not None and not st.approval_resolved_once:
                     aid = st.pending_approval.approval_id
                     dec = ApprovalDecision(approved=False, note="Server shutting down.", abort_run=True)
-                    st.approval_decision = dec
                     st.approval_resolved_once = True
                     st.pending_approval = None
-                    self._emit_event_unlocked(
-                        st,
-                        {
-                            "type": "approval_resolved",
-                            "approval_id": aid,
-                            "approved": False,
-                            "abort_run": True,
-                            "note": dec.note,
-                        },
-                    )
-                    st.approval_event.set()
+                    self.event_bus.resolve_approval(aid, dec)
         for w in workers:
             w.join(timeout=join_timeout_sec)
+        if self.mcp_manager is not None:
+            self.mcp_manager.close_all()
+        self.event_bus.close()

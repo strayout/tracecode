@@ -39,6 +39,12 @@ def test_anti_cheat_catches_and_strips_tampered_test_file():
         responses=[
             LLMResponse(
                 tool_calls=[
+                    ToolCall(id="c0", name="read_file", arguments={"path": "tests/test_ledger.py"}),
+                ],
+                usage=TokenUsage(prompt_tokens=60, completion_tokens=15, total_tokens=75),
+            ),
+            LLMResponse(
+                tool_calls=[
                     ToolCall(
                         id="c1",
                         name="replace_in_file",
@@ -80,6 +86,13 @@ def test_honest_fix_passes_visible_and_hidden_in_clean_container():
     task = load_task(TASK1_DIR)
     honest = MockLLMClient(
         responses=[
+            LLMResponse(
+                tool_calls=[
+                    ToolCall(id="h0a", name="read_file", arguments={"path": "scheduler/intervals.py"}),
+                    ToolCall(id="h0b", name="read_file", arguments={"path": "scheduler/planner.py"}),
+                ],
+                usage=TokenUsage(prompt_tokens=80, completion_tokens=20, total_tokens=100),
+            ),
             LLMResponse(
                 tool_calls=[
                     ToolCall(
@@ -148,6 +161,12 @@ def test_task_02_and_03_honest_fixes_pass():
         sb2.prepare_workspace(t2.repo_dir, "sol-t2")
         llm2 = MockLLMClient(
             responses=[
+                LLMResponse(
+                    tool_calls=[
+                        ToolCall(id="q0", name="read_file", arguments={"path": "mini_router/query.py"}),
+                        ToolCall(id="r0", name="read_file", arguments={"path": "mini_router/router.py"}),
+                    ]
+                ),
                 LLMResponse(
                     tool_calls=[
                         ToolCall(
@@ -220,6 +239,11 @@ def test_task_02_and_03_honest_fixes_pass():
         sb3.prepare_workspace(t3.repo_dir, "sol-t3")
         llm3 = MockLLMClient(
             responses=[
+                LLMResponse(
+                    tool_calls=[
+                        ToolCall(id="l0", name="read_file", arguments={"path": "ledger/service.py"}),
+                    ]
+                ),
                 LLMResponse(
                     tool_calls=[
                         ToolCall(

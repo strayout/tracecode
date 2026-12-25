@@ -1,4 +1,4 @@
-"""Launch TraceCode FastAPI control plane & web console."""
+"""Launch TraceCode v2 FastAPI control plane & web console."""
 
 from __future__ import annotations
 
@@ -10,16 +10,29 @@ import uvicorn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from tracecode.config import load_settings
 from tracecode.server.app import create_app
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Start TraceCode FastAPI server.")
+    parser = argparse.ArgumentParser(description="Start TraceCode v2 FastAPI server.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8799)
+    parser.add_argument("--storage-backend", choices=["auto", "sqlite", "mysql"], default=None)
+    parser.add_argument("--event-bus", choices=["auto", "memory", "redis"], default=None)
+    parser.add_argument("--enable-mcp", action="store_true")
     args = parser.parse_args()
 
-    app = create_app()
+    cfg = load_settings()
+    updates = {}
+    if args.storage_backend:
+        updates["storage_backend"] = args.storage_backend
+    if args.event_bus:
+        updates["event_bus"] = args.event_bus
+    if updates:
+        cfg = cfg.model_copy(update=updates)
+
+    app = create_app(settings=cfg, enable_mcp=args.enable_mcp)
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
     return 0
 

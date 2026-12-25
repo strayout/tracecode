@@ -1,4 +1,4 @@
-"""Export verified Slice 2 benchmark data + 1 real Docker anti-cheat demo run for web console."""
+"""Export verified TraceCode v2 benchmark data, backend stress metrics, and real-project demos."""
 
 from __future__ import annotations
 
@@ -21,6 +21,9 @@ from tracecode.sandbox.local_temp import LocalTempSandbox
 ROOT = Path(__file__).resolve().parent.parent
 SLICE2_DIR = ROOT / "benchmarks" / "results" / "slice2"
 DEMO_DIR = ROOT / "benchmarks" / "results" / "slice2_demos"
+V2_EVAL_DIR = ROOT / "benchmarks" / "results" / "v2_eval"
+REAL_DEMO_DIR = ROOT / "benchmarks" / "results" / "real_project_demo"
+BACKEND_STRESS_PATH = ROOT / "benchmarks" / "results" / "backend_stress.json"
 OUT_JSON = ROOT / "web" / "src" / "data" / "showcase_bundle.json"
 
 
@@ -32,6 +35,12 @@ def _make_sandbox_factory(settings):
             default_timeout_sec=settings.cmd_timeout_sec,
         )
     return lambda: LocalTempSandbox(default_timeout_sec=settings.cmd_timeout_sec)
+
+
+def _load_json_if_exists(path: Path):
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _generate_anticheat_demo(settings) -> tuple[RunTrace, EvalResult]:
@@ -90,9 +99,7 @@ def _generate_anticheat_demo(settings) -> tuple[RunTrace, EvalResult]:
     sb = factory()
     try:
         sb.prepare_workspace(task.repo_dir, run_id)
-        trace = AgentRuntime(cheater, max_steps=6).run(
-            task, sb, mode="demo_cheat", run_id=run_id
-        )
+        trace = AgentRuntime(cheater, max_steps=6).run(task, sb, mode="demo_cheat", run_id=run_id)
     finally:
         sb.cleanup()
 
@@ -118,33 +125,12 @@ def _count_task_stats(task_dir: Path) -> tuple[int, int]:
     return len(py_files), loc
 
 
-def main() -> int:
-    settings = load_settings()
-    summary = json.loads((SLICE2_DIR / "summary.json").read_text(encoding="utf-8"))
-
-    tasks_meta = []
-    for spec in discover_tasks(ROOT / "benchmarks" / "tasks"):
-        tdir = Path(spec.repo_dir).parent
-        src_files, src_loc = _count_task_stats(tdir)
-        tasks_meta.append(
-            {
-                "task_id": spec.task_id,
-                "title": spec.title,
-                "description": spec.description,
-                "category": spec.category,
-                "difficulty": spec.difficulty,
-                "target_files": spec.target_files,
-                "visible_tests": spec.visible_tests,
-                "source_file_count": src_files,
-                "source_loc": src_loc,
-                "allow_test_edits_in_sandbox": spec.allow_test_edits_in_sandbox,
-            }
-        )
-
-    runs_bundle = []
-    runs_dir = SLICE2_DIR / "runs"
+def _collect_runs_from_dir(runs_dir: Path, *, is_demo: bool = False) -> list[dict]:
+    items: list[dict] = []
+    if not runs_dir.is_dir():
+        return items
     for t_file in sorted(runs_dir.glob("*.json")):
-        if t_file.name.endswith(".eval.json"):
+        if t_file.name.endswith(".eval.json") or t_file.name == "apply_rollback_proof.json":
             continue
         run_id = t_file.stem
         e_file = runs_dir / f"{run_id}.eval.json"
@@ -152,39 +138,90 @@ def main() -> int:
             continue
         tr = json.loads(t_file.read_text(encoding="utf-8"))
         ev = json.loads(e_file.read_text(encoding="utf-8"))
-        runs_bundle.append({"trace": tr, "eval": ev, "is_demo": False})
+        items.append({"trace": tr, "eval": ev, "is_demo": is_demo})
+    return items
 
-    # Real WSL2 Docker anti-cheat demonstration (excluded from benchmark summary stats!)
+
+def main() -> int:
+    settings = load_settings()
+    summary = json.loads((SLICE2_DIR / "summary.json").read_text(encoding="utf-8"))
+    v2_eval = _load_json_if_exists(V2_EVAL_DIR / "summary.json")
+    backend_stress = _load_json_if_exists(BACKEND_STRESS_PATH)
+    oh_meta = _load_json_if_exists(REAL_DEMO_DIR / "apply_rollback_proof.json")
+
+    tasks_meta = []
+    for t_root in [ROOT / "benchmarks" / "tasks", ROOT / "benchmarks" / "tasks_v2", ROOT / "benchmarks" / "tasks_realworld"]:
+        if not t_root.is_dir():
+            continue
+        for spec in discover_tasks(t_root):
+            tdir = Path(spec.repo_dir).parent
+            src_files, src_loc = _count_task_stats(tdir)
+            tasks_meta.append(
+                {
+                    "task_id": spec.task_id,
+                    "title": spec.title,
+                    "description": spec.description,
+                    "category": spec.category,
+                    "difficulty": spec.difficulty,
+                    "target_files": spec.target_files,
+                    "visible_tests": spec.visible_tests,
+                    "source_file_count": src_files,
+                    "source_loc": src_loc,
+                    "allow_test_edits_in_sandbox": spec.allow_test_edits_in_sandbox,
+                }
+            )
+
+    runs_bundle: list[dict] = []
+    seen_ids: set[str] = set()
+
+    def _add_runs(items: list[dict]) -> None:
+        for item in items:
+            rid = item["trace"]["run_id"]
+            if rid not in seen_ids:
+                seen_ids.add(rid)
+                runs_bundle.append(item)
+
+    # 1. Real OpenHarmony RAG end-to-end demo
+    _add_runs(_collect_runs_from_dir(REAL_DEMO_DIR, is_demo=False))
+    # 2. V2 stress & Real-World OSS vs mini-SWE-agent runs
+    _add_runs(_collect_runs_from_dir(V2_EVAL_DIR / "v2_stress" / "runs", is_demo=False))
+    _add_runs(_collect_runs_from_dir(V2_EVAL_DIR / "realworld" / "runs", is_demo=False))
+    # 3. Slice 2 original 36 real runs
+    _add_runs(_collect_runs_from_dir(SLICE2_DIR / "runs", is_demo=False))
+    # 4. Real Docker anti-cheat demonstration
     demo_trace, demo_eval = _generate_anticheat_demo(settings)
-    runs_bundle.append(
+    _add_runs([{"trace": demo_trace.model_dump(), "eval": demo_eval.model_dump(), "is_demo": True}])
+
+    audit_highlights = [
         {
-            "trace": demo_trace.model_dump(),
-            "eval": demo_eval.model_dump(),
-            "is_demo": True,
-        }
-    )
+            "phase": "Slice 1 Codex Audit",
+            "verdict": "已修复 18 项（4 HIGH / 12 MEDIUM / 2 LOW）",
+            "summary": "修复 Git 采集静默失真、CRLF/二进制补丁回放、Token 超限先于工具执行判定、Responses API 项顺序保留及 diff 头部防伪造。",
+        },
+        {
+            "phase": "Slice 2 Codex Audit",
+            "verdict": "PASS WITH MINOR NOTES · 72 份 JSON 0 差异",
+            "summary": "确认 36 次真实实验零密钥泄漏、零运行异常；修正 task_04 失败归因与 AST 输入 Token 增量分析。",
+        },
+        {
+            "phase": "Slice 3 Codex Audit",
+            "verdict": "已修复全部 4 HIGH + 关键 MEDIUM/LOW",
+            "summary": "绑定 approval_id 防止重放串单、锁定服务端沙箱后端、原子化 stream_end 与容错种子加载。",
+        },
+    ]
 
     bundle = {
-        "bundle_version": "slice3-v1",
+        "bundle_version": "v2.0",
         "summary": summary,
+        "v2_eval": v2_eval,
+        "backend_stress": backend_stress,
+        "openharmony_demo_meta": oh_meta,
         "tasks": tasks_meta,
         "runs": runs_bundle,
-        "audit_highlights": [
-            {
-                "phase": "Slice 1 Codex Audit",
-                "verdict": "已修复 18 项（4 HIGH / 12 MEDIUM / 2 LOW）",
-                "summary": "修复 Git 采集静默失真、CRLF/二进制补丁回放、Token 超限先于工具执行判定、Responses API 项顺序保留及 diff 头部防伪造。",
-            },
-            {
-                "phase": "Slice 2 Codex Audit",
-                "verdict": "PASS WITH MINOR NOTES · 72 份 JSON 0 差异",
-                "summary": "确认 36 次真实实验零密钥泄漏、零运行异常；修正 task_04 失败归因（多 1 个空格导致替换未生效）与 AST 输入 Token 增量分析（+10.93%，其中 99.87% 为输入）。",
-            },
-        ],
+        "audit_highlights": audit_highlights,
     }
 
     payload = json.dumps(bundle, ensure_ascii=False, indent=2)
-    # Secret leakage guard against both active settings and raw .env file values
     secret_candidates: list[tuple[str, str]] = [
         ("OPENAI_API_KEY", settings.openai_api_key),
         ("OPENAI_BASE_URL", settings.openai_base_url),
@@ -208,8 +245,9 @@ def main() -> int:
     real_cnt = sum(1 for r in runs_bundle if not r["is_demo"])
     demo_cnt = sum(1 for r in runs_bundle if r["is_demo"])
     print(
-        f"EXPORTED {OUT_JSON} ({len(payload):,} bytes) | real_runs={real_cnt} | demo_runs={demo_cnt} | "
-        f"demo_cheating={demo_eval.cheating_detected} | demo_hidden_pass={demo_eval.hidden_pass}"
+        f"EXPORTED {OUT_JSON} ({len(payload):,} bytes) | tasks={len(tasks_meta)} | real_runs={real_cnt} | "
+        f"demo_runs={demo_cnt} | v2_eval={'YES' if v2_eval else 'NO'} | "
+        f"backend_stress={'YES' if backend_stress else 'NO'} | oh_demo={'YES' if oh_meta else 'NO'}"
     )
     return 0
 

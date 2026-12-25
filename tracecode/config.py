@@ -24,6 +24,13 @@ class Settings(BaseModel):
     cmd_timeout_sec: int = Field(default=20, ge=1, le=300)
     db_path: Path = Field(default_factory=lambda: PROJECT_ROOT / "data" / "tracecode.db")
     runs_dir: Path = Field(default_factory=lambda: PROJECT_ROOT / "data" / "runs")
+    artifacts_dir: Path = Field(default_factory=lambda: PROJECT_ROOT / "data" / "artifacts")
+    transcripts_dir: Path = Field(default_factory=lambda: PROJECT_ROOT / "data" / "transcripts")
+    storage_backend: Literal["auto", "sqlite", "mysql"] = Field(default="auto")
+    mysql_url: str = Field(default="")
+    event_bus: Literal["auto", "memory", "redis"] = Field(default="auto")
+    redis_url: str = Field(default="")
+    max_concurrent_runs: int = Field(default=4, ge=1, le=32)
     usd_to_cny: float = Field(default=7.2)
     input_cost_per_1m_usd: float = Field(default=2.0)
     output_cost_per_1m_usd: float = Field(default=8.0)
@@ -42,8 +49,18 @@ def load_settings(env_file: Path | str | None = None) -> Settings:
     if sandbox_raw not in {"docker_wsl", "local_temp"}:
         sandbox_raw = "docker_wsl"
 
+    storage_raw = os.getenv("TRACECODE_STORAGE_BACKEND", "auto").strip().lower()
+    if storage_raw not in {"auto", "sqlite", "mysql"}:
+        storage_raw = "auto"
+
+    bus_raw = os.getenv("TRACECODE_EVENT_BUS", "auto").strip().lower()
+    if bus_raw not in {"auto", "memory", "redis"}:
+        bus_raw = "auto"
+
     db_env = os.getenv("TRACECODE_DB_PATH", "").strip()
     runs_env = os.getenv("TRACECODE_RUNS_DIR", "").strip()
+    art_env = os.getenv("TRACECODE_ARTIFACTS_DIR", "").strip()
+    tr_env = os.getenv("TRACECODE_TRANSCRIPTS_DIR", "").strip()
 
     return Settings(
         openai_base_url=os.getenv("OPENAI_BASE_URL", "").strip(),
@@ -60,6 +77,13 @@ def load_settings(env_file: Path | str | None = None) -> Settings:
         cmd_timeout_sec=int(os.getenv("TRACECODE_CMD_TIMEOUT", "20")),
         db_path=Path(db_env) if db_env else PROJECT_ROOT / "data" / "tracecode.db",
         runs_dir=Path(runs_env) if runs_env else PROJECT_ROOT / "data" / "runs",
+        artifacts_dir=Path(art_env) if art_env else PROJECT_ROOT / "data" / "artifacts",
+        transcripts_dir=Path(tr_env) if tr_env else PROJECT_ROOT / "data" / "transcripts",
+        storage_backend=storage_raw,  # type: ignore[arg-type]
+        mysql_url=os.getenv("TRACECODE_MYSQL_URL", "").strip(),
+        event_bus=bus_raw,  # type: ignore[arg-type]
+        redis_url=os.getenv("TRACECODE_REDIS_URL", "").strip(),
+        max_concurrent_runs=int(os.getenv("TRACECODE_MAX_CONCURRENT_RUNS", "4")),
         usd_to_cny=float(os.getenv("TRACECODE_USD_TO_CNY", "7.2")),
         input_cost_per_1m_usd=float(os.getenv("TRACECODE_INPUT_COST_PER_1M_USD", "2.0")),
         output_cost_per_1m_usd=float(os.getenv("TRACECODE_OUTPUT_COST_PER_1M_USD", "8.0")),

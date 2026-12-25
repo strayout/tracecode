@@ -1,0 +1,36 @@
+{
+  "generated_at": "2026-12-25T16:53:24.076587+00:00",
+  "storage_backend": "mysql:8.0",
+  "event_bus": "redis:7-alpine Streams",
+  "mysql_concurrent_writes": {
+    "total_traces": 40,
+    "workers": 10,
+    "wall_sec": 0.937,
+    "throughput_qps": 42.7,
+    "p50_ms": 62.0,
+    "p95_ms": 734.0
+  },
+  "idempotency_storm": {
+    "concurrent_requests": 50,
+    "unique_created": 1,
+    "deduplicated": 49,
+    "duplicate_executions": 0,
+    "param_mismatch_status": "conflict"
+  },
+  "redis_streams_sse": {
+    "published_events": 200,
+    "wall_sec": 0.547,
+    "throughput_eps": 365.6,
+    "p50_ms": 0.0,
+    "p95_ms": 16.0,
+    "disconnect_at_seq": 75,
+    "expected_replayed": 125,
+    "actual_replayed": 125,
+    "lossless_replay_rate": 1.0
+  },
+  "checkpoint_recovery": {
+    "tested": 20,
+    "recovered": 20,
+    "recovery_rate": 1.0
+  }
+}

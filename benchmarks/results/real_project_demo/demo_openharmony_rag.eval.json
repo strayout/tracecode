@@ -1,0 +1,25 @@
+{
+  "run_id": "demo_openharmony_rag",
+  "task_id": "proj:openharmony-rag-demo",
+  "mode": "text",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "src/cache.py",
+    "src/hybrid.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 6,
+  "total_tokens": 33684,
+  "cached_prompt_tokens": 21888,
+  "estimated_cost_cny": 0.5405,
+  "duration_sec": 51.09,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": ".....                                                                    [100%]\n=============================== warnings summary ===============================\n../usr/local/lib/python3.11/site-packages/jieba/_compat.py:18\n  /usr/local/lib/python3.11/site-packages/jieba/_compat.py:18: DeprecationWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html\n    import pkg_resources\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n5 passed, 1 warning in 3.43s",
+  "hidden_output": "OPENHARMONY_CONTRACT_OK",
+  "config_fingerprint": ""
+}

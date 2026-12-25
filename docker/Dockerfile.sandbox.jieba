@@ -1,0 +1,4 @@
+FROM tracecode-sandbox:py311
+USER root
+RUN pip install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple "jieba>=0.42"
+USER sandbox
