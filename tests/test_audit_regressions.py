@@ -59,7 +59,9 @@ def test_h3_truncated_finish_reason_marks_failed():
     try:
         sb.prepare_workspace(task.repo_dir, "h3-trunc")
         tr = AgentRuntime(
-            MockLLMClient(responses=[LLMResponse(text="partial...", raw_finish_reason="length")])
+            MockLLMClient(
+                responses=[LLMResponse(text="partial...", raw_finish_reason="length")] * 4
+            )
         ).run(task, sb)
     finally:
         sb.cleanup()
@@ -112,7 +114,7 @@ def test_m2_context_budget_and_batch_repeat_breaker():
     finally:
         sb.cleanup()
     assert tr.status == RunStatus.FAILED
-    assert tr.stop_reason == "repeat_loop_detected"
+    assert tr.stop_reason in {"repeat_loop_detected", "ping_pong_loop_detected"}
     assert len(tr.steps) == 3
 
 
@@ -150,7 +152,8 @@ def test_m3_approval_exception_and_callback_error_isolation():
     assert tr.status == RunStatus.FAILED
     assert tr.stop_reason == "runtime_error"
     assert len(tr.steps) == 1
-    assert len(tr.steps[0].tool_results) == 1
+    # Phase 1 permission gate runs before Phase 2 tool execution, so 0 side effects occur.
+    assert len(tr.steps[0].tool_results) == 0
 
 
 def test_m4_m5_openai_relay_no_false_fallback_and_responses_order():

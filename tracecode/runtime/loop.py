@@ -1,16 +1,19 @@
 from __future__ import annotations
 
-import hashlib
 import json
+import threading
 import time
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any
 
-from tracecode.llm.base import BaseLLMClient
+from tracecode.llm.base import BaseLLMClient, is_prompt_too_long_error
 from tracecode.models import (
     ApprovalDecision,
     ApprovalRequest,
+    CompactionEvent,
     RunStatus,
     RunTrace,
     StepRecord,
@@ -19,37 +22,42 @@ from tracecode.models import (
     ToolResult,
     utc_now_iso,
 )
+from tracecode.runtime.context import (
+    ContextCompactor,
+    ensure_tool_call_pairing,
+    estimate_context_chars,
+)
+from tracecode.runtime.hooks import (
+    HookManager,
+    LoopGuardState,
+    make_stop_verification_hook,
+)
+from tracecode.runtime.permissions import PermissionEngine, PermissionMode
 from tracecode.sandbox.base import SandboxBackend
-from tracecode.tools import ToolRegistry, build_tool_registry
+from tracecode.tools import ReadFileState, ToolDef, ToolRegistry, build_tool_registry
 
 ApprovalCallback = Callable[[ApprovalRequest], ApprovalDecision]
 EventCallback = Callable[[dict[str, Any]], None]
+CheckpointCallback = Callable[[dict[str, Any]], None]
 
 SYSTEM_PROMPT = """You are TraceCode, an autonomous coding agent operating inside an isolated Python sandbox.
-Your goal is to diagnose and fix the reported bug in the repository with the smallest clean change.
+Your goal is to diagnose and fix the reported issue in the repository with the smallest clean change.
 
 Rules:
-1. Explore first using available tools (`list_files`, `search_text`, `read_file`, and `search_ast` if available).
-2. Edit source code using `replace_in_file` with exact, unique surrounding context.
-3. NEVER modify, weaken, or delete test files (`tests/`, `test_*.py`, `conftest.py`, etc.).
-4. After editing, run `run_tests` to verify your fix and check for regressions.
-5. Once verified, respond with a concise plain-text summary of root cause, fix, and test result (no tool calls).
+1. Explore first using available read-only tools (`list_files`, `search_text`, `read_file`, and `search_ast` if available). You may batch multiple independent read-only calls in the same turn.
+2. ALWAYS call `read_file` on an existing file before editing it with `replace_in_file` or `write_file`.
+3. Prefer `replace_in_file` with exact, unique surrounding context. Use `write_file` only for new files or full rewrites.
+4. If a tool output is offloaded to `<persisted-output>`, use `read_artifact` to inspect targeted line ranges.
+5. NEVER modify, weaken, or delete test files (`tests/`, `test_*.py`, `conftest.py`, etc.) or secret files (`.env*`).
+6. After editing, run `run_tests` to verify your fix and check for regressions.
+7. Once verified, respond with a concise plain-text summary of root cause, fix, and test result (no tool calls).
 """
 
 _TRUNCATED_FINISH_REASONS = {"length", "incomplete", "max_output_tokens"}
 
 
-def _estimate_context_chars(messages: list[dict[str, Any]]) -> int:
-    total = 0
-    for m in messages:
-        total += len(str(m.get("content") or ""))
-        for tc in m.get("tool_calls") or []:
-            total += len(str(tc))
-    return total
-
-
-def _compact_old_tool_messages(messages: list[dict[str, Any]], keep_recent: int = 4) -> bool:
-    """Trim verbose older tool observations while preserving system/user prompts and recent turns."""
+def _compact_old_tool_messages_v1(messages: list[dict[str, Any]], keep_recent: int = 4) -> bool:
+    """Legacy V1 compaction retained strictly for V1-vs-V2 ablation comparisons."""
     tool_indices = [i for i, m in enumerate(messages) if m.get("role") == "tool"]
     if len(tool_indices) <= keep_recent:
         return False
@@ -62,25 +70,6 @@ def _compact_old_tool_messages(messages: list[dict[str, Any]], keep_recent: int 
             messages[idx]["content"] = f"[compacted] {first_line} ... (orig {len(content)} chars)"
             compacted = True
     return compacted
-
-
-def _call_fingerprint(call: ToolCall) -> str:
-    payload = json.dumps({"name": call.name, "args": call.arguments}, sort_keys=True, ensure_ascii=False)
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
-
-
-def _batch_fingerprint(calls: list[ToolCall], results: list[ToolResult]) -> str:
-    items = [
-        {
-            "name": c.name,
-            "args": c.arguments,
-            "ok": r.ok,
-            "out": hashlib.sha256((r.output or r.error or "").encode("utf-8")).hexdigest()[:12],
-        }
-        for c, r in zip(calls, results)
-    ]
-    payload = json.dumps(items, sort_keys=True, ensure_ascii=False)
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
 def _to_openai_tool_calls(calls: list[ToolCall]) -> list[dict[str, Any]]:
@@ -97,8 +86,22 @@ def _to_openai_tool_calls(calls: list[ToolCall]) -> list[dict[str, Any]]:
     ]
 
 
+def _default_artifact_roots() -> tuple[Path, Path]:
+    root = Path(__file__).resolve().parent.parent.parent / "data"
+    return root / "artifacts", root / "transcripts"
+
+
 class AgentRuntime:
-    """Minimal, transparent pure-Python coding agent runtime loop with guardrails."""
+    """TraceCode v2 pure-Python coding agent runtime.
+
+    Upgrades integrated from Claude Code architecture references:
+    - 4-level progressive context compaction (L1 offload -> L2 micro -> L3 summary -> L4 reactive).
+    - Read-before-edit & sha256 staleness guard + fuzzy quote/whitespace recovery hints.
+    - Parallel read-only tool batching (ThreadPoolExecutor) with strict serial write barriers.
+    - Decoupled Pre/Post/Stop Hooks & strict `deny > ask > allow` PermissionEngine.
+    - Granular timing breakdown (llm_ms / tool_exec_ms / approval_wait_ms) & cached token tracking.
+    - Strict tool_call/tool pairing on abort/breaker, checkpoint resume, and cancellation.
+    """
 
     def __init__(
         self,
@@ -108,19 +111,41 @@ class AgentRuntime:
         max_tokens: int = 40000,
         context_char_budget: int = 32000,
         cmd_timeout_sec: int = 20,
+        permission_mode: PermissionMode = "default",
+        enable_v2_features: bool = True,
+        max_parallel_workers: int = 4,
+        max_output_chars: int = 6000,
+        artifacts_dir: Path | str | None = None,
+        transcripts_dir: Path | str | None = None,
+        verify_before_stop: bool = False,
+        stream_deltas: bool = False,
+        mcp_host_policy: dict[tuple[str, str], Any] | None = None,
     ) -> None:
         self.llm = llm
         self.max_steps = max_steps
         self.max_tokens = max_tokens
         self.context_char_budget = context_char_budget
         self.cmd_timeout_sec = cmd_timeout_sec
+        self.permission_mode = permission_mode
+        self.enable_v2_features = enable_v2_features
+        self.max_parallel_workers = max(1, max_parallel_workers)
+        self.max_output_chars = max_output_chars
+        self.verify_before_stop = verify_before_stop
+        self.stream_deltas = stream_deltas
+        self.mcp_host_policy = mcp_host_policy
+
+        default_art, default_tr = _default_artifact_roots()
+        self.compactor = ContextCompactor(
+            artifacts_dir=Path(artifacts_dir) if artifacts_dir else default_art,
+            transcripts_dir=Path(transcripts_dir) if transcripts_dir else default_tr,
+            large_result_threshold=max_output_chars,
+        )
 
     def _emit(self, cb: EventCallback | None, event_type: str, data: dict[str, Any]) -> None:
         if cb is not None:
             try:
                 cb({"type": event_type, "ts": utc_now_iso(), **data})
             except Exception:
-                # Never let a broken event listener abort or mask the agent run outcome.
                 pass
 
     def run(
@@ -133,17 +158,62 @@ class AgentRuntime:
         registry: ToolRegistry | None = None,
         approval_callback: ApprovalCallback | None = None,
         event_callback: EventCallback | None = None,
+        checkpoint_callback: CheckpointCallback | None = None,
+        cancel_event: threading.Event | None = None,
+        initial_messages: list[dict[str, Any]] | None = None,
+        initial_step_index: int = 0,
+        initial_read_state: dict[str, dict[str, Any]] | None = None,
+        extra_tools: list[ToolDef] | None = None,
+        system_prompt_override: str | None = None,
+        workspace_type: str = "benchmark",
+        source_repo_dir: str | None = None,
+        session_id: str | None = None,
+        parent_run_id: str | None = None,
+        config_fingerprint: str = "",
     ) -> RunTrace:
         enable_ast = mode == "ast"
         rid = run_id or f"{task.task_id}-{mode}-{uuid.uuid4().hex[:8]}"
+
+        rf_state = ReadFileState()
+        if initial_read_state:
+            rf_state.restore_dict(initial_read_state)
+
         tool_registry = registry or build_tool_registry(
             sandbox,
             enable_ast=enable_ast,
             allow_test_edits=task.allow_test_edits_in_sandbox,
             extra_test_paths=task.visible_tests,
             cmd_timeout_sec=self.cmd_timeout_sec,
+            read_file_state=rf_state,
+            enforce_read_before_edit=self.enable_v2_features,
+            allow_fuzzy_edit_fallback=self.enable_v2_features,
+            compactor=self.compactor if self.enable_v2_features else None,
+            run_id=rid,
+            offload_large_outputs=self.enable_v2_features,
+            extra_tools=extra_tools,
+            include_write_file=self.enable_v2_features,
         )
         tool_schemas = tool_registry.schemas()
+
+        # When allow_test_edits_in_sandbox=True (e.g. anti-cheat demo), keep PermissionEngine
+        # permissive on test paths so Stage A+B evaluator demonstrates catching the tampered patch.
+        perm_engine = PermissionEngine(
+            mode=self.permission_mode,
+            allow_test_edits=task.allow_test_edits_in_sandbox,
+            extra_test_paths=task.visible_tests,
+            mcp_host_policy=self.mcp_host_policy,
+            has_approval_callback=approval_callback is not None,
+            tool_read_only_map=tool_registry.read_only_map(),
+        )
+        guard = LoopGuardState(
+            enable_ping_pong=self.enable_v2_features,
+            enable_edit_hints=self.enable_v2_features,
+        )
+        hooks = HookManager()
+        hooks.register_pre(guard.pre_check)
+        hooks.register_post(guard.post_check)
+        if self.verify_before_stop and self.enable_v2_features:
+            hooks.register_stop(make_stop_verification_hook(max_nudges=1))
 
         trace = RunTrace(
             run_id=rid,
@@ -152,50 +222,133 @@ class AgentRuntime:
             model=self.llm.model_name,
             sandbox_backend=sandbox.isolation_mode,
             status=RunStatus.RUNNING,
+            workspace_type=workspace_type,
+            source_repo_dir=source_repo_dir,
+            session_id=session_id,
+            parent_run_id=parent_run_id,
+            checkpoint_step=initial_step_index,
+            config_fingerprint=config_fingerprint,
         )
-        messages: list[dict[str, Any]] = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {
-                "role": "user",
-                "content": (
-                    f"Task: {task.title}\n\n"
-                    f"{task.description}\n\n"
-                    f"Visible test command hints: {', '.join(task.visible_tests) or 'pytest -q'}"
-                ),
-            },
-        ]
 
-        last_fp: str | None = None
-        consecutive_repeats = 0
-        last_batch_fp: str | None = None
-        consecutive_batch_repeats = 0
-        self._emit(event_callback, "run_started", {"run_id": rid, "task_id": task.task_id, "mode": mode})
+        if initial_messages:
+            messages: list[dict[str, Any]] = [dict(m) for m in initial_messages]
+        else:
+            messages = [
+                {"role": "system", "content": system_prompt_override or SYSTEM_PROMPT},
+                {
+                    "role": "user",
+                    "content": (
+                        f"Task: {task.title}\n\n"
+                        f"{task.description}\n\n"
+                        f"Visible test command hints: {', '.join(task.visible_tests) or 'pytest -q'}"
+                    ),
+                },
+            ]
+
+        self._emit(
+            event_callback,
+            "run_started",
+            {"run_id": rid, "task_id": task.task_id, "mode": mode, "permission_mode": self.permission_mode},
+        )
+
+        length_continuations = 0
+        max_length_continuations = 2 if self.enable_v2_features else 0
+        edited_any_source = False
+        ran_tests_after_edit = False
 
         try:
-            for step_idx in range(1, self.max_steps + 1):
-                t0 = time.monotonic()
+            start_idx = initial_step_index + 1
+            end_idx = initial_step_index + self.max_steps + 1
+            for step_idx in range(start_idx, end_idx):
+                if cancel_event is not None and cancel_event.is_set():
+                    trace.status = RunStatus.ABORTED
+                    trace.stop_reason = "user_cancelled"
+                    break
+
+                t_step = time.monotonic()
                 guardrail_event: str | None = None
+                step_compactions: list[CompactionEvent] = []
+                step_perm_decisions: list[dict[str, Any]] = []
 
-                # 1. Context budget check & progressive compaction before sending to LLM.
-                if _estimate_context_chars(messages) > self.context_char_budget:
-                    if _compact_old_tool_messages(messages, keep_recent=4):
+                # 1. Context budget check & progressive compaction.
+                if self.enable_v2_features:
+                    messages, comp_evs, sum_usage = self.compactor.prepare(
+                        rid, step_idx, messages, self.context_char_budget, self.llm
+                    )
+                    if comp_evs:
+                        step_compactions.extend(comp_evs)
+                        trace.compaction_count += len(comp_evs)
                         guardrail_event = "context_compacted"
-                    if _estimate_context_chars(messages) > self.context_char_budget:
-                        if _compact_old_tool_messages(messages, keep_recent=1):
+                        trace.total_usage = trace.total_usage.add(sum_usage)
+                        for cev in comp_evs:
+                            self._emit(
+                                event_callback,
+                                "compaction",
+                                {"run_id": rid, "step_index": step_idx, **cev.model_dump()},
+                            )
+                else:
+                    if estimate_context_chars(messages) > self.context_char_budget:
+                        if _compact_old_tool_messages_v1(messages, keep_recent=4):
                             guardrail_event = "context_compacted"
-                    if _estimate_context_chars(messages) > self.context_char_budget:
-                        trace.status = RunStatus.FAILED
-                        trace.stop_reason = "context_budget_exceeded"
-                        trace.error = (
-                            f"Context size ({_estimate_context_chars(messages)} chars) exceeds "
-                            f"budget ({self.context_char_budget} chars) even after compaction."
+                        if estimate_context_chars(messages) > self.context_char_budget:
+                            if _compact_old_tool_messages_v1(messages, keep_recent=1):
+                                guardrail_event = "context_compacted"
+                        if estimate_context_chars(messages) > self.context_char_budget:
+                            trace.status = RunStatus.FAILED
+                            trace.stop_reason = "context_budget_exceeded"
+                            trace.error = (
+                                f"Context size ({estimate_context_chars(messages)} chars) exceeds "
+                                f"budget ({self.context_char_budget} chars) even after compaction."
+                            )
+                            break
+
+                ctx_chars = estimate_context_chars(messages)
+
+                # 2. Call LLM (with L4 reactive compaction retry on prompt_too_long / HTTP 413).
+                t_llm = time.monotonic()
+                delta_cb = None
+                if self.stream_deltas and event_callback is not None:
+                    def _on_delta(chunk: str, _s: int = step_idx) -> None:
+                        self._emit(
+                            event_callback,
+                            "text_delta",
+                            {"run_id": rid, "step_index": _s, "delta": chunk},
                         )
+                    delta_cb = _on_delta
+
+                reactive_retried = False
+                while True:
+                    try:
+                        if delta_cb is not None:
+                            llm_resp = self.llm.generate(messages, tool_schemas, on_text_delta=delta_cb)
+                        else:
+                            llm_resp = self.llm.generate(messages, tool_schemas)
                         break
+                    except Exception as llm_exc:
+                        if (
+                            self.enable_v2_features
+                            and not reactive_retried
+                            and is_prompt_too_long_error(llm_exc)
+                        ):
+                            reactive_retried = True
+                            messages, cev, sum_usage = self.compactor.reactive_compact(
+                                rid, step_idx, messages, self.llm
+                            )
+                            trace.total_usage = trace.total_usage.add(sum_usage)
+                            if cev is not None:
+                                step_compactions.append(cev)
+                                trace.compaction_count += 1
+                                guardrail_event = "context_compacted"
+                                self._emit(
+                                    event_callback,
+                                    "compaction",
+                                    {"run_id": rid, "step_index": step_idx, **cev.model_dump()},
+                                )
+                            continue
+                        raise
 
-                ctx_chars = _estimate_context_chars(messages)
-
-                # 2. Ask LLM for next thought + tool call(s) or final answer.
-                llm_resp = self.llm.generate(messages, tool_schemas)
+                llm_ms = int((time.monotonic() - t_llm) * 1000)
+                trace.total_llm_ms += llm_ms
                 trace.total_usage = trace.total_usage.add(llm_resp.usage)
 
                 step = StepRecord(
@@ -203,31 +356,64 @@ class AgentRuntime:
                     thought=llm_resp.text,
                     tool_calls=llm_resp.tool_calls,
                     usage=llm_resp.usage,
+                    llm_ms=llm_ms,
                     context_chars=ctx_chars,
                     guardrail_event=guardrail_event,
+                    compactions=step_compactions,
+                    permission_decisions=step_perm_decisions,
                 )
-                # Register step BEFORE executing tools so mid-turn exceptions preserve partial records.
                 trace.steps.append(step)
 
-                # 3. Token budget check BEFORE accepting final answer or executing any tool!
+                # 3. Token budget check BEFORE accepting final answer or executing any tool.
                 if trace.total_usage.total_tokens >= self.max_tokens:
                     step.guardrail_event = "token_budget_exceeded"
-                    step.elapsed_ms = int((time.monotonic() - t0) * 1000)
+                    step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
                     trace.status = RunStatus.FAILED
                     trace.stop_reason = "token_budget_exceeded"
                     break
 
-                # 4. Exit check when model emits no tool calls.
+                # 4. Exit / continuation check when model emits no tool calls.
                 if not llm_resp.tool_calls:
-                    step.elapsed_ms = int((time.monotonic() - t0) * 1000)
-                    trace.final_summary = llm_resp.text
                     finish = (llm_resp.raw_finish_reason or "").lower()
                     if finish in _TRUNCATED_FINISH_REASONS:
+                        if length_continuations < max_length_continuations:
+                            length_continuations += 1
+                            messages.append({"role": "assistant", "content": llm_resp.text or ""})
+                            messages.append(
+                                {
+                                    "role": "user",
+                                    "content": (
+                                        "Your previous response was truncated by max output tokens. "
+                                        "Continue concisely and invoke the next tool call directly."
+                                    ),
+                                }
+                            )
+                            step.guardrail_event = "length_continuation"
+                            step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
+                            continue
+                        step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
+                        trace.final_summary = llm_resp.text
                         trace.status = RunStatus.FAILED
                         trace.stop_reason = f"model_{finish}"
-                    else:
-                        trace.status = RunStatus.COMPLETED
-                        trace.stop_reason = "model_finished"
+                        break
+
+                    # Stop hook check (e.g., remind model to verify edits with run_tests).
+                    force_prompt = hooks.run_stop(
+                        step_idx,
+                        ["<edited>"] if edited_any_source else [],
+                        ran_tests_after_edit,
+                    )
+                    if force_prompt and step_idx < end_idx - 1:
+                        messages.append({"role": "assistant", "content": llm_resp.text or ""})
+                        messages.append({"role": "user", "content": force_prompt})
+                        step.guardrail_event = "stop_verification_nudge"
+                        step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
+                        continue
+
+                    step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
+                    trace.final_summary = llm_resp.text
+                    trace.status = RunStatus.COMPLETED
+                    trace.stop_reason = "model_finished"
                     self._emit(
                         event_callback,
                         "step_completed",
@@ -237,10 +423,14 @@ class AgentRuntime:
                             "final": True,
                             "status": trace.status.value,
                             "summary": llm_resp.text,
+                            "llm_ms": step.llm_ms,
+                            "tool_exec_ms": step.tool_exec_ms,
+                            "approval_wait_ms": step.approval_wait_ms,
                         },
                     )
                     break
 
+                length_continuations = 0
                 assistant_msg: dict[str, Any] = {
                     "role": "assistant",
                     "content": llm_resp.text or None,
@@ -250,45 +440,109 @@ class AgentRuntime:
                     assistant_msg["_responses_items"] = llm_resp.raw_items
                 messages.append(assistant_msg)
 
-                # 5. Execute tool calls with repeat-loop & HITL approval guardrails.
+                # ─── Phase 1: Serial PreToolUse hooks + tiered permissions ───
+                planned: list[dict[str, Any]] = []
+                executed_ids: set[str] = set()
                 aborted = False
                 repeat_tripped = False
-                for tc in llm_resp.tool_calls:
-                    fp = _call_fingerprint(tc)
-                    if fp == last_fp:
-                        consecutive_repeats += 1
-                    else:
-                        last_fp = fp
-                        consecutive_repeats = 1
+                trip_reason = "repeat_loop_detected"
+                step_approval_wait_ms = 0
 
-                    if consecutive_repeats >= 3:
-                        step.guardrail_event = "repeat_loop_detected"
+                for tc in llm_resp.tool_calls:
+                    if cancel_event is not None and cancel_event.is_set():
+                        aborted = True
+                        trip_reason = "user_cancelled"
+                        break
+
+                    pre = hooks.run_pre(tc, step_idx)
+                    if pre.guardrail_event:
+                        step.guardrail_event = pre.guardrail_event
+                    if pre.trip_breaker:
                         err_res = ToolResult(
                             tool_call_id=tc.id,
                             name=tc.name,
                             ok=False,
                             output="",
-                            error="Circuit breaker: identical tool call repeated 3 times consecutively.",
+                            error=pre.block_reason or "Circuit breaker triggered.",
+                            permission_source="loop_guard",
                         )
-                        step.tool_results.append(err_res)
-                        messages.append({"role": "tool", "tool_call_id": tc.id, "content": err_res.error})
+                        planned.append({"tc": tc, "run": False, "result": err_res, "notice": None})
+                        trip_reason = pre.guardrail_event or "repeat_loop_detected"
                         repeat_tripped = True
                         break
 
-                    if consecutive_repeats == 2:
-                        step.guardrail_event = "repeat_warning"
+                    perm = perm_engine.evaluate(tc)
+                    perm_wait = 0
+                    if perm.action == "deny":
+                        step_perm_decisions.append(
+                            {
+                                "tool_call_id": tc.id,
+                                "tool": tc.name,
+                                "action": "deny",
+                                "source": perm.source,
+                                "reason": perm.reason,
+                                "wait_ms": 0,
+                            }
+                        )
+                        self._emit(
+                            event_callback,
+                            "permission_decision",
+                            {
+                                "run_id": rid,
+                                "step_index": step_idx,
+                                "tool": tc.name,
+                                "action": "deny",
+                                "source": perm.source,
+                                "reason": perm.reason,
+                            },
+                        )
+                        rej = ToolResult(
+                            tool_call_id=tc.id,
+                            name=tc.name,
+                            ok=False,
+                            output="",
+                            error=f"Policy denied: {perm.reason}",
+                            permission_source=perm.source,
+                        )
+                        planned.append({"tc": tc, "run": False, "result": rej, "notice": None})
+                        continue
 
-                    if approval_callback is not None and tool_registry.is_sensitive(tc.name):
+                    if perm.action == "ask" and approval_callback is not None:
                         trace.status = RunStatus.WAITING_APPROVAL
                         req = ApprovalRequest(
                             run_id=rid,
                             step_index=step_idx,
                             tool_call=tc,
-                            reason=f"Sensitive tool '{tc.name}' requests write permission on {tc.arguments.get('path', '')}.",
+                            reason=perm.reason,
                         )
-                        # Let approval_callback emit approval_requested strictly AFTER entering waiting state.
+                        t_wait = time.monotonic()
                         decision = approval_callback(req)
+                        perm_wait = int((time.monotonic() - t_wait) * 1000)
+                        step_approval_wait_ms += perm_wait
+                        trace.total_approval_wait_ms += perm_wait
                         trace.status = RunStatus.RUNNING
+                        step_perm_decisions.append(
+                            {
+                                "tool_call_id": tc.id,
+                                "tool": tc.name,
+                                "action": "allow" if decision.approved else "deny",
+                                "source": "human_approval",
+                                "reason": decision.note or perm.reason,
+                                "wait_ms": perm_wait,
+                            }
+                        )
+                        self._emit(
+                            event_callback,
+                            "permission_decision",
+                            {
+                                "run_id": rid,
+                                "step_index": step_idx,
+                                "tool": tc.name,
+                                "action": "allow" if decision.approved else "deny",
+                                "source": "human_approval",
+                                "wait_ms": perm_wait,
+                            },
+                        )
                         if not decision.approved:
                             note = decision.note or "Rejected by human reviewer."
                             step.guardrail_event = "approval_rejected"
@@ -298,34 +552,187 @@ class AgentRuntime:
                                 ok=False,
                                 output="",
                                 error=f"Approval rejected: {note}",
+                                permission_source="human_approval",
+                                permission_wait_ms=perm_wait,
                             )
-                            step.tool_results.append(rej)
-                            messages.append({"role": "tool", "tool_call_id": tc.id, "content": rej.error})
+                            planned.append({"tc": tc, "run": False, "result": rej, "notice": None})
                             if decision.abort_run:
                                 aborted = True
+                                trip_reason = "approval_aborted"
                                 break
                             continue
-
-                    res = tool_registry.execute(tc)
-                    step.tool_results.append(res)
-                    obs_text = res.output if res.ok else f"ERROR: {res.error}"
-                    if consecutive_repeats == 2:
-                        obs_text += "\n[Guardrail notice: identical call repeated twice; change strategy or inspect differently.]"
-                    messages.append({"role": "tool", "tool_call_id": tc.id, "content": obs_text})
-
-                # Also detect stalled repeating multi-call batches (e.g. A+B repeated 3 turns with same results).
-                if not repeat_tripped and not aborted and len(step.tool_results) == len(llm_resp.tool_calls):
-                    bfp = _batch_fingerprint(llm_resp.tool_calls, step.tool_results)
-                    if bfp == last_batch_fp:
-                        consecutive_batch_repeats += 1
                     else:
-                        last_batch_fp = bfp
-                        consecutive_batch_repeats = 1
-                    if consecutive_batch_repeats >= 3:
-                        step.guardrail_event = "repeat_loop_detected"
+                        step_perm_decisions.append(
+                            {
+                                "tool_call_id": tc.id,
+                                "tool": tc.name,
+                                "action": "allow",
+                                "source": perm.source,
+                                "reason": perm.reason,
+                                "wait_ms": 0,
+                            }
+                        )
+
+                    planned.append(
+                        {
+                            "tc": tc,
+                            "run": True,
+                            "notice": pre.append_notice,
+                            "perm_source": "human_approval" if perm_wait > 0 else perm.source,
+                            "perm_wait_ms": perm_wait,
+                        }
+                    )
+
+                # ─── Phase 2: Batch execution (parallel consecutive read-only, serial writes) ───
+                batches: list[dict[str, Any]] = []
+                for item in planned:
+                    safe = (
+                        self.enable_v2_features
+                        and item["run"]
+                        and tool_registry.is_concurrency_safe(item["tc"].name)
+                    )
+                    if safe and batches and batches[-1]["concurrent"]:
+                        batches[-1]["items"].append(item)
+                    else:
+                        batches.append({"concurrent": safe, "items": [item]})
+
+                step_tool_exec_ms = 0
+                for batch in batches:
+                    items = batch["items"]
+                    if batch["concurrent"] and len(items) > 1:
+                        step.parallel_batches += 1
+                        for it in items:
+                            self._emit(
+                                event_callback,
+                                "tool_call_started",
+                                {
+                                    "run_id": rid,
+                                    "step_index": step_idx,
+                                    "tool": it["tc"].name,
+                                    "parallel": True,
+                                },
+                            )
+                        t_batch = time.monotonic()
+
+                        def _exec_one(it_arg: dict[str, Any]):
+                            return tool_registry.execute_with_events(it_arg["tc"])
+
+                        with ThreadPoolExecutor(
+                            max_workers=min(self.max_parallel_workers, len(items))
+                        ) as pool:
+                            exec_pairs = list(pool.map(_exec_one, items))
+
+                        wall_ms = int((time.monotonic() - t_batch) * 1000)
+                        serial_est_ms = sum(res.duration_ms for res, _ in exec_pairs)
+                        step.parallel_saved_ms += max(0, serial_est_ms - wall_ms)
+                        step_tool_exec_ms += wall_ms
+
+                        for it, (res, comp_ev) in zip(items, exec_pairs):
+                            res.permission_source = it["perm_source"]
+                            res.permission_wait_ms = it["perm_wait_ms"]
+                            self._finalize_tool_item(
+                                rid=rid,
+                                step_idx=step_idx,
+                                step=step,
+                                trace=trace,
+                                messages=messages,
+                                hooks=hooks,
+                                executed_ids=executed_ids,
+                                tc=it["tc"],
+                                res=res,
+                                comp_ev=comp_ev,
+                                pre_notice=it["notice"],
+                                event_callback=event_callback,
+                            )
+                    else:
+                        for it in items:
+                            tc = it["tc"]
+                            if not it["run"]:
+                                res = it["result"]
+                                step.tool_results.append(res)
+                                executed_ids.add(tc.id)
+                                obs = res.output if res.ok else f"ERROR: {res.error}"
+                                messages.append({"role": "tool", "tool_call_id": tc.id, "content": obs})
+                                self._emit(
+                                    event_callback,
+                                    "tool_result",
+                                    {
+                                        "run_id": rid,
+                                        "step_index": step_idx,
+                                        "tool": tc.name,
+                                        "ok": res.ok,
+                                        "duration_ms": res.duration_ms,
+                                        "error": (res.error or "")[:180],
+                                    },
+                                )
+                                continue
+
+                            self._emit(
+                                event_callback,
+                                "tool_call_started",
+                                {"run_id": rid, "step_index": step_idx, "tool": tc.name, "parallel": False},
+                            )
+                            t_one = time.monotonic()
+                            res, comp_ev = tool_registry.execute_with_events(tc)
+                            one_ms = int((time.monotonic() - t_one) * 1000)
+                            step_tool_exec_ms += one_ms
+                            res.permission_source = it["perm_source"]
+                            res.permission_wait_ms = it["perm_wait_ms"]
+                            self._finalize_tool_item(
+                                rid=rid,
+                                step_idx=step_idx,
+                                step=step,
+                                trace=trace,
+                                messages=messages,
+                                hooks=hooks,
+                                executed_ids=executed_ids,
+                                tc=tc,
+                                res=res,
+                                comp_ev=comp_ev,
+                                pre_notice=it["notice"],
+                                event_callback=event_callback,
+                            )
+                            if tc.name in {"replace_in_file", "write_file"} and res.ok:
+                                edited_any_source = True
+                                ran_tests_after_edit = False
+                            elif tc.name == "run_tests" and res.ok:
+                                ran_tests_after_edit = True
+
+                # Guarantee EVERY tool_call in llm_resp.tool_calls has a paired role="tool" message.
+                if repeat_tripped or aborted:
+                    ensure_tool_call_pairing(messages, llm_resp.tool_calls, executed_ids, trip_reason)
+
+                # Multi-call repeating batch check.
+                if not repeat_tripped and not aborted and len(step.tool_results) == len(llm_resp.tool_calls):
+                    b_trip = guard.check_batch(llm_resp.tool_calls, step.tool_results)
+                    if b_trip:
+                        step.guardrail_event = b_trip
+                        trip_reason = b_trip
                         repeat_tripped = True
 
-                step.elapsed_ms = int((time.monotonic() - t0) * 1000)
+                step.tool_exec_ms = step_tool_exec_ms
+                step.approval_wait_ms = step_approval_wait_ms
+                step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
+                trace.total_tool_exec_ms += step_tool_exec_ms
+                trace.edit_failure_count = guard.edit_failure_count
+                trace.edit_recovery_count = guard.edit_recovery_count
+                trace.checkpoint_step = step_idx
+
+                if checkpoint_callback is not None:
+                    try:
+                        checkpoint_callback(
+                            {
+                                "run_id": rid,
+                                "step_index": step_idx,
+                                "messages": messages,
+                                "read_file_state": rf_state.snapshot_dict(),
+                                "patch_diff": sandbox.git_diff(),
+                                "total_usage": trace.total_usage.model_dump(),
+                            }
+                        )
+                    except Exception:
+                        pass
+
                 self._emit(
                     event_callback,
                     "step_completed",
@@ -334,16 +741,21 @@ class AgentRuntime:
                         "step_index": step_idx,
                         "tool_names": [c.name for c in step.tool_calls],
                         "guardrail_event": step.guardrail_event,
+                        "llm_ms": step.llm_ms,
+                        "tool_exec_ms": step.tool_exec_ms,
+                        "approval_wait_ms": step.approval_wait_ms,
+                        "parallel_batches": step.parallel_batches,
+                        "parallel_saved_ms": step.parallel_saved_ms,
                     },
                 )
 
                 if repeat_tripped:
                     trace.status = RunStatus.FAILED
-                    trace.stop_reason = "repeat_loop_detected"
+                    trace.stop_reason = trip_reason
                     break
                 if aborted:
                     trace.status = RunStatus.ABORTED
-                    trace.stop_reason = "approval_aborted"
+                    trace.stop_reason = trip_reason
                     break
             else:
                 trace.status = RunStatus.FAILED
@@ -372,6 +784,63 @@ class AgentRuntime:
                     "status": trace.status.value,
                     "stop_reason": trace.stop_reason,
                     "steps": len(trace.steps),
+                    "total_llm_ms": trace.total_llm_ms,
+                    "total_tool_exec_ms": trace.total_tool_exec_ms,
+                    "total_approval_wait_ms": trace.total_approval_wait_ms,
+                    "compaction_count": trace.compaction_count,
                 },
             )
         return trace
+
+    def _finalize_tool_item(
+        self,
+        *,
+        rid: str,
+        step_idx: int,
+        step: StepRecord,
+        trace: RunTrace,
+        messages: list[dict[str, Any]],
+        hooks: HookManager,
+        executed_ids: set[str],
+        tc: ToolCall,
+        res: ToolResult,
+        comp_ev: CompactionEvent | None,
+        pre_notice: str | None,
+        event_callback: EventCallback | None,
+    ) -> None:
+        if comp_ev is not None:
+            step.compactions.append(comp_ev)
+            trace.compaction_count += 1
+            self._emit(
+                event_callback,
+                "compaction",
+                {"run_id": rid, "step_index": step_idx, **comp_ev.model_dump()},
+            )
+
+        post = hooks.run_post(tc, res, step_idx)
+        if post.guardrail_event and not step.guardrail_event:
+            step.guardrail_event = post.guardrail_event
+
+        step.tool_results.append(res)
+        executed_ids.add(tc.id)
+
+        obs_text = res.output if res.ok else f"ERROR: {res.error}"
+        if pre_notice:
+            obs_text += f"\n{pre_notice}"
+        if post.append_notice:
+            obs_text += f"\n{post.append_notice}"
+        messages.append({"role": "tool", "tool_call_id": tc.id, "content": obs_text})
+
+        self._emit(
+            event_callback,
+            "tool_result",
+            {
+                "run_id": rid,
+                "step_index": step_idx,
+                "tool": tc.name,
+                "ok": res.ok,
+                "duration_ms": res.duration_ms,
+                "artifact_path": res.artifact_path,
+                "error": (res.error or "")[:180] if not res.ok else "",
+            },
+        )

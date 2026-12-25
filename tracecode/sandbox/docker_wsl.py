@@ -11,9 +11,11 @@ import uuid
 from pathlib import Path
 
 from tracecode.sandbox.base import (
+    MAX_PACKAGED_FILE_BYTES,
     CommandResult,
     SandboxBackend,
     sanitize_run_id,
+    should_exclude_path,
     validate_rel_path,
 )
 
@@ -41,15 +43,21 @@ def _clean_wsl_stderr(raw_bytes: bytes) -> str:
     return text.replace("\x00", "").strip()
 
 
-def _tar_directory_bytes(src_dir: Path) -> bytes:
+def _tar_directory_bytes(src_dir: Path, *, max_file_bytes: int = MAX_PACKAGED_FILE_BYTES) -> bytes:
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w") as tf:
         for path in sorted(src_dir.rglob("*")):
             rel = path.relative_to(src_dir)
-            if any(part in EXCLUDED_NAMES for part in rel.parts):
+            if should_exclude_path(rel.as_posix()):
                 continue
             if path.is_symlink():
                 continue
+            if path.is_file():
+                try:
+                    if path.stat().st_size > max_file_bytes:
+                        continue
+                except OSError:
+                    continue
             arcname = rel.as_posix()
             info = tf.gettarinfo(str(path), arcname=arcname)
             info.uid = 1000

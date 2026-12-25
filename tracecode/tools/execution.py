@@ -53,5 +53,7 @@ def make_execution_tools(sandbox: SandboxBackend, default_timeout_sec: int = 20)
             description="Return the current git diff of all changes in the sandbox workspace.",
             parameters={"type": "object", "properties": {}},
             handler=get_diff_handler,
+            read_only=True,
+            concurrency_safe=True,
         ),
     ]

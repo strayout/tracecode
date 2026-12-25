@@ -11,13 +11,16 @@ import uuid
 from pathlib import Path
 
 from tracecode.sandbox.base import (
+    EXCLUDED_DIRS,
+    MAX_PACKAGED_FILE_BYTES,
     CommandResult,
     SandboxBackend,
     sanitize_run_id,
+    should_exclude_path,
     validate_rel_path,
 )
 
-EXCLUDED_NAMES = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".venv"}
+EXCLUDED_NAMES = EXCLUDED_DIRS
 
 
 def _handle_remove_readonly(func, path, _exc) -> None:
@@ -34,8 +37,20 @@ def _force_rmtree(path: Path) -> None:
         shutil.rmtree(path, onerror=_handle_remove_readonly)
 
 
-def _ignore_excluded(_directory: str, names: list[str]) -> set[str]:
-    return {n for n in names if n in EXCLUDED_NAMES}
+def _ignore_excluded(directory: str, names: list[str]) -> set[str]:
+    ignored: set[str] = set()
+    for n in names:
+        if n in EXCLUDED_DIRS or should_exclude_path(n):
+            ignored.add(n)
+            continue
+        p = Path(directory) / n
+        if p.is_file():
+            try:
+                if p.stat().st_size > MAX_PACKAGED_FILE_BYTES:
+                    ignored.add(n)
+            except OSError:
+                ignored.add(n)
+    return ignored
 
 
 class LocalTempSandbox(SandboxBackend):

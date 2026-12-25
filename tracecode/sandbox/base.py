@@ -18,6 +18,71 @@ class CommandResult(BaseModel):
 
 _SAFE_RUN_ID_RE = re.compile(r"[^a-zA-Z0-9_.-]+")
 
+EXCLUDED_DIRS = frozenset(
+    {
+        ".git",
+        "__pycache__",
+        ".pytest_cache",
+        ".mypy_cache",
+        ".ruff_cache",
+        ".venv",
+        "venv",
+        "env",
+        "node_modules",
+        "dist",
+        "build",
+        ".next",
+        "target",
+        ".tracecode_backups",
+    }
+)
+
+_EXCLUDED_SECRET_RE = re.compile(
+    r"(?i)^(\.env(\..+)?|.*\.pem|.*\.key|id_rsa(\..+)?|credentials.*\.json)$"
+)
+
+MAX_PACKAGED_FILE_BYTES = 5 * 1024 * 1024  # 5 MB safety limit per file
+
+
+def should_exclude_path(rel_path: str | PurePosixPath) -> bool:
+    """Return True if a relative path belongs to excluded build/venv/git/backup dirs or secrets."""
+    posix = rel_path.as_posix() if isinstance(rel_path, PurePosixPath) else str(rel_path).replace("\\", "/")
+    parts = PurePosixPath(posix).parts
+    if any(p in EXCLUDED_DIRS for p in parts):
+        return True
+    if parts and _EXCLUDED_SECRET_RE.match(parts[-1]):
+        return True
+    return False
+
+
+def is_safe_project_root(path: Path) -> bool:
+    """Reject system roots or overly broad directories when registering a local project."""
+    resolved = path.resolve()
+    if not resolved.is_dir():
+        return False
+    # Reject filesystem roots (e.g. C:\, D:\, /)
+    if resolved == resolved.parent:
+        return False
+    low = str(resolved).lower().replace("\\", "/").rstrip("/")
+    forbidden_exact = {
+        "c:/windows",
+        "c:/program files",
+        "c:/program files (x86)",
+        "c:/users",
+        "/etc",
+        "/usr",
+        "/bin",
+        "/sbin",
+        "/var",
+        "/root",
+        "/home",
+        "/proc",
+        "/sys",
+    }
+    if low in forbidden_exact or low.startswith("c:/windows/"):
+        return False
+    return True
+
 
 def sanitize_run_id(run_id: str) -> str:
     cleaned = _SAFE_RUN_ID_RE.sub("_", run_id).strip("._-")

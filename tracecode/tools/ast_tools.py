@@ -92,5 +92,7 @@ def make_ast_tools(sandbox: SandboxBackend) -> list[ToolDef]:
                 },
             },
             handler=search_ast_handler,
+            read_only=True,
+            concurrency_safe=True,
         )
     ]

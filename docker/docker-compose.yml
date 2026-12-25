@@ -1,0 +1,29 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: tracecode-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${TRACECODE_MYSQL_ROOT_PASSWORD:-tracecode_root_dev}
+      MYSQL_DATABASE: ${TRACECODE_MYSQL_DATABASE:-tracecode}
+      MYSQL_USER: ${TRACECODE_MYSQL_USER:-tracecode}
+      MYSQL_PASSWORD: ${TRACECODE_MYSQL_PASSWORD:-tracecode_dev}
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - tracecode_mysql_data:/var/lib/mysql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+
+  redis:
+    image: redis:7-alpine
+    container_name: tracecode-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - tracecode_redis_data:/data
+    command: redis-server --appendonly yes
+
+volumes:
+  tracecode_mysql_data:
+  tracecode_redis_data:

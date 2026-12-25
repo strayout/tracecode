@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from typing import Any, Literal
 
 from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI
@@ -31,7 +32,6 @@ def _is_responses_fallback_error(exc: Exception) -> bool:
         return False
     status = getattr(exc, "status_code", None)
     body_text = str(exc).lower()
-    # Parameter rejection (e.g. temperature, tools schema) must NOT trigger endpoint switch.
     if any(p in body_text for p in ("temperature", "max_tokens", "tool_choice", "invalid parameter")):
         return False
     if status == 404:
@@ -57,6 +57,16 @@ def _is_transient_error(exc: Exception) -> bool:
     if isinstance(exc, APIStatusError):
         return getattr(exc, "status_code", 0) in (408, 429, 500, 502, 503, 504)
     return False
+
+
+def _extract_cached_tokens(usage_obj: Any, attr_name: str = "prompt_tokens_details", prompt_tokens: int = 0) -> int:
+    details = getattr(usage_obj, attr_name, None)
+    if details is None:
+        return 0
+    raw = int(getattr(details, "cached_tokens", 0) or 0)
+    if prompt_tokens > 0:
+        return min(max(raw, 0), prompt_tokens)
+    return max(raw, 0)
 
 
 def _chat_tools_to_responses_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -93,7 +103,6 @@ def _chat_messages_to_responses_input(
         elif role == "assistant":
             raw_items = msg.get("_responses_items")
             if raw_items:
-                # Preserve exact native output item order from prior Responses API turn.
                 items.extend(raw_items)
             else:
                 if content:
@@ -121,7 +130,7 @@ def _chat_messages_to_responses_input(
 
 
 class OpenAIRelayClient(BaseLLMClient):
-    """OpenAI-compatible relay client supporting both Chat Completions and Responses API."""
+    """OpenAI-compatible relay client supporting Chat Completions (stream/sync) and Responses API."""
 
     def __init__(
         self,
@@ -148,6 +157,7 @@ class OpenAIRelayClient(BaseLLMClient):
             None if api_mode == "auto" else api_mode
         )
         self._max_retries = max_retries
+        self._stream_supported = True
 
     @property
     def active_mode(self) -> str:
@@ -157,15 +167,17 @@ class OpenAIRelayClient(BaseLLMClient):
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
+        *,
+        on_text_delta: Callable[[str], None] | None = None,
     ) -> LLMResponse:
         mode = self._detected_mode or "chat"
         try:
             if mode == "responses":
-                resp = self._call_with_retry(self._call_responses, messages, tools)
+                resp = self._call_with_retry(self._call_responses, messages, tools, on_text_delta)
                 if self._detected_mode is None:
                     self._detected_mode = "responses"
                 return resp
-            resp = self._call_with_retry(self._call_chat, messages, tools)
+            resp = self._call_with_retry(self._call_chat, messages, tools, on_text_delta)
             if self._detected_mode is None:
                 self._detected_mode = "chat"
             return resp
@@ -176,22 +188,34 @@ class OpenAIRelayClient(BaseLLMClient):
                 and mode == "chat"
                 and _is_responses_fallback_error(exc)
             ):
-                # Do NOT cache "responses" until the fallback call actually succeeds!
-                resp = self._call_with_retry(self._call_responses, messages, tools)
+                resp = self._call_with_retry(self._call_responses, messages, tools, on_text_delta)
                 self._detected_mode = "responses"
                 return resp
             raise
+
+    def summarize(self, system_prompt: str, user_content: str) -> tuple[str, TokenUsage]:
+        resp = self.generate(
+            [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            [],
+        )
+        return resp.text.strip(), resp.usage
 
     def _call_with_retry(
         self,
         fn,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
+        on_text_delta: Callable[[str], None] | None,
     ) -> LLMResponse:
         last_exc: Exception | None = None
         for attempt in range(self._max_retries + 1):
             try:
-                return fn(messages, tools)
+                if on_text_delta is None:
+                    return fn(messages, tools)
+                return fn(messages, tools, on_text_delta)
             except Exception as exc:
                 last_exc = exc
                 if attempt < self._max_retries and _is_transient_error(exc):
@@ -205,12 +229,9 @@ class OpenAIRelayClient(BaseLLMClient):
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
+        on_text_delta: Callable[[str], None] | None = None,
     ) -> LLMResponse:
-        # Strip private internal keys before sending to Chat Completions API.
-        clean_messages = [
-            {k: v for k, v in m.items() if not k.startswith("_")} for m in messages
-        ]
-        # Omit temperature so reasoning models (e.g. gpt-6.3-astra / o-series) never reject it.
+        clean_messages = [{k: v for k, v in m.items() if not k.startswith("_")} for m in messages]
         kwargs: dict[str, Any] = {
             "model": self.model_name,
             "messages": clean_messages,
@@ -218,6 +239,18 @@ class OpenAIRelayClient(BaseLLMClient):
         if tools:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
+
+        if on_text_delta is not None and self._stream_supported:
+            try:
+                return self._call_chat_stream(kwargs, on_text_delta)
+            except APIStatusError as exc:
+                if getattr(exc, "status_code", 0) in (400, 404, 422, 501):
+                    # Relay likely rejects stream_options; degrade cleanly to non-streaming.
+                    self._stream_supported = False
+                else:
+                    raise
+            except (KeyError, AttributeError, TypeError, ValueError):
+                self._stream_supported = False
 
         resp = self._client.chat.completions.create(**kwargs)
         choice = resp.choices[0]
@@ -237,18 +270,111 @@ class OpenAIRelayClient(BaseLLMClient):
         c_tok = int(getattr(usage_obj, "completion_tokens", 0) or 0)
         raw_total = int(getattr(usage_obj, "total_tokens", 0) or 0)
         t_tok = raw_total if raw_total > 0 else (p_tok + c_tok)
+        cached = _extract_cached_tokens(usage_obj, "prompt_tokens_details", p_tok)
+        text = msg.content or ""
+        if on_text_delta is not None and text:
+            try:
+                on_text_delta(text)
+            except Exception:
+                pass
         return LLMResponse(
-            text=msg.content or "",
+            text=text,
             tool_calls=parsed_calls,
-            usage=TokenUsage(prompt_tokens=p_tok, completion_tokens=c_tok, total_tokens=t_tok),
+            usage=TokenUsage(
+                prompt_tokens=p_tok,
+                completion_tokens=c_tok,
+                total_tokens=t_tok,
+                cached_prompt_tokens=cached,
+            ),
             raw_finish_reason=str(getattr(choice, "finish_reason", "") or ""),
             api_mode_used="chat",
+        )
+
+    def _call_chat_stream(
+        self,
+        base_kwargs: dict[str, Any],
+        on_text_delta: Callable[[str], None],
+    ) -> LLMResponse:
+        kwargs = {
+            **base_kwargs,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+        }
+        stream = self._client.chat.completions.create(**kwargs)
+        text_parts: list[str] = []
+        tool_calls_map: dict[int, dict[str, str]] = {}
+        finish_reason = ""
+        p_tok = 0
+        c_tok = 0
+        t_tok = 0
+        cached = 0
+
+        for chunk in stream:
+            usage_obj = getattr(chunk, "usage", None)
+            if usage_obj is not None:
+                p_tok = int(getattr(usage_obj, "prompt_tokens", 0) or 0)
+                c_tok = int(getattr(usage_obj, "completion_tokens", 0) or 0)
+                raw_total = int(getattr(usage_obj, "total_tokens", 0) or 0)
+                t_tok = raw_total if raw_total > 0 else (p_tok + c_tok)
+                cached = _extract_cached_tokens(usage_obj, "prompt_tokens_details", p_tok)
+
+            choices = getattr(chunk, "choices", None) or []
+            if not choices:
+                continue
+            ch = choices[0]
+            if getattr(ch, "finish_reason", None):
+                finish_reason = str(ch.finish_reason)
+            delta = getattr(ch, "delta", None)
+            if delta is None:
+                continue
+            content_delta = getattr(delta, "content", None)
+            if content_delta:
+                text_parts.append(content_delta)
+                try:
+                    on_text_delta(content_delta)
+                except Exception:
+                    pass
+            for tc in getattr(delta, "tool_calls", None) or []:
+                idx = int(getattr(tc, "index", 0) or 0)
+                entry = tool_calls_map.setdefault(idx, {"id": "", "name": "", "arguments": ""})
+                if getattr(tc, "id", None):
+                    entry["id"] = str(tc.id)
+                fn = getattr(tc, "function", None)
+                if fn is not None:
+                    if getattr(fn, "name", None):
+                        entry["name"] += str(fn.name)
+                    if getattr(fn, "arguments", None):
+                        entry["arguments"] += str(fn.arguments)
+
+        parsed_calls = [
+            ToolCall(
+                id=entry["id"] or f"call_{idx}",
+                name=entry["name"],
+                arguments=_safe_parse_args(entry["arguments"]),
+            )
+            for idx, entry in sorted(tool_calls_map.items())
+            if entry["name"]
+        ]
+        if t_tok == 0:
+            t_tok = p_tok + c_tok
+        return LLMResponse(
+            text="".join(text_parts),
+            tool_calls=parsed_calls,
+            usage=TokenUsage(
+                prompt_tokens=p_tok,
+                completion_tokens=c_tok,
+                total_tokens=t_tok,
+                cached_prompt_tokens=cached,
+            ),
+            raw_finish_reason=finish_reason,
+            api_mode_used="chat_stream",
         )
 
     def _call_responses(
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
+        on_text_delta: Callable[[str], None] | None = None,
     ) -> LLMResponse:
         instructions, input_items = _chat_messages_to_responses_input(messages)
         kwargs: dict[str, Any] = {
@@ -303,15 +429,28 @@ class OpenAIRelayClient(BaseLLMClient):
                 text_parts.append(fallback_text)
                 raw_items.insert(0, {"role": "assistant", "content": fallback_text})
 
+        text = "\n".join(text_parts)
+        if on_text_delta is not None and text:
+            try:
+                on_text_delta(text)
+            except Exception:
+                pass
+
         usage_obj = getattr(resp, "usage", None)
         p_tok = int(getattr(usage_obj, "input_tokens", 0) or 0)
         c_tok = int(getattr(usage_obj, "output_tokens", 0) or 0)
         raw_total = int(getattr(usage_obj, "total_tokens", 0) or 0)
         t_tok = raw_total if raw_total > 0 else (p_tok + c_tok)
+        cached = _extract_cached_tokens(usage_obj, "input_tokens_details", p_tok)
         return LLMResponse(
-            text="\n".join(text_parts),
+            text=text,
             tool_calls=parsed_calls,
-            usage=TokenUsage(prompt_tokens=p_tok, completion_tokens=c_tok, total_tokens=t_tok),
+            usage=TokenUsage(
+                prompt_tokens=p_tok,
+                completion_tokens=c_tok,
+                total_tokens=t_tok,
+                cached_prompt_tokens=cached,
+            ),
             raw_finish_reason=str(getattr(resp, "status", "") or ""),
             api_mode_used="responses",
             raw_items=raw_items,

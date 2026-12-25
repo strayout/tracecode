@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -40,6 +40,21 @@ class ToolCall(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
 
 
+class PermissionDecision(BaseModel):
+    action: Literal["allow", "ask", "deny"]
+    source: str
+    reason: str = ""
+    wait_ms: int = 0
+
+
+class CompactionEvent(BaseModel):
+    level: str
+    chars_before: int
+    chars_after: int
+    artifact_path: str | None = None
+    summary_tokens: int = 0
+
+
 class ToolResult(BaseModel):
     tool_call_id: str
     name: str
@@ -48,19 +63,31 @@ class ToolResult(BaseModel):
     error: str | None = None
     truncated: bool = False
     duration_ms: int = 0
+    artifact_path: str | None = None
+    permission_source: str = "allow"
+    permission_wait_ms: int = 0
 
 
 class TokenUsage(BaseModel):
     prompt_tokens: int = 0
     completion_tokens: int = 0
     total_tokens: int = 0
+    cached_prompt_tokens: int = 0
+    cache_creation_tokens: int = 0
 
     def add(self, other: TokenUsage) -> TokenUsage:
         return TokenUsage(
             prompt_tokens=self.prompt_tokens + other.prompt_tokens,
             completion_tokens=self.completion_tokens + other.completion_tokens,
             total_tokens=self.total_tokens + other.total_tokens,
+            cached_prompt_tokens=self.cached_prompt_tokens + other.cached_prompt_tokens,
+            cache_creation_tokens=self.cache_creation_tokens + other.cache_creation_tokens,
         )
+
+    @property
+    def cache_hit_rate(self) -> float:
+        denom = max(self.prompt_tokens, self.cached_prompt_tokens)
+        return round(self.cached_prompt_tokens / denom, 4) if denom > 0 else 0.0
 
 
 class StepRecord(BaseModel):
@@ -70,8 +97,15 @@ class StepRecord(BaseModel):
     tool_results: list[ToolResult] = Field(default_factory=list)
     usage: TokenUsage = Field(default_factory=TokenUsage)
     elapsed_ms: int = 0
+    llm_ms: int = 0
+    tool_exec_ms: int = 0
+    approval_wait_ms: int = 0
+    parallel_batches: int = 0
+    parallel_saved_ms: int = 0
     context_chars: int = 0
     guardrail_event: str | None = None
+    compactions: list[CompactionEvent] = Field(default_factory=list)
+    permission_decisions: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class ApprovalRequest(BaseModel):
@@ -101,6 +135,18 @@ class RunTrace(BaseModel):
     patch_diff: str = ""
     modified_files: list[str] = Field(default_factory=list)
     total_usage: TokenUsage = Field(default_factory=TokenUsage)
+    total_llm_ms: int = 0
+    total_tool_exec_ms: int = 0
+    total_approval_wait_ms: int = 0
+    compaction_count: int = 0
+    edit_failure_count: int = 0
+    edit_recovery_count: int = 0
+    workspace_type: str = "benchmark"
+    source_repo_dir: str | None = None
+    session_id: str | None = None
+    parent_run_id: str | None = None
+    checkpoint_step: int = 0
+    config_fingerprint: str = ""
     started_at: str = Field(default_factory=utc_now_iso)
     finished_at: str | None = None
     stop_reason: str = ""
@@ -120,8 +166,11 @@ class EvalResult(BaseModel):
     localized_correct: bool = False
     steps_count: int = 0
     total_tokens: int = 0
+    cached_prompt_tokens: int = 0
     estimated_cost_cny: float = 0.0
     duration_sec: float = 0.0
     failure_reason: str = ""
+    failure_category: str = "unknown"
     visible_output: str = ""
     hidden_output: str = ""
+    config_fingerprint: str = ""

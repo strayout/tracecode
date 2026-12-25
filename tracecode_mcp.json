@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "repo_intel": {
+      "command": "${PYTHON}",
+      "args": ["tracecode/mcp/repo_intel_server.py"],
+      "description": "Zero-dependency local AST & repository outline MCP server (read-only)."
+    }
+  }
+}

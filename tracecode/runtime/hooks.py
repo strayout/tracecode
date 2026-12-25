@@ -1,0 +1,208 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from tracecode.models import ToolCall, ToolResult
+
+
+def call_fingerprint(call: ToolCall) -> str:
+    payload = json.dumps({"name": call.name, "args": call.arguments}, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def batch_fingerprint(calls: list[ToolCall], results: list[ToolResult]) -> str:
+    items = [
+        {
+            "name": c.name,
+            "args": c.arguments,
+            "ok": r.ok,
+            "out": hashlib.sha256((r.output or r.error or "").encode("utf-8")).hexdigest()[:12],
+        }
+        for c, r in zip(calls, results)
+    ]
+    payload = json.dumps(items, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+@dataclass
+class HookOutcome:
+    block_reason: str | None = None
+    guardrail_event: str | None = None
+    append_notice: str | None = None
+    trip_breaker: bool = False
+    force_continue_prompt: str | None = None
+
+
+PreToolHook = Callable[[ToolCall, int], HookOutcome | None]
+PostToolHook = Callable[[ToolCall, ToolResult, int], HookOutcome | None]
+StopHook = Callable[[int, list[str], bool], HookOutcome | None]
+
+
+class HookManager:
+    """Decoupled PreToolUse / PostToolUse / Stop hook dispatcher (inspired by Claude Code s04_hooks)."""
+
+    def __init__(self) -> None:
+        self._pre: list[PreToolHook] = []
+        self._post: list[PostToolHook] = []
+        self._stop: list[StopHook] = []
+
+    def register_pre(self, hook: PreToolHook) -> None:
+        self._pre.append(hook)
+
+    def register_post(self, hook: PostToolHook) -> None:
+        self._post.append(hook)
+
+    def register_stop(self, hook: StopHook) -> None:
+        self._stop.append(hook)
+
+    def run_pre(self, call: ToolCall, step_index: int) -> HookOutcome:
+        merged = HookOutcome()
+        for fn in self._pre:
+            res = fn(call, step_index)
+            if res is None:
+                continue
+            if res.guardrail_event:
+                merged.guardrail_event = res.guardrail_event
+            if res.append_notice:
+                merged.append_notice = (
+                    f"{merged.append_notice}\n{res.append_notice}" if merged.append_notice else res.append_notice
+                )
+            if res.trip_breaker:
+                merged.trip_breaker = True
+            if res.block_reason is not None:
+                merged.block_reason = res.block_reason
+                return merged
+        return merged
+
+    def run_post(self, call: ToolCall, result: ToolResult, step_index: int) -> HookOutcome:
+        merged = HookOutcome()
+        for fn in self._post:
+            res = fn(call, result, step_index)
+            if res is None:
+                continue
+            if res.guardrail_event:
+                merged.guardrail_event = res.guardrail_event
+            if res.append_notice:
+                merged.append_notice = (
+                    f"{merged.append_notice}\n{res.append_notice}" if merged.append_notice else res.append_notice
+                )
+            if res.trip_breaker:
+                merged.trip_breaker = True
+        return merged
+
+    def run_stop(self, step_index: int, modified_files: list[str], ran_tests_after_edit: bool) -> str | None:
+        for fn in self._stop:
+            res = fn(step_index, modified_files, ran_tests_after_edit)
+            if res is not None and res.force_continue_prompt:
+                return res.force_continue_prompt
+        return None
+
+
+@dataclass
+class LoopGuardState:
+    """Detects identical repeat loops, repeated batches, alternating A->B->A->B loops, and edit failures."""
+
+    last_fp: str | None = None
+    consecutive_repeats: int = 0
+    recent_fps: list[str] = field(default_factory=list)
+    last_batch_fp: str | None = None
+    consecutive_batch_repeats: int = 0
+    edit_failure_count: int = 0
+    edit_recovery_count: int = 0
+    pending_edit_failure_files: set[str] = field(default_factory=set)
+    enable_ping_pong: bool = True
+    enable_edit_hints: bool = True
+
+    def pre_check(self, call: ToolCall, _step_index: int) -> HookOutcome | None:
+        fp = call_fingerprint(call)
+        if fp == self.last_fp:
+            self.consecutive_repeats += 1
+        else:
+            self.last_fp = fp
+            self.consecutive_repeats = 1
+
+        self.recent_fps.append(fp)
+        if len(self.recent_fps) > 8:
+            self.recent_fps = self.recent_fps[-8:]
+
+        if self.consecutive_repeats >= 3:
+            return HookOutcome(
+                block_reason="Circuit breaker: identical tool call repeated 3 times consecutively.",
+                guardrail_event="repeat_loop_detected",
+                trip_breaker=True,
+            )
+
+        # Alternating ping-pong breaker: A -> B -> A -> B -> A -> B (6 calls).
+        if self.enable_ping_pong and len(self.recent_fps) >= 6:
+            tail = self.recent_fps[-6:]
+            if tail[0] == tail[2] == tail[4] and tail[1] == tail[3] == tail[5] and tail[0] != tail[1]:
+                return HookOutcome(
+                    block_reason="Circuit breaker: alternating A->B->A->B tool loop detected.",
+                    guardrail_event="ping_pong_loop_detected",
+                    trip_breaker=True,
+                )
+
+        if self.consecutive_repeats == 2:
+            return HookOutcome(
+                guardrail_event="repeat_warning",
+                append_notice="[Guardrail notice: identical call repeated twice; change strategy or inspect differently.]",
+            )
+        return None
+
+    def post_check(self, call: ToolCall, result: ToolResult, _step_index: int) -> HookOutcome | None:
+        if call.name in {"replace_in_file", "write_file"}:
+            path = str(call.arguments.get("path", "") or "")
+            if not result.ok:
+                self.edit_failure_count += 1
+                if path:
+                    self.pending_edit_failure_files.add(path)
+                if self.enable_edit_hints:
+                    err_low = (result.error or "").lower()
+                    if "err_not_read" in err_low or "must read" in err_low:
+                        hint = f"[Recovery hint: call read_file on '{path}' first before editing.]"
+                    elif "err_stale_file" in err_low:
+                        hint = f"[Recovery hint: '{path}' changed on disk; re-read it with read_file and retry edit.]"
+                    elif "ambiguous" in err_low:
+                        hint = "[Recovery hint: include 2-4 extra surrounding context lines so old_text matches once.]"
+                    else:
+                        hint = "[Recovery hint: copy exact lines from the mismatch hint or read_file before retrying.]"
+                    return HookOutcome(guardrail_event="edit_failed", append_notice=hint)
+                return HookOutcome(guardrail_event="edit_failed")
+            elif path and path in self.pending_edit_failure_files:
+                self.pending_edit_failure_files.discard(path)
+                self.edit_recovery_count += 1
+                return HookOutcome(guardrail_event="edit_recovered")
+        return None
+
+    def check_batch(self, calls: list[ToolCall], results: list[ToolResult]) -> str | None:
+        bfp = batch_fingerprint(calls, results)
+        if bfp == self.last_batch_fp:
+            self.consecutive_batch_repeats += 1
+        else:
+            self.last_batch_fp = bfp
+            self.consecutive_batch_repeats = 1
+        if self.consecutive_batch_repeats >= 3:
+            return "repeat_loop_detected"
+        return None
+
+
+def make_stop_verification_hook(max_nudges: int = 1) -> StopHook:
+    nudges_used = 0
+
+    def _stop(_step_index: int, modified_files: list[str], ran_tests_after_edit: bool) -> HookOutcome | None:
+        nonlocal nudges_used
+        if modified_files and not ran_tests_after_edit and nudges_used < max_nudges:
+            nudges_used += 1
+            return HookOutcome(
+                force_continue_prompt=(
+                    "You modified source files without running tests afterward. "
+                    "Please call `run_tests` to verify your fix before finishing."
+                )
+            )
+        return None
+
+    return _stop
