@@ -1,0 +1,185 @@
+{
+  "run_id": "task_06_http_cache_client__oneshot",
+  "task_id": "task_06_http_cache_client",
+  "mode": "oneshot",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_5decf0a231394d5e072c870ef7977c4a",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "def merge_304_headers(\n    stored_headers: Mapping[str, str],\n    response_headers: Mapping[str, str],\n) -> Dict[str, str]:\n    \"\"\"Combine stored headers with updated headers from a 304 Not Modified response.\"\"\"\n    merged = normalize_headers(stored_headers)\n    merged.update(normalize_headers(response_headers))\n    return merged\n",
+            "old_text": "def merge_304_headers(\n    stored_headers: Mapping[str, str],\n    response_headers: Mapping[str, str],\n) -> Dict[str, str]:\n    \"\"\"Combine stored headers with updated headers from a 304 Not Modified response.\"\"\"\n    merged = normalize_headers(response_headers)\n    merged.update(normalize_headers(stored_headers))\n    return merged\n",
+            "path": "httpcache/policy.py"
+          }
+        },
+        {
+          "id": "call_1bb93fc49907534fa8212ae924190e7d",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        req_cc = parse_cache_control(get_header(request.headers, \"cache-control\"))\n        resp_cc = parse_cache_control(get_header(response.headers, \"cache-control\"))\n\n        if req_cc.no_store or resp_cc.no_store:\n            return False\n        return True\n",
+            "old_text": "        req_cc = parse_cache_control(get_header(request.headers, \"cache-control\"))\n        resp_cc = parse_cache_control(get_header(response.headers, \"cache-control\"))\n\n        if req_cc.no_cache or resp_cc.no_cache:\n            return False\n        return True\n",
+            "path": "httpcache/policy.py"
+          }
+        },
+        {
+          "id": "call_90926540102bf2d75f52f67393831ab5",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    def needs_revalidation(self, entry: CacheEntry, request: HttpRequest, now: float) -> bool:\n        \"\"\"Return True if the cache must revalidate this entry with the origin server.\"\"\"\n        resp_cc = parse_cache_control(get_header(entry.response.headers, \"cache-control\"))\n        req_cc = parse_cache_control(get_header(request.headers, \"cache-control\"))\n        return resp_cc.no_cache or req_cc.no_cache or not self.is_fresh(entry, now)\n",
+            "old_text": "    def needs_revalidation(self, entry: CacheEntry, request: HttpRequest, now: float) -> bool:\n        \"\"\"Return True if the cache must revalidate this entry with the origin server.\"\"\"\n        return not self.is_fresh(entry, now)\n",
+            "path": "httpcache/policy.py"
+          }
+        },
+        {
+          "id": "call_70e4831ba038b6b2894a7e65d299550d",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "from typing import Dict, List, Optional, Tuple\n\nfrom httpcache.headers import get_header, normalize_headers, parse_vary\n",
+            "old_text": "from typing import Dict, List, Optional, Tuple\n\nfrom httpcache.headers import get_header, normalize_headers\n",
+            "path": "httpcache/store.py"
+          }
+        },
+        {
+          "id": "call_745776fb4031ba2e433a98d4a2c4a3cd",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "def _raw_vary_names(response: HttpResponse) -> Tuple[str, ...]:\n    return parse_vary(get_header(response.headers, \"vary\"))\n\n\ndef _build_vary_key(\n    vary_names: Tuple[str, ...], request_headers: Dict[str, str]\n) -> Tuple[Tuple[str, Optional[str]], ...]:\n    normalized = normalize_headers(request_headers)\n    return tuple((name, normalized.get(name)) for name in vary_names)\n",
+            "old_text": "def _raw_vary_names(response: HttpResponse) -> Tuple[str, ...]:\n    raw = get_header(response.headers, \"vary\")\n    if not raw:\n        return ()\n    return tuple(tok.strip() for tok in raw.split(\",\") if tok.strip())\n\n\ndef _build_vary_key(vary_names: Tuple[str, ...], request_headers: Dict[str, str]) -> Tuple[Tuple[str, str], ...]:\n    return tuple((name, request_headers.get(name, \"\")) for name in vary_names)\n",
+            "path": "httpcache/store.py"
+          }
+        },
+        {
+          "id": "call_064d2df8f078b3f09cd6e1ae3797d676",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    def __init__(self) -> None:\n        self._entries: Dict[\n            Tuple[str, str],\n            List[Tuple[Tuple[Tuple[str, Optional[str]], ...], CacheEntry]],\n        ] = {}\n",
+            "old_text": "    def __init__(self) -> None:\n        self._entries: Dict[Tuple[str, str], List[Tuple[Tuple[Tuple[str, str], ...], CacheEntry]]] = {}\n",
+            "path": "httpcache/store.py"
+          }
+        },
+        {
+          "id": "call_2cb1fe25eb001e97e6967dbf6b646be0",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        req_headers = dict(request.headers)\n        for stored_key, entry in variants:\n            if \"*\" in entry.vary_headers:\n                continue\n            candidate_key = _build_vary_key(entry.vary_headers, req_headers)\n            if candidate_key == stored_key:\n                return entry\n",
+            "old_text": "        req_headers = dict(request.headers)\n        for stored_key, entry in variants:\n            candidate_key = _build_vary_key(entry.vary_headers, req_headers)\n            if candidate_key == stored_key:\n                return entry\n",
+            "path": "httpcache/store.py"
+          }
+        },
+        {
+          "id": "call_1f4c2022f898fe7874c77746bc65ba6f",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        vary_key = _build_vary_key(vary_names, dict(request.headers))\n        bucket_key = (request.method.upper(), request.url)\n        variants = self._entries.setdefault(bucket_key, [])\n        for idx, (existing_key, existing_entry) in enumerate(variants):\n            if existing_key == vary_key and existing_entry.vary_headers == vary_names:\n                variants[idx] = (vary_key, entry)\n                return entry\n",
+            "old_text": "        vary_key = _build_vary_key(vary_names, dict(request.headers))\n        bucket_key = (request.method.upper(), request.url)\n        variants = self._entries.setdefault(bucket_key, [])\n        for idx, (existing_key, existing_entry) in enumerate(variants):\n            if existing_key == vary_key and existing_entry.vary_headers == vary_names:\n                variants[idx] = (vary_key, entry)\n                return entry\n",
+            "path": "httpcache/store.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_5decf0a231394d5e072c870ef7977c4a",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated httpcache/policy.py at line 14 (8 -> 8 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 889
+        },
+        {
+          "tool_call_id": "call_1bb93fc49907534fa8212ae924190e7d",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated httpcache/policy.py at line 37 (6 -> 6 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 922
+        },
+        {
+          "tool_call_id": "call_90926540102bf2d75f52f67393831ab5",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated httpcache/policy.py at line 68 (3 -> 5 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 905
+        },
+        {
+          "tool_call_id": "call_70e4831ba038b6b2894a7e65d299550d",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated httpcache/store.py at line 5 (3 -> 3 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 921
+        },
+        {
+          "tool_call_id": "call_745776fb4031ba2e433a98d4a2c4a3cd",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated httpcache/store.py at line 11 (9 -> 9 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 969
+        },
+        {
+          "tool_call_id": "call_064d2df8f078b3f09cd6e1ae3797d676",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated httpcache/store.py at line 25 (2 -> 5 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 969
+        },
+        {
+          "tool_call_id": "call_2cb1fe25eb001e97e6967dbf6b646be0",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated httpcache/store.py at line 38 (5 -> 7 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 889
+        },
+        {
+          "tool_call_id": "call_1f4c2022f898fe7874c77746bc65ba6f",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated httpcache/store.py at line 59 (7 -> 7 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 906
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 4660,
+        "completion_tokens": 1315,
+        "total_tokens": 5975
+      },
+      "elapsed_ms": 19125,
+      "context_chars": 18042,
+      "guardrail_event": null
+    }
+  ],
+  "final_summary": "",
+  "patch_diff": "diff --git a/httpcache/policy.py b/httpcache/policy.py\nindex 2219a8b..678a12f 100644\n--- a/httpcache/policy.py\n+++ b/httpcache/policy.py\n@@ -16,8 +16,8 @@ def merge_304_headers(\n     response_headers: Mapping[str, str],\n ) -> Dict[str, str]:\n     \"\"\"Combine stored headers with updated headers from a 304 Not Modified response.\"\"\"\n-    merged = normalize_headers(response_headers)\n-    merged.update(normalize_headers(stored_headers))\n+    merged = normalize_headers(stored_headers)\n+    merged.update(normalize_headers(response_headers))\n     return merged\n \n \n@@ -37,7 +37,7 @@ class CachePolicy:\n         req_cc = parse_cache_control(get_header(request.headers, \"cache-control\"))\n         resp_cc = parse_cache_control(get_header(response.headers, \"cache-control\"))\n \n-        if req_cc.no_cache or resp_cc.no_cache:\n+        if req_cc.no_store or resp_cc.no_store:\n             return False\n         return True\n \n@@ -67,7 +67,9 @@ class CachePolicy:\n \n     def needs_revalidation(self, entry: CacheEntry, request: HttpRequest, now: float) -> bool:\n         \"\"\"Return True if the cache must revalidate this entry with the origin server.\"\"\"\n-        return not self.is_fresh(entry, now)\n+        resp_cc = parse_cache_control(get_header(entry.response.headers, \"cache-control\"))\n+        req_cc = parse_cache_control(get_header(request.headers, \"cache-control\"))\n+        return resp_cc.no_cache or req_cc.no_cache or not self.is_fresh(entry, now)\n \n     def build_conditional_headers(self, entry: CacheEntry) -> Dict[str, str]:\n         \"\"\"Build If-None-Match / If-Modified-Since headers from a cached entry.\"\"\"\ndiff --git a/httpcache/store.py b/httpcache/store.py\nindex 54c840f..1530056 100644\n--- a/httpcache/store.py\n+++ b/httpcache/store.py\n@@ -4,26 +4,29 @@ from __future__ import annotations\n \n from typing import Dict, List, Optional, Tuple\n \n-from httpcache.headers import get_header, normalize_headers\n+from httpcache.headers import get_header, normalize_headers, parse_vary\n from httpcache.models import CacheEntry, HttpRequest, HttpResponse\n \n \n def _raw_vary_names(response: HttpResponse) -> Tuple[str, ...]:\n-    raw = get_header(response.headers, \"vary\")\n-    if not raw:\n-        return ()\n-    return tuple(tok.strip() for tok in raw.split(\",\") if tok.strip())\n+    return parse_vary(get_header(response.headers, \"vary\"))\n \n \n-def _build_vary_key(vary_names: Tuple[str, ...], request_headers: Dict[str, str]) -> Tuple[Tuple[str, str], ...]:\n-    return tuple((name, request_headers.get(name, \"\")) for name in vary_names)\n+def _build_vary_key(\n+    vary_names: Tuple[str, ...], request_headers: Dict[str, str]\n+) -> Tuple[Tuple[str, Optional[str]], ...]:\n+    normalized = normalize_headers(request_headers)\n+    return tuple((name, normalized.get(name)) for name in vary_names)\n \n \n class CacheStore:\n     \"\"\"Stores cached HTTP responses indexed by method, URL, and Vary selectors.\"\"\"\n \n     def __init__(self) -> None:\n-        self._entries: Dict[Tuple[str, str], List[Tuple[Tuple[Tuple[str, str], ...], CacheEntry]]] = {}\n+        self._entries: Dict[\n+            Tuple[str, str],\n+            List[Tuple[Tuple[Tuple[str, Optional[str]], ...], CacheEntry]],\n+        ] = {}\n \n     def get(self, request: HttpRequest) -> Optional[CacheEntry]:\n         \"\"\"Look up a matching CacheEntry for the request, or return None.\"\"\"\n@@ -34,6 +37,8 @@ class CacheStore:\n \n         req_headers = dict(request.headers)\n         for stored_key, entry in variants:\n+            if \"*\" in entry.vary_headers:\n+                continue\n             candidate_key = _build_vary_key(entry.vary_headers, req_headers)\n             if candidate_key == stored_key:\n                 return entry\n",
+  "modified_files": [
+    "httpcache/policy.py",
+    "httpcache/store.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 4660,
+    "completion_tokens": 1315,
+    "total_tokens": 5975
+  },
+  "started_at": "2026-12-25T10:11:33.818832+00:00",
+  "finished_at": "2026-12-25T10:11:57.004025+00:00",
+  "stop_reason": "oneshot_finished",
+  "error": null
+}

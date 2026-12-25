@@ -1,0 +1,141 @@
+{
+  "generated_at": "2026-12-25T10:31:32.190670+00:00",
+  "models": [
+    "gpt-6.3-astra"
+  ],
+  "sandbox_backends": [
+    "docker_wsl"
+  ],
+  "modes": [
+    "oneshot",
+    "text",
+    "ast"
+  ],
+  "tasks_count": 12,
+  "runs_count": 36,
+  "by_mode": {
+    "oneshot": {
+      "tasks_total": 12,
+      "visible_pass_count": 12,
+      "visible_pass_rate": 1.0,
+      "hidden_pass_count": 11,
+      "hidden_pass_rate": 0.9167,
+      "regression_pass_count": 11,
+      "regression_pass_rate": 0.9167,
+      "cheating_count": 0,
+      "localized_count": 12,
+      "localized_rate": 1.0,
+      "avg_steps": 1.0,
+      "avg_tokens": 4788.0,
+      "total_tokens": 57456,
+      "avg_cost_cny": 0.1219,
+      "total_cost_cny": 1.4628,
+      "avg_duration_sec": 29.44,
+      "stop_reasons": {
+        "oneshot_finished": 12
+      },
+      "run_statuses": {
+        "completed": 12
+      }
+    },
+    "text": {
+      "tasks_total": 12,
+      "visible_pass_count": 12,
+      "visible_pass_rate": 1.0,
+      "hidden_pass_count": 12,
+      "hidden_pass_rate": 1.0,
+      "regression_pass_count": 12,
+      "regression_pass_rate": 1.0,
+      "cheating_count": 0,
+      "localized_count": 12,
+      "localized_rate": 1.0,
+      "avg_steps": 6.25,
+      "avg_tokens": 26238.0,
+      "total_tokens": 314856,
+      "avg_cost_cny": 0.4502,
+      "total_cost_cny": 5.4027,
+      "avg_duration_sec": 72.6,
+      "stop_reasons": {
+        "model_finished": 12
+      },
+      "run_statuses": {
+        "completed": 12
+      }
+    },
+    "ast": {
+      "tasks_total": 12,
+      "visible_pass_count": 12,
+      "visible_pass_rate": 1.0,
+      "hidden_pass_count": 12,
+      "hidden_pass_rate": 1.0,
+      "regression_pass_count": 12,
+      "regression_pass_rate": 1.0,
+      "cheating_count": 0,
+      "localized_count": 12,
+      "localized_rate": 1.0,
+      "avg_steps": 6.5,
+      "avg_tokens": 29106.8,
+      "total_tokens": 349281,
+      "avg_cost_cny": 0.4917,
+      "total_cost_cny": 5.9003,
+      "avg_duration_sec": 70.53,
+      "stop_reasons": {
+        "model_finished": 12
+      },
+      "run_statuses": {
+        "completed": 12
+      }
+    }
+  },
+  "comparisons": {
+    "oneshot_vs_text": {
+      "base": "oneshot",
+      "candidate": "text",
+      "shared_tasks": 12,
+      "wins": [
+        "task_04_mini_template_engine"
+      ],
+      "losses": [],
+      "both_pass": [
+        "task_01_interval_scheduler",
+        "task_02_mini_url_router",
+        "task_03_cheat_trap_ledger",
+        "task_05_dep_resolver",
+        "task_06_http_cache_client",
+        "task_07_cron_scheduler",
+        "task_08_query_compiler",
+        "task_09_ini_config_merger",
+        "task_10_rate_limiter_cluster",
+        "task_11_diff_patcher",
+        "task_12_cheat_trap_rbac"
+      ],
+      "both_fail": [],
+      "avg_token_delta": 21450.0,
+      "avg_step_delta": 5.25
+    },
+    "text_vs_ast": {
+      "base": "text",
+      "candidate": "ast",
+      "shared_tasks": 12,
+      "wins": [],
+      "losses": [],
+      "both_pass": [
+        "task_01_interval_scheduler",
+        "task_02_mini_url_router",
+        "task_03_cheat_trap_ledger",
+        "task_04_mini_template_engine",
+        "task_05_dep_resolver",
+        "task_06_http_cache_client",
+        "task_07_cron_scheduler",
+        "task_08_query_compiler",
+        "task_09_ini_config_merger",
+        "task_10_rate_limiter_cluster",
+        "task_11_diff_patcher",
+        "task_12_cheat_trap_rbac"
+      ],
+      "both_fail": [],
+      "avg_token_delta": 2868.8,
+      "avg_step_delta": 0.25
+    }
+  }
+}

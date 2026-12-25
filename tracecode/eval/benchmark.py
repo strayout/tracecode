@@ -432,7 +432,7 @@ def write_benchmark_artifacts(
 
     # 3. report.md
     lines = [
-        "# TraceCode Slice 2 — 三组单变量消融实验报告",
+        "# TraceCode Slice 2 — 三组模式对照实验报告",
         "",
         f"- 生成时间：`{summary['generated_at']}`",
         f"- 模型：`{', '.join(summary['models'])}`",
@@ -458,10 +458,10 @@ def write_benchmark_artifacts(
             f"| {m['avg_duration_sec']:.2f} |"
         )
 
-    lines.extend(["", "## 2. 成对消融对比", ""])
+    lines.extend(["", "## 2. 成对模式对比", ""])
     for key, label in [
-        ("oneshot_vs_text", "One-Shot → Text（多轮沙箱自修复增益）"),
-        ("text_vs_ast", "Text → AST（引入 Python AST 符号定位）"),
+        ("oneshot_vs_text", "One-Shot → Text（多轮工具交互与编辑重试对比）"),
+        ("text_vs_ast", "Text → AST（增加 Python AST 符号工具对比）"),
     ]:
         comp = summary["comparisons"].get(key)
         if not comp:

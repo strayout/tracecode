@@ -146,7 +146,7 @@ class WSL2DockerSandbox(SandboxBackend):
             raise FileNotFoundError(f"Source repo directory not found: {src}")
         prefix = sanitize_run_id(run_id)[:40]
         unique_id = f"{prefix}-{uuid.uuid4().hex[:8]}"
-        ws = f"/tmp/tracecode_ws/{unique_id}"
+        ws = f"/var/lib/tracecode_ws/{unique_id}"
         tar_bytes = _tar_directory_bytes(src)
         # Pre-register immediately so cleanup() removes partial state on failure.
         self._ws_path = ws

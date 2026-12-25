@@ -1,0 +1,22 @@
+{
+  "run_id": "task_04_mini_template_engine__ast",
+  "task_id": "task_04_mini_template_engine",
+  "mode": "ast",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "template_engine/evaluator.py",
+    "template_engine/filters.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 6,
+  "total_tokens": 26028,
+  "estimated_cost_cny": 0.448114,
+  "duration_sec": 77.431,
+  "failure_reason": "",
+  "visible_output": "....                                                                     [100%]\n4 passed in 0.05s",
+  "hidden_output": "..........                                                               [100%]\n10 passed in 0.09s"
+}

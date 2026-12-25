@@ -21,7 +21,7 @@ ToolRegistry (tracecode/tools/)
         │
         ▼
 WSL2DockerSandbox (tracecode/sandbox/docker_wsl.py)
-  • Disposable ext4 copy under /tmp/tracecode_ws/<run_id> (host repo never mounted)
+  • Disposable ext4 copy under /var/lib/tracecode_ws/<run_id> (host repo never mounted)
   • --network=none --memory 512m --cpus 1 --pids-limit 64 --read-only
   • --tmpfs /tmp:rw,nosuid,nodev,size=64m --security-opt=no-new-privileges
   • --cap-drop=ALL --user 1000:1000 + hard timeout container force-kill

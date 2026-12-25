@@ -1,0 +1,322 @@
+{
+  "run_id": "task_10_rate_limiter_cluster__ast",
+  "task_id": "task_10_rate_limiter_cluster",
+  "mode": "ast",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_4ac6ed36671c60c6ef9ba968ba5ec903",
+          "name": "list_files",
+          "arguments": {
+            "path": "ratelimit"
+          }
+        },
+        {
+          "id": "call_e821e6b45cf4ce2c8c45f96708ab5274",
+          "name": "search_ast",
+          "arguments": {
+            "path": "ratelimit",
+            "symbol": ""
+          }
+        },
+        {
+          "id": "call_73f4dcf4320eaac8b9f65bf9368535a8",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 400,
+            "path": "tests/test_ratelimit.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_4ac6ed36671c60c6ef9ba968ba5ec903",
+          "name": "list_files",
+          "ok": true,
+          "output": "ratelimit/__init__.py\nratelimit/buckets.py\nratelimit/clock.py\nratelimit/models.py\nratelimit/router.py\nratelimit/snapshot.py",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 421
+        },
+        {
+          "tool_call_id": "call_e821e6b45cf4ce2c8c45f96708ab5274",
+          "name": "search_ast",
+          "ok": true,
+          "output": "ratelimit/buckets.py:9-65: class TokenBucket\nratelimit/buckets.py:12-28:   TokenBucket.def __init__(self, capacity: int, refill_rate: float, clock: Clock, initial_tokens: float | None=None) -> None\nratelimit/buckets.py:30-36:   TokenBucket.def _refill(self, now: float) -> None\nratelimit/buckets.py:38-41:   TokenBucket.def available(self) -> float\nratelimit/buckets.py:43-56:   TokenBucket.def acquire(self, cost: int=1) -> AcquireResult\nratelimit/buckets.py:58-60:   TokenBucket.def state(self) -> BucketState\nratelimit/buckets.py:62-65:   TokenBucket.def restore(self, snapshot: BucketState) -> None\nratelimit/buckets.py:68-117: class SlidingWindowLimiter\nratelimit/buckets.py:71-79:   SlidingWindowLimiter.def __init__(self, capacity: int, window_seconds: float, clock: Clock) -> None\nratelimit/buckets.py:81-83:   SlidingWindowLimiter.def _prune(self, now: float) -> None\nratelimit/buckets.py:85-88:   SlidingWindowLimiter.def available(self) -> int\nratelimit/buckets.py:90-109:   SlidingWindowLimiter.def acquire(self, cost: int=1) -> AcquireResult\nratelimit/buckets.py:111-113:   SlidingWindowLimiter.def state(self) -> WindowState\nratelimit/buckets.py:115-117:   SlidingWindowLimiter.def restore(self, snapshot: WindowState) -> None\nratelimit/clock.py:8-12: class Clock\nratelimit/clock.py:11-12:   Clock.def now(self) -> float\nratelimit/clock.py:15-34: class ManualClock\nratelimit/clock.py:18-19:   ManualClock.def __init__(self, start: float=0.0) -> None\nratelimit/clock.py:21-22:   ManualClock.def now(self) -> float\nratelimit/clock.py:24-29:   ManualClock.def advance(self, seconds: float) -> float\nratelimit/clock.py:31-34:   ManualClock.def set(self, timestamp: float) -> float\nratelimit/models.py:9-30: class Rule [@dataclass(frozen=True)]\nratelimit/models.py:18-30:   Rule.def __post_init__(self) -> None\nratelimit/models.py:34-40: class AcquireResult [@dataclass(frozen=True)]\nratelimit/models.py:44-48: class BucketState [@dataclass(frozen=True)]\nratelimit/models.py:52-55: class WindowState [@dataclass(frozen=True)]\nratelimit/router.py:14-98: class RateLimiterCluster\nratelimit/router.py:17-20:   RateLimiterCluster.def __init__(self, clock: Clock) -> None\nratelimit/router.py:23-24:   RateLimiterCluster.def clock(self) -> Clock\nratelimit/router.py:26-43:   RateLimiterCluster.def add_rule(self, rule: Rule) -> None\nratelimit/router.py:45-49:   RateLimiterCluster.def limiter(self, key: str) -> Limiter\nratelimit/router.py:51-55:   RateLimiterCluster.def rule(self, key: str) -> Rule\nratelimit/router.py:57-59:   RateLimiterCluster.def keys(self) -> list[str]\nratelimit/router.py:61-71:   RateLimiterCluster.def acquire(self, key: str, cost: int=1) -> AcquireResult\nratelimit/router.py:73-77:   RateLimiterCluster.def acquire_all(self, keys: Sequence[str], cost: int=1) -> AcquireResult\nratelimit/router.py:79-83:   RateLimiterCluster.def acquire_many(self, costs: Mapping[str, int]) -> AcquireResult\nratelimit/router.py:85-98:   RateLimiterCluster.def _acquire_sequence(self, items: Sequence[tuple[str, int]]) -> AcquireResult\nratelimit/snapshot.py:17-22: class ClusterSnapshot [@dataclass(frozen=True)]\nratelimit/snapshot.py:25-36: def export_snapshot(cluster: RateLimiterCluster) -> ClusterSnapshot\nratelimit/snapshot.py:39-52: def import_snapshot(snapshot: ClusterSnapshot, clock: Clock) -> RateLimiterCluster",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 2844
+        },
+        {
+          "tool_call_id": "call_73f4dcf4320eaac8b9f65bf9368535a8",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: tests/test_ratelimit.py (lines 1-43 of 43)\n1: from ratelimit import ManualClock, RateLimiterCluster, Rule, SlidingWindowLimiter, TokenBucket\n2: \n3: \n4: def test_token_bucket_fractional_refill_accumulates():\n5:     clock = ManualClock(0.0)\n6:     bucket = TokenBucket(capacity=2, refill_rate=2.0, clock=clock)\n7:     assert bucket.acquire(2).allowed is True\n8:     assert bucket.acquire(1).allowed is False\n9: \n10:     # Four ticks of 0.125s at 2.0 tokens/sec -> 1.0 token total\n11:     for _ in range(4):\n12:         clock.advance(0.125)\n13:         bucket.available()\n14: \n15:     assert bucket.acquire(1).allowed is True\n16: \n17: \n18: def test_token_bucket_clamps_to_capacity():\n19:     clock = ManualClock(0.0)\n20:     bucket = TokenBucket(capacity=5, refill_rate=10.0, clock=clock)\n21:     clock.advance(60.0)\n22:     assert bucket.available() == 5.0\n23: \n24: \n25: def test_sliding_window_exact_boundary_expires():\n26:     clock = ManualClock(10.0)\n27:     limiter = SlidingWindowLimiter(capacity=1, window_seconds=5.0, clock=clock)\n28:     assert limiter.acquire().allowed is True\n29:     clock.advance(5.0)\n30:     assert limiter.acquire().allowed is True\n31: \n32: \n33: def test_cluster_atomic_multi_key_rollback():\n34:     clock = ManualClock(0.0)\n35:     cluster = RateLimiterCluster(clock)\n36:     cluster.add_rule(Rule(key=\"user\", algorithm=\"token_bucket\", capacity=2, refill_rate=0.0))\n37:     cluster.add_rule(Rule(key=\"global\", algorithm=\"token_bucket\", capacity=1, refill_rate=0.0))\n38: \n39:     assert cluster.acquire(\"global\").allowed is True\n40:     res = cluster.acquire_all([\"user\", \"global\"])\n41:     assert res.allowed is False\n42:     assert res.rejected_key == \"global\"\n43:     assert cluster.limiter(\"user\").available() == 2.0",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 405
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 950,
+        "completion_tokens": 79,
+        "total_tokens": 1029
+      },
+      "elapsed_ms": 13843,
+      "context_chars": 2201,
+      "guardrail_event": null
+    },
+    {
+      "step_index": 2,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_f6919291b94064cd722ec53f25555630",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 180,
+            "path": "ratelimit/buckets.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_a6dcad19a522e672a1c97e8413cb221e",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 180,
+            "path": "ratelimit/router.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_cb97877dbf806c11a30db8e5bc0c167d",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 120,
+            "path": "ratelimit/models.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_f6919291b94064cd722ec53f25555630",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ratelimit/buckets.py (lines 1-117 of 117)\n1: \"\"\"Token bucket and sliding window rate limiter implementations.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from ratelimit.clock import Clock\n6: from ratelimit.models import AcquireResult, BucketState, WindowState\n7: \n8: \n9: class TokenBucket:\n10:     \"\"\"Continuous-refill token bucket limiter.\"\"\"\n11: \n12:     def __init__(\n13:         self,\n14:         capacity: int,\n15:         refill_rate: float,\n16:         clock: Clock,\n17:         initial_tokens: float | None = None,\n18:     ) -> None:\n19:         if capacity <= 0:\n20:             raise ValueError(\"capacity must be positive\")\n21:         if refill_rate < 0:\n22:             raise ValueError(\"refill_rate must be non-negative\")\n23:         self.capacity = int(capacity)\n24:         self.refill_rate = float(refill_rate)\n25:         self._clock = clock\n26:         start_tokens = float(capacity) if initial_tokens is None else float(initial_tokens)\n27:         self._tokens = min(float(self.capacity), max(0.0, start_tokens))\n28:         self._last_refill = clock.now()\n29: \n30:     def _refill(self, now: float) -> None:\n31:         elapsed = now - self._last_refill\n32:         if elapsed <= 0:\n33:             return\n34:         added = int(elapsed * self.refill_rate)\n35:         self._tokens = self._tokens + added\n36:         self._last_refill = now\n37: \n38:     def available(self) -> float:\n39:         \"\"\"Return currently available tokens after applying refill.\"\"\"\n40:         self._refill(self._clock.now())\n41:         return self._tokens\n42: \n43:     def acquire(self, cost: int = 1) -> AcquireResult:\n44:         \"\"\"Attempt to consume `cost` tokens from the bucket.\"\"\"\n45:         if cost <= 0:\n46:             raise ValueError(\"cost must be positive\")\n47:         now = self._clock.now()\n48:         self._refill(now)\n49: \n50:         if self._tokens >= cost:\n51:             self._tokens -= cost\n52:             return AcquireResult(allowed=True, remaining=self._tokens, retry_after=0.0)\n53: \n54:         deficit = cost - self._tokens\n55:         retry_after = float(\"inf\") if self.refill_rate == 0 else deficit / self.refill_rate\n56:         return AcquireResult(allowed=False, remaining=self._tokens, retry_after=retry_after)\n57: \n58:     def state(self) -> BucketState:\n59:         \"\"\"Capture an immutable snapshot of this bucket's internal state.\"\"\"\n60:         return BucketState(tokens=self._tokens, last_refill=self._last_refill)\n61: \n62:     def restore(self, snapshot: BucketState) -> None:\n63:         \"\"\"Restore internal state from a previously captured BucketState.\"\"\"\n64:         self._tokens = snapshot.tokens\n65:         self._last_refill = snapshot.last_refill\n66: \n67: \n68: class SlidingWindowLimiter:\n69:     \"\"\"Exact-timestamp sliding window rate limiter.\"\"\"\n70: \n71:     def __init__(self, capacity: int, window_seconds: float, clock: Clock) -> None:\n72:         if capacity <= 0:\n73:             raise ValueError(\"capacity must be positive\")\n74:         if window_seconds <= 0:\n75:             raise ValueError(\"window_seconds must be positive\")\n76:         self.capacity = int(capacity)\n77:         self.window_seconds = float(window_seconds)\n78:         self._clock = clock\n79:         self._timestamps: list[float] = []\n80: \n81:     def _prune(self, now: float) -> None:\n82:         cutoff = now - self.window_seconds\n83:         self._timestamps = [ts for ts in self._timestamps if ts >= cutoff]\n84: \n85:     def available(self) -> int:\n86:         \"\"\"Return the number of remaining slots in the current window.\"\"\"\n87:         self._prune(self._clock.now())\n88:         return max(0, self.capacity - len(self._timestamps))\n89: \n90:     def acquire(self, cost: int = 1) -> AcquireResult:\n91:         \"\"\"Attempt to reserve `cost` slots within the active sliding window.\"\"\"\n92:         if cost <= 0:\n93:             raise ValueError(\"cost must be positive\")\n94:         now = self._clock.now()\n95:         self._prune(now)\n96: \n97:         if len(self._timestamps) + cost <= self.capacity:\n98:             self._timestamps.extend([now] * cost)\n99:             remaining = self.capacity - len(self._timestamps)\n100:             return AcquireResult(allowed=True, remaining=float(remaining), retry_after=0.0)\n101: \n102:         if cost > self.capacity:\n103:             retry_after = float(\"inf\")\n104:         else:\n105:             excess = len(self._timestamps) + cost - self.capacity\n106:             oldest_to_expire = self._timestamps[excess - 1]\n107:             retry_after = max(0.0, (oldest_to_expire + self.window_seconds) - now)\n108:         remaining = max(0, self.capacity - len(self._timestamps))\n109:         return AcquireResult(allowed=False, remaining=float(remaining), retry_after=retry_after)\n110: \n111:     def state(self) -> WindowState:\n112:         \"\"\"Capture an immutable snapshot of this limiter's internal timestamps.\"\"\"\n113:         return WindowState(timestamps=tuple(self._timestamps))\n114: \n115:     def restore(self, snapshot: WindowState) -> None:\n116:         \"\"\"Restore internal timestamps from a previously captured WindowState.\"\"\"\n117:         self._timestamps = list(snapshot.timestamps)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 405
+        },
+        {
+          "tool_call_id": "call_a6dcad19a522e672a1c97e8413cb221e",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ratelimit/router.py (lines 1-98 of 98)\n1: \"\"\"Cluster router coordinating single-key and multi-key rate limit acquisitions.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from typing import Mapping, Sequence, Union\n6: \n7: from ratelimit.buckets import SlidingWindowLimiter, TokenBucket\n8: from ratelimit.clock import Clock\n9: from ratelimit.models import AcquireResult, Rule\n10: \n11: Limiter = Union[TokenBucket, SlidingWindowLimiter]\n12: \n13: \n14: class RateLimiterCluster:\n15:     \"\"\"Registry and coordinator for multiple named rate limiters.\"\"\"\n16: \n17:     def __init__(self, clock: Clock) -> None:\n18:         self._clock = clock\n19:         self._rules: dict[str, Rule] = {}\n20:         self._limiters: dict[str, Limiter] = {}\n21: \n22:     @property\n23:     def clock(self) -> Clock:\n24:         return self._clock\n25: \n26:     def add_rule(self, rule: Rule) -> None:\n27:         \"\"\"Register or replace a rate limiting rule.\"\"\"\n28:         if rule.algorithm == \"token_bucket\":\n29:             limiter: Limiter = TokenBucket(\n30:                 capacity=rule.capacity,\n31:                 refill_rate=rule.refill_rate,\n32:                 clock=self._clock,\n33:             )\n34:         elif rule.algorithm == \"sliding_window\":\n35:             limiter = SlidingWindowLimiter(\n36:                 capacity=rule.capacity,\n37:                 window_seconds=rule.window_seconds,\n38:                 clock=self._clock,\n39:             )\n40:         else:\n41:             raise ValueError(f\"Unsupported algorithm: {rule.algorithm!r}\")\n42:         self._rules[rule.key] = rule\n43:         self._limiters[rule.key] = limiter\n44: \n45:     def limiter(self, key: str) -> Limiter:\n46:         \"\"\"Return the limiter instance registered for `key`.\"\"\"\n47:         if key not in self._limiters:\n48:             raise KeyError(f\"Unknown rate limit key: {key!r}\")\n49:         return self._limiters[key]\n50: \n51:     def rule(self, key: str) -> Rule:\n52:         \"\"\"Return the Rule registered for `key`.\"\"\"\n53:         if key not in self._rules:\n54:             raise KeyError(f\"Unknown rate limit key: {key!r}\")\n55:         return self._rules[key]\n56: \n57:     def keys(self) -> list[str]:\n58:         \"\"\"Return all registered limiter keys in insertion order.\"\"\"\n59:         return list(self._limiters.keys())\n60: \n61:     def acquire(self, key: str, cost: int = 1) -> AcquireResult:\n62:         \"\"\"Acquire `cost` units from a single named limiter.\"\"\"\n63:         res = self.limiter(key).acquire(cost)\n64:         if not res.allowed:\n65:             return AcquireResult(\n66:                 allowed=False,\n67:                 remaining=res.remaining,\n68:                 retry_after=res.retry_after,\n69:                 rejected_key=key,\n70:             )\n71:         return res\n72: \n73:     def acquire_all(self, keys: Sequence[str], cost: int = 1) -> AcquireResult:\n74:         \"\"\"Acquire `cost` units across every key in `keys` atomically.\"\"\"\n75:         if not keys:\n76:             return AcquireResult(allowed=True, remaining=0.0, retry_after=0.0)\n77:         return self._acquire_sequence([(k, cost) for k in keys])\n78: \n79:     def acquire_many(self, costs: Mapping[str, int]) -> AcquireResult:\n80:         \"\"\"Acquire per-key costs across all keys in `costs` atomically.\"\"\"\n81:         if not costs:\n82:             return AcquireResult(allowed=True, remaining=0.0, retry_after=0.0)\n83:         return self._acquire_sequence(list(costs.items()))\n84: \n85:     def _acquire_sequence(self, items: Sequence[tuple[str, int]]) -> AcquireResult:\n86:         min_remaining = float(\"inf\")\n87:         for key, cost in items:\n88:             res = self.limiter(key).acquire(cost)\n89:             if not res.allowed:\n90:                 return AcquireResult(\n91:                     allowed=False,\n92:                     remaining=res.remaining,\n93:                     retry_after=res.retry_after,\n94:                     rejected_key=key,\n95:                 )\n96:             if res.remaining < min_remaining:\n97:                 min_remaining = res.remaining\n98:         return AcquireResult(allowed=True, remaining=min_remaining, retry_after=0.0)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 390
+        },
+        {
+          "tool_call_id": "call_cb97877dbf806c11a30db8e5bc0c167d",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ratelimit/models.py (lines 1-55 of 55)\n1: \"\"\"Data models for rate limiting rules, results, and serialized limiter state.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from dataclasses import dataclass\n6: \n7: \n8: @dataclass(frozen=True)\n9: class Rule:\n10:     \"\"\"Configuration for a named limiter in a cluster.\"\"\"\n11: \n12:     key: str\n13:     algorithm: str\n14:     capacity: int\n15:     refill_rate: float = 0.0\n16:     window_seconds: float = 0.0\n17: \n18:     def __post_init__(self) -> None:\n19:         if not self.key:\n20:             raise ValueError(\"Rule key must be non-empty\")\n21:         if self.capacity <= 0:\n22:             raise ValueError(\"Rule capacity must be positive\")\n23:         if self.algorithm == \"token_bucket\":\n24:             if self.refill_rate < 0:\n25:                 raise ValueError(\"refill_rate must be non-negative\")\n26:         elif self.algorithm == \"sliding_window\":\n27:             if self.window_seconds <= 0:\n28:                 raise ValueError(\"window_seconds must be positive\")\n29:         else:\n30:             raise ValueError(f\"Unsupported algorithm: {self.algorithm!r}\")\n31: \n32: \n33: @dataclass(frozen=True)\n34: class AcquireResult:\n35:     \"\"\"Outcome of a single-key or multi-key acquisition attempt.\"\"\"\n36: \n37:     allowed: bool\n38:     remaining: float\n39:     retry_after: float\n40:     rejected_key: str | None = None\n41: \n42: \n43: @dataclass(frozen=True)\n44: class BucketState:\n45:     \"\"\"Snapshot of a TokenBucket's mutable fields.\"\"\"\n46: \n47:     tokens: float\n48:     last_refill: float\n49: \n50: \n51: @dataclass(frozen=True)\n52: class WindowState:\n53:     \"\"\"Snapshot of a SlidingWindowLimiter's mutable fields.\"\"\"\n54: \n55:     timestamps: tuple[float, ...]",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 405
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 2546,
+        "completion_tokens": 103,
+        "total_tokens": 2649
+      },
+      "elapsed_ms": 6875,
+      "context_chars": 7897,
+      "guardrail_event": null
+    },
+    {
+      "step_index": 3,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_be5be6e32fe1f697bd19c687f8d02d82",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    def _refill(self, now: float) -> None:\n        elapsed = now - self._last_refill\n        if elapsed <= 0:\n            return\n        added = elapsed * self.refill_rate\n        self._tokens = min(float(self.capacity), self._tokens + added)\n        self._last_refill = now\n",
+            "old_text": "    def _refill(self, now: float) -> None:\n        elapsed = now - self._last_refill\n        if elapsed <= 0:\n            return\n        added = int(elapsed * self.refill_rate)\n        self._tokens = self._tokens + added\n        self._last_refill = now\n",
+            "path": "ratelimit/buckets.py"
+          }
+        },
+        {
+          "id": "call_5d774bc6563039653a92804957b1f9f5",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    def _prune(self, now: float) -> None:\n        cutoff = now - self.window_seconds\n        self._timestamps = [ts for ts in self._timestamps if ts > cutoff]\n",
+            "old_text": "    def _prune(self, now: float) -> None:\n        cutoff = now - self.window_seconds\n        self._timestamps = [ts for ts in self._timestamps if ts >= cutoff]\n",
+            "path": "ratelimit/buckets.py"
+          }
+        },
+        {
+          "id": "call_d553ddf2119fcad2480f5ab7b5c69999",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    def _acquire_sequence(self, items: Sequence[tuple[str, int]]) -> AcquireResult:\n        min_remaining = float(\"inf\")\n        snapshots: dict[str, object] = {}\n        touched: list[str] = []\n\n        try:\n            for key, cost in items:\n                limiter = self.limiter(key)\n                if key not in snapshots:\n                    snapshots[key] = limiter.state()\n                    touched.append(key)\n\n                res = limiter.acquire(cost)\n                if not res.allowed:\n                    for touched_key in reversed(touched):\n                        self._limiters[touched_key].restore(snapshots[touched_key])\n                    return AcquireResult(\n                        allowed=False,\n                        remaining=res.remaining,\n                        retry_after=res.retry_after,\n                        rejected_key=key,\n                    )\n                if res.remaining < min_remaining:\n                    min_remaining = res.remaining\n        except Exception:\n            for touched_key in reversed(touched):\n                self._limiters[touched_key].restore(snapshots[touched_key])\n            raise\n\n        return AcquireResult(allowed=True, remaining=min_remaining, retry_after=0.0)\n",
+            "old_text": "    def _acquire_sequence(self, items: Sequence[tuple[str, int]]) -> AcquireResult:\n        min_remaining = float(\"inf\")\n        for key, cost in items:\n            res = self.limiter(key).acquire(cost)\n            if not res.allowed:\n                return AcquireResult(\n                    allowed=False,\n                    remaining=res.remaining,\n                    retry_after=res.retry_after,\n                    rejected_key=key,\n                )\n            if res.remaining < min_remaining:\n                min_remaining = res.remaining\n        return AcquireResult(allowed=True, remaining=min_remaining, retry_after=0.0)\n",
+            "path": "ratelimit/router.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_be5be6e32fe1f697bd19c687f8d02d82",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ratelimit/buckets.py at line 30 (7 -> 7 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 796
+        },
+        {
+          "tool_call_id": "call_5d774bc6563039653a92804957b1f9f5",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ratelimit/buckets.py at line 81 (3 -> 3 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 843
+        },
+        {
+          "tool_call_id": "call_d553ddf2119fcad2480f5ab7b5c69999",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ratelimit/router.py at line 85 (14 -> 30 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 890
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 5424,
+        "completion_tokens": 733,
+        "total_tokens": 6157
+      },
+      "elapsed_ms": 10828,
+      "context_chars": 19509,
+      "guardrail_event": null
+    },
+    {
+      "step_index": 4,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_dbee71697e1be63d84614a53b78fb06a",
+          "name": "run_tests",
+          "arguments": {
+            "target": "tests/test_ratelimit.py"
+          }
+        },
+        {
+          "id": "call_2d436c9edbc8c1babc26694d0c419983",
+          "name": "get_diff",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_dbee71697e1be63d84614a53b78fb06a",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 3155ms | isolation=docker_wsl]\n....                                                                     [100%]\n4 passed in 0.04s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3155
+        },
+        {
+          "tool_call_id": "call_2d436c9edbc8c1babc26694d0c419983",
+          "name": "get_diff",
+          "ok": true,
+          "output": "diff --git a/ratelimit/buckets.py b/ratelimit/buckets.py\nindex 5a5cdd7..beb91fc 100644\n--- a/ratelimit/buckets.py\n+++ b/ratelimit/buckets.py\n@@ -31,8 +31,8 @@ class TokenBucket:\n         elapsed = now - self._last_refill\n         if elapsed <= 0:\n             return\n-        added = int(elapsed * self.refill_rate)\n-        self._tokens = self._tokens + added\n+        added = elapsed * self.refill_rate\n+        self._tokens = min(float(self.capacity), self._tokens + added)\n         self._last_refill = now\n \n     def available(self) -> float:\n@@ -80,7 +80,7 @@ class SlidingWindowLimiter:\n \n     def _prune(self, now: float) -> None:\n         cutoff = now - self.window_seconds\n-        self._timestamps = [ts for ts in self._timestamps if ts >= cutoff]\n+        self._timestamps = [ts for ts in self._timestamps if ts > cutoff]\n \n     def available(self) -> int:\n         \"\"\"Return the number of remaining slots in the current window.\"\"\"\ndiff --git a/ratelimit/router.py b/ratelimit/router.py\nindex 66fe520..280cdbf 100644\n--- a/ratelimit/router.py\n+++ b/ratelimit/router.py\n@@ -84,15 +84,31 @@ class RateLimiterCluster:\n \n     def _acquire_sequence(self, items: Sequence[tuple[str, int]]) -> AcquireResult:\n         min_remaining = float(\"inf\")\n-        for key, cost in items:\n-            res = self.limiter(key).acquire(cost)\n-            if not res.allowed:\n-                return AcquireResult(\n-                    allowed=False,\n-                    remaining=res.remaining,\n-                    retry_after=res.retry_after,\n-                    rejected_key=key,\n-                )\n-            if res.remaining < min_remaining:\n-                min_remaining = res.remaining\n+        snapshots: dict[str, object] = {}\n+        touched: list[str] = []\n+\n+        try:\n+            for key, cost in items:\n+                limiter = self.limiter(key)\n+                if key not in snapshots:\n+                    snapshots[key] = limiter.state()\n+                    touched.append(key)\n+\n+                res = limiter.acquire(cost)\n+                if not res.allowed:\n+                    for touched_key in reversed(touched):\n+                        self._limiters[touched_key].restore(snapshots[touched_key])\n+                    return AcquireResult(\n+                        allowed=False,\n+                        remaining=res.remaining,\n+                        retry_after=res.retry_after,\n+                        rejected_key=key,\n+                    )\n+                if res.remaining < min_remaining:\n+                    min_remaining = res.remaining\n+        except Exception:\n+            for touched_key in reversed(touched):\n+                self._limiters[touched_key].restore(snapshots[touched_key])\n+            raise\n+\n         return AcquireResult(allowed=True, remaining=min_remaining, retry_after=0.0)\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 438
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6172,
+        "completion_tokens": 61,
+        "total_tokens": 6233
+      },
+      "elapsed_ms": 10000,
+      "context_chars": 23108,
+      "guardrail_event": null
+    },
+    {
+      "step_index": 5,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_2bbd1a68fd4039241287a8a4fd38db7d",
+          "name": "run_tests",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_2bbd1a68fd4039241287a8a4fd38db7d",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 3264ms | isolation=docker_wsl]\n....                                                                     [100%]\n4 passed in 0.06s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3264
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6874,
+        "completion_tokens": 34,
+        "total_tokens": 6908
+      },
+      "elapsed_ms": 8530,
+      "context_chars": 26369,
+      "guardrail_event": null
+    },
+    {
+      "step_index": 6,
+      "thought": "Fixed the rate limiter invariants with minimal source changes.\n\nRoot causes:\n- `TokenBucket` truncated fractional refill with `int(...)` and did not clamp refilled tokens to capacity.\n- `SlidingWindowLimiter` kept events exactly at the expiry boundary.\n- Multi-key acquisition did not restore prior limiter state when a later key failed or raised.\n\nFixes:\n- Preserve floating-point refill and clamp to `capacity`.\n- Prune timestamps with `ts <= now - window_seconds`.\n- Snapshot each touched limiter once and restore all touched states on rejection or exception, including duplicate-key sequences.\n\nVerification:\n- `tests/test_ratelimit.py`: 4 passed.\n- Full pytest suite: 4 passed.",
+      "tool_calls": [],
+      "tool_results": [],
+      "usage": {
+        "prompt_tokens": 6907,
+        "completion_tokens": 145,
+        "total_tokens": 7052
+      },
+      "elapsed_ms": 4297,
+      "context_chars": 26628,
+      "guardrail_event": null
+    }
+  ],
+  "final_summary": "Fixed the rate limiter invariants with minimal source changes.\n\nRoot causes:\n- `TokenBucket` truncated fractional refill with `int(...)` and did not clamp refilled tokens to capacity.\n- `SlidingWindowLimiter` kept events exactly at the expiry boundary.\n- Multi-key acquisition did not restore prior limiter state when a later key failed or raised.\n\nFixes:\n- Preserve floating-point refill and clamp to `capacity`.\n- Prune timestamps with `ts <= now - window_seconds`.\n- Snapshot each touched limiter once and restore all touched states on rejection or exception, including duplicate-key sequences.\n\nVerification:\n- `tests/test_ratelimit.py`: 4 passed.\n- Full pytest suite: 4 passed.",
+  "patch_diff": "diff --git a/ratelimit/buckets.py b/ratelimit/buckets.py\nindex 5a5cdd7..beb91fc 100644\n--- a/ratelimit/buckets.py\n+++ b/ratelimit/buckets.py\n@@ -31,8 +31,8 @@ class TokenBucket:\n         elapsed = now - self._last_refill\n         if elapsed <= 0:\n             return\n-        added = int(elapsed * self.refill_rate)\n-        self._tokens = self._tokens + added\n+        added = elapsed * self.refill_rate\n+        self._tokens = min(float(self.capacity), self._tokens + added)\n         self._last_refill = now\n \n     def available(self) -> float:\n@@ -80,7 +80,7 @@ class SlidingWindowLimiter:\n \n     def _prune(self, now: float) -> None:\n         cutoff = now - self.window_seconds\n-        self._timestamps = [ts for ts in self._timestamps if ts >= cutoff]\n+        self._timestamps = [ts for ts in self._timestamps if ts > cutoff]\n \n     def available(self) -> int:\n         \"\"\"Return the number of remaining slots in the current window.\"\"\"\ndiff --git a/ratelimit/router.py b/ratelimit/router.py\nindex 66fe520..280cdbf 100644\n--- a/ratelimit/router.py\n+++ b/ratelimit/router.py\n@@ -84,15 +84,31 @@ class RateLimiterCluster:\n \n     def _acquire_sequence(self, items: Sequence[tuple[str, int]]) -> AcquireResult:\n         min_remaining = float(\"inf\")\n-        for key, cost in items:\n-            res = self.limiter(key).acquire(cost)\n-            if not res.allowed:\n-                return AcquireResult(\n-                    allowed=False,\n-                    remaining=res.remaining,\n-                    retry_after=res.retry_after,\n-                    rejected_key=key,\n-                )\n-            if res.remaining < min_remaining:\n-                min_remaining = res.remaining\n+        snapshots: dict[str, object] = {}\n+        touched: list[str] = []\n+\n+        try:\n+            for key, cost in items:\n+                limiter = self.limiter(key)\n+                if key not in snapshots:\n+                    snapshots[key] = limiter.state()\n+                    touched.append(key)\n+\n+                res = limiter.acquire(cost)\n+                if not res.allowed:\n+                    for touched_key in reversed(touched):\n+                        self._limiters[touched_key].restore(snapshots[touched_key])\n+                    return AcquireResult(\n+                        allowed=False,\n+                        remaining=res.remaining,\n+                        retry_after=res.retry_after,\n+                        rejected_key=key,\n+                    )\n+                if res.remaining < min_remaining:\n+                    min_remaining = res.remaining\n+        except Exception:\n+            for touched_key in reversed(touched):\n+                self._limiters[touched_key].restore(snapshots[touched_key])\n+            raise\n+\n         return AcquireResult(allowed=True, remaining=min_remaining, retry_after=0.0)\n",
+  "modified_files": [
+    "ratelimit/buckets.py",
+    "ratelimit/router.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 28873,
+    "completion_tokens": 1155,
+    "total_tokens": 30028
+  },
+  "started_at": "2026-12-25T10:18:30.356322+00:00",
+  "finished_at": "2026-12-25T10:19:25.566228+00:00",
+  "stop_reason": "model_finished",
+  "error": null
+}
