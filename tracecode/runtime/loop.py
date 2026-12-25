@@ -286,7 +286,7 @@ class AgentRuntime:
                             tool_call=tc,
                             reason=f"Sensitive tool '{tc.name}' requests write permission on {tc.arguments.get('path', '')}.",
                         )
-                        self._emit(event_callback, "approval_requested", req.model_dump())
+                        # Let approval_callback emit approval_requested strictly AFTER entering waiting state.
                         decision = approval_callback(req)
                         trace.status = RunStatus.RUNNING
                         if not decision.approved:

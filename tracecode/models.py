@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
@@ -74,6 +75,7 @@ class StepRecord(BaseModel):
 
 
 class ApprovalRequest(BaseModel):
+    approval_id: str = Field(default_factory=lambda: uuid.uuid4().hex[:12])
     run_id: str
     step_index: int
     tool_call: ToolCall

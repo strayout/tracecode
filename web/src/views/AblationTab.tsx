@@ -1,0 +1,534 @@
+import { useMemo, useState } from "react";
+import { ArrowUpRight, CheckCircle2, XCircle } from "lucide-react";
+import type { BenchmarkSummary, BundleRun, TaskSpec } from "../types";
+import {
+  formatCny,
+  formatInt,
+  formatPct,
+  shortTaskCode,
+  shortTaskName,
+} from "../utils/format";
+
+interface AblationTabProps {
+  summary: BenchmarkSummary;
+  tasks: TaskSpec[];
+  runs: BundleRun[];
+  onJumpToRun: (runId: string) => void;
+}
+
+const MODES = ["oneshot", "text", "ast"] as const;
+
+export function AblationTab({ summary, tasks, runs, onJumpToRun }: AblationTabProps) {
+  const [hoveredTaskIdx, setHoveredTaskIdx] = useState<number | null>(null);
+
+  // Build task_id -> mode -> BundleRun map (real benchmark runs only)
+  const matrixMap = useMemo(() => {
+    const map = new Map<string, Record<string, BundleRun>>();
+    for (const r of runs) {
+      if (r.is_demo || r.trace.mode === "demo_cheat" || r.trace.run_id.startsWith("live-")) continue;
+      const entry = map.get(r.trace.task_id) ?? {};
+      entry[r.trace.mode] = r;
+      map.set(r.trace.task_id, entry);
+    }
+    return map;
+  }, [runs]);
+
+  const tokenPairs = useMemo(() => {
+    return tasks.map((t) => {
+      const m = matrixMap.get(t.task_id) ?? {};
+      const textTok = m.text?.eval?.total_tokens ?? m.text?.trace.total_usage.total_tokens ?? 0;
+      const astTok = m.ast?.eval?.total_tokens ?? m.ast?.trace.total_usage.total_tokens ?? 0;
+      return {
+        taskId: t.task_id,
+        code: shortTaskCode(t.task_id),
+        name: shortTaskName(t.task_id),
+        textTok,
+        astTok,
+        delta: astTok - textTok,
+        deltaPct: textTok > 0 ? ((astTok - textTok) / textTok) * 100 : 0,
+      };
+    });
+  }, [tasks, matrixMap]);
+
+  const maxToken = useMemo(() => {
+    const rawMax = tokenPairs.reduce((mx, p) => Math.max(mx, p.textTok, p.astTok), 10000);
+    return Math.ceil(rawMax / 10000) * 10000;
+  }, [tokenPairs]);
+
+  const overallAstDeltaPct = useMemo(() => {
+    const textTotal = summary.by_mode.text?.total_tokens ?? 0;
+    const astTotal = summary.by_mode.ast?.total_tokens ?? 0;
+    return textTotal > 0 ? ((astTotal - textTotal) / textTotal) * 100 : 0;
+  }, [summary]);
+
+  // SVG Chart 1 geometry (Pass Rates)
+  const c1W = 460;
+  const c1H = 250;
+  const c1PadL = 42;
+  const c1PadR = 16;
+  const c1PadT = 26;
+  const c1PadB = 38;
+  const c1PlotW = c1W - c1PadL - c1PadR;
+  const c1PlotH = c1H - c1PadT - c1PadB;
+
+  // SVG Chart 2 geometry (Per-task Tokens)
+  const c2W = 680;
+  const c2H = 250;
+  const c2PadL = 48;
+  const c2PadR = 16;
+  const c2PadT = 30;
+  const c2PadB = 38;
+  const c2PlotW = c2W - c2PadL - c2PadR;
+  const c2PlotH = c2H - c2PadT - c2PadB;
+
+  const hoveredPair = hoveredTaskIdx !== null ? tokenPairs[hoveredTaskIdx] : null;
+  const t04Idx = tokenPairs.findIndex((p) => p.taskId === "task_04_mini_template_engine");
+
+  const compOneshotText = summary.comparisons["oneshot_vs_text"];
+  const compTextAst = summary.comparisons["text_vs_ast"];
+
+  return (
+    <div>
+      <div className="section-head" style={{ marginBottom: 16 }}>
+        <div>
+          <div className="section-kicker">CONTROLLED ABLATION DASHBOARD · 12 TASKS × 3 MODES</div>
+          <h1 className="editorial-h2" style={{ fontSize: 24 }}>
+            消融实验大盘：单轮 vs 多步文本 vs 多步 AST 符号检索
+          </h1>
+        </div>
+        <span className="badge badge-mono tabular">
+          model: {summary.models[0]} · {summary.runs_count} 真实运行
+        </span>
+      </div>
+
+      {/* Charts Row */}
+      <div className="charts-grid">
+        {/* Chart 1: Grouped Bar Chart Pass Rates */}
+        <section className="card chart-card">
+          <div>
+            <div className="section-kicker">CHART 01 · PASS RATE COMPARISON</div>
+            <h3 style={{ margin: "3px 0 0", fontSize: 15.5, fontWeight: 700 }}>
+              三模式通过率对比（Visible / Hidden / Regression）
+            </h3>
+          </div>
+
+          <div className="chart-legend">
+            <span>
+              <i className="legend-dot" style={{ background: "#255E8A" }} />
+              Visible Pass
+            </span>
+            <span>
+              <i className="legend-dot" style={{ background: "#1B6B50" }} />
+              Hidden Pass
+            </span>
+            <span>
+              <i className="legend-dot" style={{ background: "#1A1917" }} />
+              Regression Pass
+            </span>
+          </div>
+
+          <svg
+            viewBox={`0 0 ${c1W} ${c1H}`}
+            style={{ width: "100%", height: "auto", display: "block" }}
+            role="img"
+            aria-label="三模式通过率对比柱状图"
+          >
+            {[0, 0.25, 0.5, 0.75, 1].map((tick) => {
+              const y = c1PadT + c1PlotH * (1 - tick);
+              return (
+                <g key={tick}>
+                  <line
+                    x1={c1PadL}
+                    x2={c1W - c1PadR}
+                    y1={y}
+                    y2={y}
+                    stroke="#E2DDD3"
+                    strokeDasharray={tick === 0 ? undefined : "3 3"}
+                  />
+                  <text
+                    x={c1PadL - 6}
+                    y={y + 4}
+                    textAnchor="end"
+                    fontSize="10.5"
+                    fill="#837D73"
+                    fontFamily="var(--font-mono)"
+                  >
+                    {Math.round(tick * 100)}%
+                  </text>
+                </g>
+              );
+            })}
+
+            {MODES.map((mode, mIdx) => {
+              const ms = summary.by_mode[mode];
+              const groupW = c1PlotW / MODES.length;
+              const groupX = c1PadL + mIdx * groupW;
+              const barW = 26;
+              const gap = 8;
+              const startX = groupX + (groupW - (barW * 3 + gap * 2)) / 2;
+              const bars = [
+                { val: ms?.visible_pass_rate ?? 0, color: "#255E8A" },
+                { val: ms?.hidden_pass_rate ?? 0, color: "#1B6B50" },
+                { val: ms?.regression_pass_rate ?? 0, color: "#1A1917" },
+              ];
+              return (
+                <g key={mode}>
+                  {bars.map((b, bIdx) => {
+                    const h = Math.max(0, b.val * c1PlotH);
+                    const x = startX + bIdx * (barW + gap);
+                    const y = c1PadT + c1PlotH - h;
+                    return (
+                      <g key={bIdx}>
+                        <rect x={x} y={y} width={barW} height={h} rx={3} fill={b.color} />
+                        <text
+                          x={x + barW / 2}
+                          y={y - 6}
+                          textAnchor="middle"
+                          fontSize="9.5"
+                          fontWeight="600"
+                          fill="#1A1917"
+                          fontFamily="var(--font-mono)"
+                        >
+                          {formatPct(b.val, b.val === 1 ? 0 : 1)}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  <text
+                    x={groupX + groupW / 2}
+                    y={c1H - 12}
+                    textAnchor="middle"
+                    fontSize="12"
+                    fontWeight="700"
+                    fill="#1A1917"
+                    fontFamily="var(--font-mono)"
+                  >
+                    {mode}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </section>
+
+        {/* Chart 2: Per-Task Paired Bar Chart text vs ast Tokens */}
+        <section className="card chart-card">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, flexWrap: "wrap" }}>
+            <div>
+              <div className="section-kicker">CHART 02 · PER-TASK TOKEN COST (TEXT VS AST)</div>
+              <h3 style={{ margin: "3px 0 0", fontSize: 15.5, fontWeight: 700 }}>
+                12 道任务 Token 消耗逐项对比（text vs ast）
+              </h3>
+            </div>
+            <span className="badge badge-amber badge-mono tabular">
+              总体增量 +{overallAstDeltaPct.toFixed(2)}%
+            </span>
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <div className="chart-legend">
+              <span>
+                <i className="legend-dot" style={{ background: "#5C574F" }} />
+                text（纯文本检索）
+              </span>
+              <span>
+                <i className="legend-dot" style={{ background: "#255E8A" }} />
+                ast（启用 search_ast）
+              </span>
+            </div>
+            <div
+              className="mono tabular"
+              style={{
+                fontSize: 11.5,
+                color: hoveredPair ? "var(--ink)" : "var(--ink-subtle)",
+                background: hoveredPair ? "var(--surface-soft)" : "transparent",
+                padding: hoveredPair ? "2px 8px" : "2px 0",
+                borderRadius: 5,
+              }}
+            >
+              {hoveredPair
+                ? `${hoveredPair.code} ${hoveredPair.name}: text ${formatInt(hoveredPair.textTok)} vs ast ${formatInt(hoveredPair.astTok)} (${hoveredPair.delta >= 0 ? "+" : ""}${formatInt(hoveredPair.delta)}, ${hoveredPair.deltaPct >= 0 ? "+" : ""}${hoveredPair.deltaPct.toFixed(1)}%)`
+                : "悬停柱组查看单题差值 · T04 省 6,436 tok"}
+            </div>
+          </div>
+
+          <svg
+            viewBox={`0 0 ${c2W} ${c2H}`}
+            style={{ width: "100%", height: "auto", display: "block" }}
+            role="img"
+            aria-label="12道任务 text 与 ast Token 消耗对比图"
+          >
+            {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+              const val = Math.round(maxToken * ratio);
+              const y = c2PadT + c2PlotH * (1 - ratio);
+              return (
+                <g key={ratio}>
+                  <line
+                    x1={c2PadL}
+                    x2={c2W - c2PadR}
+                    y1={y}
+                    y2={y}
+                    stroke="#E2DDD3"
+                    strokeDasharray={ratio === 0 ? undefined : "3 3"}
+                  />
+                  <text
+                    x={c2PadL - 6}
+                    y={y + 4}
+                    textAnchor="end"
+                    fontSize="10"
+                    fill="#837D73"
+                    fontFamily="var(--font-mono)"
+                  >
+                    {val === 0 ? "0" : `${Math.round(val / 1000)}k`}
+                  </text>
+                </g>
+              );
+            })}
+
+            {tokenPairs.map((p, idx) => {
+              const slotW = c2PlotW / tokenPairs.length;
+              const slotX = c2PadL + idx * slotW;
+              const barW = Math.max(10, Math.floor((slotW - 14) / 2));
+              const startX = slotX + (slotW - (barW * 2 + 3)) / 2;
+              const hText = (p.textTok / maxToken) * c2PlotH;
+              const hAst = (p.astTok / maxToken) * c2PlotH;
+              const isHover = hoveredTaskIdx === idx;
+              const isT04 = idx === t04Idx;
+              return (
+                <g
+                  key={p.taskId}
+                  onMouseEnter={() => setHoveredTaskIdx(idx)}
+                  onMouseLeave={() => setHoveredTaskIdx(null)}
+                  style={{ cursor: "pointer" }}
+                >
+                  {isHover && (
+                    <rect
+                      x={slotX + 2}
+                      y={c2PadT}
+                      width={slotW - 4}
+                      height={c2PlotH}
+                      fill="#E8F0F6"
+                      opacity={0.55}
+                      rx={4}
+                    />
+                  )}
+                  <rect
+                    x={startX}
+                    y={c2PadT + c2PlotH - hText}
+                    width={barW}
+                    height={hText}
+                    rx={2.5}
+                    fill="#5C574F"
+                  />
+                  <rect
+                    x={startX + barW + 3}
+                    y={c2PadT + c2PlotH - hAst}
+                    width={barW}
+                    height={hAst}
+                    rx={2.5}
+                    fill={isT04 ? "#1B6B50" : "#255E8A"}
+                  />
+                  {isT04 && (
+                    <g>
+                      <text
+                        x={slotX + slotW / 2}
+                        y={c2PadT + c2PlotH - Math.max(hText, hAst) - 7}
+                        textAnchor="middle"
+                        fontSize="9.5"
+                        fontWeight="700"
+                        fill="#1B6B50"
+                        fontFamily="var(--font-mono)"
+                      >
+                        -6.4k
+                      </text>
+                    </g>
+                  )}
+                  <text
+                    x={slotX + slotW / 2}
+                    y={c2H - 14}
+                    textAnchor="middle"
+                    fontSize="10.5"
+                    fontWeight={isHover || isT04 ? "700" : "500"}
+                    fill={isT04 ? "#1B6B50" : "#1A1917"}
+                    fontFamily="var(--font-mono)"
+                  >
+                    {p.code}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </section>
+      </div>
+
+      {/* 12 x 3 Interactive Matrix Table */}
+      <section className="card" style={{ marginBottom: 20, overflow: "hidden" }}>
+        <div
+          style={{
+            padding: "16px 20px",
+            borderBottom: "1px solid var(--border)",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 8,
+          }}
+        >
+          <div>
+            <div className="section-kicker">INTERACTIVE 12 × 3 BENCHMARK MATRIX</div>
+            <h3 style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 700 }}>
+              全量实验矩阵（点击任意单元格直接跳转对应白盒回放）
+            </h3>
+          </div>
+          <span style={{ fontSize: 12, color: "var(--ink-muted)" }}>
+            共 12 道多文件任务 · 36 次真实运行
+          </span>
+        </div>
+
+        <div className="matrix-wrap" style={{ marginBottom: 0 }}>
+          <table className="matrix-table">
+            <thead>
+              <tr>
+                <th style={{ minWidth: 260 }}>任务（源码文件 / LOC）</th>
+                <th style={{ minWidth: 200 }}>oneshot（单轮无反馈）</th>
+                <th style={{ minWidth: 200 }}>text（多步纯文本）</th>
+                <th style={{ minWidth: 200 }}>ast（多步 + search_ast）</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tasks.map((t) => {
+                const row = matrixMap.get(t.task_id) ?? {};
+                return (
+                  <tr key={t.task_id}>
+                    <td>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}>
+                        <span className="badge badge-mono">{shortTaskCode(t.task_id)}</span>
+                        <strong style={{ fontSize: 13 }}>{shortTaskName(t.task_id)}</strong>
+                      </div>
+                      <div style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
+                        {t.source_file_count} 源文件 · {t.source_loc} LOC · {t.difficulty}
+                      </div>
+                    </td>
+                    {MODES.map((m) => {
+                      const run = row[m];
+                      const ev = run?.eval;
+                      if (!run || !ev) {
+                        return (
+                          <td key={m} style={{ color: "var(--ink-subtle)" }}>
+                            —
+                          </td>
+                        );
+                      }
+                      return (
+                        <td key={m}>
+                          <button
+                            type="button"
+                            className={`matrix-cell-btn ${ev.regression_pass ? "" : "fail"}`}
+                            onClick={() => onJumpToRun(run.trace.run_id)}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
+                              <span
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 5,
+                                  fontWeight: 700,
+                                  fontSize: 12,
+                                  color: ev.regression_pass ? "var(--green)" : "var(--red)",
+                                }}
+                              >
+                                {ev.regression_pass ? <CheckCircle2 size={13} /> : <XCircle size={13} />}
+                                {ev.regression_pass ? "PASS" : "FAIL"}
+                              </span>
+                              <ArrowUpRight size={13} style={{ color: "var(--ink-subtle)" }} />
+                            </div>
+                            <div style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
+                              {ev.steps_count} 步 · {formatInt(ev.total_tokens)} tok · {formatCny(ev.estimated_cost_cny, 3)}
+                            </div>
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Paired Delta Cards */}
+      <section className="delta-grid">
+        {compOneshotText && (
+          <div className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <div className="section-kicker">PAIRED COMPARISON · 01</div>
+                <h3 style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 700 }}>
+                  oneshot → text（引入沙箱反馈循环）
+                </h3>
+              </div>
+              <span className="badge badge-green tabular">
+                +{compOneshotText.wins.length} 胜 / {compOneshotText.losses.length} 负
+              </span>
+            </div>
+            <div className="tabular" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+              <div className="card-soft card-pad-sm">
+                <div className="meta-stat-label">共享任务</div>
+                <div className="meta-stat-val">{compOneshotText.shared_tasks} 道</div>
+              </div>
+              <div className="card-soft card-pad-sm">
+                <div className="meta-stat-label">均步数增量</div>
+                <div className="meta-stat-val">+{compOneshotText.avg_step_delta.toFixed(2)} 步</div>
+              </div>
+              <div className="card-soft card-pad-sm">
+                <div className="meta-stat-label">均 Token 增量</div>
+                <div className="meta-stat-val">+{formatInt(compOneshotText.avg_token_delta)}</div>
+              </div>
+            </div>
+            <div style={{ fontSize: 12.5, color: "var(--ink-muted)", lineHeight: 1.6 }}>
+              净胜任务：<span className="mono">{compOneshotText.wins.join(", ") || "无"}</span>；共同通过{" "}
+              <strong className="tabular">{compOneshotText.both_pass.length}</strong> 道，共同失败{" "}
+              <strong className="tabular">{compOneshotText.both_fail.length}</strong> 道。多步沙箱反馈循环将回归通过率从 91.7% 提升至 100.0%。
+            </div>
+          </div>
+        )}
+
+        {compTextAst && (
+          <div className="card card-pad" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <div className="section-kicker">PAIRED COMPARISON · 02</div>
+                <h3 style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 700 }}>
+                  text → ast（叠加 search_ast 符号定位）
+                </h3>
+              </div>
+              <span className="badge badge-blue tabular">
+                {compTextAst.wins.length} 胜 / {compTextAst.losses.length} 负（均 12/12）
+              </span>
+            </div>
+            <div className="tabular" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+              <div className="card-soft card-pad-sm">
+                <div className="meta-stat-label">共享任务</div>
+                <div className="meta-stat-val">{compTextAst.shared_tasks} 道</div>
+              </div>
+              <div className="card-soft card-pad-sm">
+                <div className="meta-stat-label">均步数增量</div>
+                <div className="meta-stat-val">+{compTextAst.avg_step_delta.toFixed(2)} 步</div>
+              </div>
+              <div className="card-soft card-pad-sm">
+                <div className="meta-stat-label">均 Token 增量</div>
+                <div className="meta-stat-val">+{formatInt(compTextAst.avg_token_delta)}</div>
+              </div>
+            </div>
+            <div style={{ fontSize: 12.5, color: "var(--ink-muted)", lineHeight: 1.6 }}>
+              在中小规模代码库（31–565 LOC）中，AST 工具被 100% 主动调用，但未减少后续整文件{" "}
+              <span className="mono">read_file</span> 次数，反而因额外工具输出在后续多轮中被反复携带，导致总 Token{" "}
+              <strong>+{overallAstDeltaPct.toFixed(2)}%</strong>（输入 Token <strong>+11.66%</strong>，占总增量 99.87%）。
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
