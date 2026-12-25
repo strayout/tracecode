@@ -1,0 +1,491 @@
+from __future__ import annotations
+
+import base64
+import io
+import json
+import subprocess
+import tarfile
+import time
+import uuid
+from pathlib import Path
+
+from tracecode.sandbox.base import (
+    CommandResult,
+    SandboxBackend,
+    sanitize_run_id,
+    validate_rel_path,
+)
+
+EXCLUDED_NAMES = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".venv"}
+
+_EXEC_B64_LOADER = "import base64, sys; exec(base64.b64decode(sys.argv[1]).decode('utf-8'), {'__name__': '__main__'})"
+
+
+def _clean_wsl_stderr(raw_bytes: bytes) -> str:
+    """Decode WSL stderr cleanly while stripping only leading UTF-16LE NAT proxy warnings."""
+    if not raw_bytes:
+        return ""
+    data = raw_bytes
+    if data.startswith(b"w\x00s\x00l\x00:"):
+        end_marker = b"\r\x00\n\x00"
+        idx = data.find(end_marker)
+        if idx != -1:
+            data = data[idx + len(end_marker) :]
+        else:
+            nl_marker = b"\n\x00"
+            idx2 = data.find(nl_marker)
+            if idx2 != -1:
+                data = data[idx2 + len(nl_marker) :]
+    text = data.decode("utf-8", errors="replace")
+    if "\x00" in text:
+        text = text.replace("\x00", "")
+    lines = [
+        ln
+        for ln in text.splitlines()
+        if not ("localhost" in ln.lower() and "nat" in ln.lower())
+    ]
+    return "\n".join(lines).strip()
+
+
+def _tar_directory_bytes(src_dir: Path) -> bytes:
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as tf:
+        for path in sorted(src_dir.rglob("*")):
+            rel = path.relative_to(src_dir)
+            if any(part in EXCLUDED_NAMES for part in rel.parts):
+                continue
+            if path.is_symlink():
+                continue
+            arcname = rel.as_posix()
+            info = tf.gettarinfo(str(path), arcname=arcname)
+            info.uid = 1000
+            info.gid = 1000
+            info.uname = "sandbox"
+            info.gname = "sandbox"
+            if path.is_file():
+                with path.open("rb") as f:
+                    tf.addfile(info, f)
+            elif path.is_dir():
+                tf.addfile(info)
+    return buf.getvalue()
+
+
+class WSL2DockerSandbox(SandboxBackend):
+    """Hardened Linux Docker sandbox running inside WSL2 via direct exec (`wsl -e`)."""
+
+    isolation_mode = "docker_wsl"
+
+    def __init__(
+        self,
+        distro: str = "Ubuntu-E",
+        image: str = "tracecode-sandbox:py311",
+        default_timeout_sec: int = 20,
+        memory_limit: str = "512m",
+        cpus: str = "1",
+        pids_limit: int = 64,
+    ) -> None:
+        self.distro = distro
+        self.image = image
+        self.default_timeout_sec = default_timeout_sec
+        self.memory_limit = memory_limit
+        self.cpus = cpus
+        self.pids_limit = pids_limit
+        self._ws_path: str | None = None
+        self._run_id: str | None = None
+
+    @property
+    def workspace_path(self) -> str:
+        if not self._ws_path:
+            raise RuntimeError("Workspace not prepared yet. Call prepare_workspace() first.")
+        return self._ws_path
+
+    def _wsl_exec(
+        self,
+        argv: list[str],
+        *,
+        stdin_bytes: bytes | None = None,
+        timeout_sec: int = 30,
+    ) -> tuple[int, str, str, bool]:
+        cmd = ["wsl", "-d", self.distro, "-e", *argv]
+        try:
+            proc = subprocess.run(
+                cmd,
+                input=stdin_bytes,
+                capture_output=True,
+                timeout=timeout_sec,
+            )
+            stdout = proc.stdout.decode("utf-8", errors="replace")
+            stderr = _clean_wsl_stderr(proc.stderr)
+            return proc.returncode, stdout, stderr, False
+        except subprocess.TimeoutExpired as exc:
+            out = exc.stdout.decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else ""
+            err = _clean_wsl_stderr(exc.stderr) if isinstance(exc.stderr, bytes) else ""
+            return -1, out, err, True
+
+    def _run_ws_py(
+        self,
+        py_code: str,
+        extra_args: list[str] | tuple[str, ...] = (),
+        *,
+        stdin_bytes: bytes | None = None,
+        timeout_sec: int = 20,
+    ) -> str:
+        b64 = base64.b64encode(py_code.encode("utf-8")).decode("ascii")
+        rc, out, err, timed_out = self._wsl_exec(
+            ["python3", "-c", _EXEC_B64_LOADER, b64, *extra_args],
+            stdin_bytes=stdin_bytes,
+            timeout_sec=timeout_sec,
+        )
+        if timed_out:
+            raise TimeoutError("Workspace helper timed out.")
+        if rc != 0:
+            if "PATH_ESCAPE" in err or "SYMLINK_ESCAPE" in err:
+                raise ValueError(f"Path escape rejected: {err}")
+            if "FILE_NOT_FOUND" in err:
+                raise FileNotFoundError(err)
+            raise RuntimeError(f"Workspace helper failed ({rc}): {err or out}")
+        return out
+
+    def prepare_workspace(self, source_repo_dir: Path | str, run_id: str) -> None:
+        src = Path(source_repo_dir).resolve()
+        if not src.is_dir():
+            raise FileNotFoundError(f"Source repo directory not found: {src}")
+        safe_id = sanitize_run_id(run_id)
+        ws = f"/tmp/tracecode_ws/{safe_id}"
+        tar_bytes = _tar_directory_bytes(src)
+
+        py_code = """
+import io, os, posixpath, shutil, subprocess, sys, tarfile
+
+ws = os.path.realpath(sys.argv[2])
+if os.path.exists(ws):
+    shutil.rmtree(ws)
+os.makedirs(ws, exist_ok=True)
+
+raw = sys.stdin.buffer.read()
+with tarfile.open(fileobj=io.BytesIO(raw), mode='r:') as tf:
+    for m in tf.getmembers():
+        if m.issym() or m.islnk() or m.isdev():
+            raise SystemExit('PATH_ESCAPE: unsupported tar member type')
+        norm = posixpath.normpath(m.name)
+        if norm.startswith('/') or norm == '..' or norm.startswith('../'):
+            raise SystemExit(f'PATH_ESCAPE: invalid tar path {m.name!r}')
+        dst = os.path.realpath(os.path.join(ws, norm))
+        if not (dst == ws or dst.startswith(ws + os.sep)):
+            raise SystemExit(f'PATH_ESCAPE: tar escape {m.name!r}')
+    tf.extractall(ws)
+
+safe = f'safe.directory={ws}'
+git_base = ['git', '-c', safe, '-C', ws]
+subprocess.run(git_base + ['init', '-q'], check=True)
+subprocess.run(git_base + ['config', 'user.email', 'tracecode@local'], check=True)
+subprocess.run(git_base + ['config', 'user.name', 'TraceCode'], check=True)
+subprocess.run(git_base + ['config', 'core.quotepath', 'false'], check=True)
+subprocess.run(git_base + ['config', 'core.autocrlf', 'false'], check=True)
+subprocess.run(git_base + ['add', '-A'], check=True)
+subprocess.run(git_base + ['commit', '-q', '--allow-empty', '-m', 'base'], check=True)
+
+for root, dirs, files in os.walk(ws):
+    os.chown(root, 1000, 1000)
+    for d in dirs:
+        p = os.path.join(root, d)
+        if not os.path.islink(p):
+            os.chown(p, 1000, 1000)
+    for f in files:
+        p = os.path.join(root, f)
+        if not os.path.islink(p):
+            os.chown(p, 1000, 1000)
+"""
+        self._run_ws_py(py_code, [ws], stdin_bytes=tar_bytes, timeout_sec=45)
+        self._ws_path = ws
+        self._run_id = safe_id
+
+    def copy_dir_into_workspace(self, host_dir: Path | str, dest_rel_dir: str) -> None:
+        src = Path(host_dir).resolve()
+        if not src.is_dir():
+            raise FileNotFoundError(f"Host directory not found: {src}")
+        norm = validate_rel_path(dest_rel_dir)
+        ws = self.workspace_path
+        tar_bytes = _tar_directory_bytes(src)
+
+        py_code = """
+import io, os, posixpath, shutil, sys, tarfile
+
+ws = os.path.realpath(sys.argv[2])
+rel = sys.argv[3]
+target = os.path.realpath(os.path.join(ws, rel))
+if not target.startswith(ws + os.sep):
+    sys.stderr.write(f'PATH_ESCAPE: {target} not under {ws}\\n')
+    sys.exit(2)
+if os.path.exists(target):
+    shutil.rmtree(target)
+os.makedirs(target, exist_ok=True)
+
+raw = sys.stdin.buffer.read()
+with tarfile.open(fileobj=io.BytesIO(raw), mode='r:') as tf:
+    for m in tf.getmembers():
+        if m.issym() or m.islnk() or m.isdev():
+            raise SystemExit('PATH_ESCAPE: unsupported tar member type')
+        mn = posixpath.normpath(m.name)
+        if mn.startswith('/') or mn == '..' or mn.startswith('../'):
+            raise SystemExit(f'PATH_ESCAPE: invalid tar path {m.name!r}')
+        dst = os.path.realpath(os.path.join(target, mn))
+        if not (dst == target or dst.startswith(target + os.sep)):
+            raise SystemExit(f'PATH_ESCAPE: tar escape {m.name!r}')
+    tf.extractall(target)
+
+for root, dirs, files in os.walk(target):
+    os.chown(root, 1000, 1000)
+    for d in dirs:
+        p = os.path.join(root, d)
+        if not os.path.islink(p):
+            os.chown(p, 1000, 1000)
+    for f in files:
+        p = os.path.join(root, f)
+        if not os.path.islink(p):
+            os.chown(p, 1000, 1000)
+"""
+        self._run_ws_py(py_code, [ws, norm], stdin_bytes=tar_bytes, timeout_sec=30)
+
+    def exec_cmd(self, cmd: str, timeout_sec: int | None = None) -> CommandResult:
+        ws = self.workspace_path
+        t_sec = timeout_sec if timeout_sec is not None else self.default_timeout_sec
+        cname = f"tracecode-{sanitize_run_id(self._run_id or 'run')[:24]}-{uuid.uuid4().hex[:8]}"
+        docker_argv = [
+            "docker",
+            "run",
+            "--rm",
+            "--name",
+            cname,
+            "--network=none",
+            "--memory",
+            self.memory_limit,
+            "--cpus",
+            self.cpus,
+            "--pids-limit",
+            str(int(self.pids_limit)),
+            "--read-only",
+            "--tmpfs",
+            "/tmp:rw,nosuid,nodev,size=64m",
+            "--security-opt=no-new-privileges",
+            "--cap-drop=ALL",
+            "--user",
+            "1000:1000",
+            "-v",
+            f"{ws}:/workspace:rw",
+            "-w",
+            "/workspace",
+            self.image,
+            "sh",
+            "-c",
+            cmd,
+        ]
+        t0 = time.monotonic()
+        rc, stdout, stderr, timed_out = self._wsl_exec(docker_argv, timeout_sec=t_sec)
+        if timed_out:
+            self._wsl_exec(["docker", "rm", "-f", cname], timeout_sec=15)
+            duration_ms = int((time.monotonic() - t0) * 1000)
+            return CommandResult(
+                exit_code=-1,
+                stdout=stdout,
+                stderr=f"Command timed out after {t_sec}s (container {cname} killed).",
+                timed_out=True,
+                duration_ms=duration_ms,
+            )
+        duration_ms = int((time.monotonic() - t0) * 1000)
+        return CommandResult(
+            exit_code=rc,
+            stdout=stdout,
+            stderr=stderr,
+            timed_out=False,
+            duration_ms=duration_ms,
+        )
+
+    def read_file(self, rel_path: str) -> str:
+        norm = validate_rel_path(rel_path)
+        py_code = """
+import base64, os, sys
+
+ws = os.path.realpath(sys.argv[2])
+rel = base64.b64decode(sys.argv[3]).decode('utf-8')
+cand = os.path.join(ws, rel)
+real = os.path.realpath(cand)
+if not (real == ws or real.startswith(ws + os.sep)):
+    sys.stderr.write('SYMLINK_ESCAPE\\n')
+    sys.exit(2)
+if not os.path.isfile(real):
+    sys.stderr.write(f'FILE_NOT_FOUND: {rel}\\n')
+    sys.exit(3)
+with open(real, 'rb') as f:
+    sys.stdout.buffer.write(base64.b64encode(f.read()))
+"""
+        payload = base64.b64encode(norm.encode("utf-8")).decode("ascii")
+        encoded = self._run_ws_py(py_code, [self.workspace_path, payload])
+        return base64.b64decode(encoded.strip()).decode("utf-8", errors="replace")
+
+    def write_file(self, rel_path: str, content: str) -> None:
+        norm = validate_rel_path(rel_path)
+        payload = base64.b64encode(
+            json.dumps({"path": norm, "content": content}).encode("utf-8")
+        ).decode("ascii")
+        py_code = """
+import base64, json, os, sys
+
+ws = os.path.realpath(sys.argv[2])
+data = json.loads(base64.b64decode(sys.stdin.buffer.read()).decode('utf-8'))
+cand = os.path.join(ws, data['path'])
+parent = os.path.realpath(os.path.dirname(cand))
+if not (parent == ws or parent.startswith(ws + os.sep)):
+    sys.stderr.write('SYMLINK_ESCAPE\\n')
+    sys.exit(2)
+os.makedirs(parent, exist_ok=True)
+real = os.path.realpath(cand)
+if not real.startswith(ws + os.sep):
+    sys.stderr.write('SYMLINK_ESCAPE\\n')
+    sys.exit(2)
+with open(real, 'wb') as f:
+    f.write(data['content'].encode('utf-8'))
+os.chown(real, 1000, 1000)
+"""
+        self._run_ws_py(py_code, [self.workspace_path], stdin_bytes=payload.encode("ascii"))
+
+    def list_files(self, rel_dir: str = ".") -> list[str]:
+        norm = validate_rel_path(rel_dir, allow_dot=True)
+        payload = base64.b64encode(norm.encode("utf-8")).decode("ascii")
+        py_code = """
+import base64, json, os, sys
+
+ws = os.path.realpath(sys.argv[2])
+rel = base64.b64decode(sys.argv[3]).decode('utf-8')
+base = ws if rel == '.' else os.path.realpath(os.path.join(ws, rel))
+if not (base == ws or base.startswith(ws + os.sep)):
+    sys.stderr.write('SYMLINK_ESCAPE\\n')
+    sys.exit(2)
+skip = {'.git', '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.venv'}
+out = []
+for r, ds, fs in os.walk(base):
+    ds[:] = [d for d in sorted(ds) if d not in skip]
+    for f in sorted(fs):
+        p = os.path.join(r, f)
+        out.append(os.path.relpath(p, ws).replace('\\\\', '/'))
+print(json.dumps(sorted(out)))
+"""
+        raw = self._run_ws_py(py_code, [self.workspace_path, payload])
+        return json.loads(raw.strip() or "[]")
+
+    def git_diff(self) -> str:
+        py_code = """
+import os, subprocess, sys
+
+ws = sys.argv[2]
+env = dict(os.environ)
+env['GIT_PAGER'] = 'cat'
+git_base = ['git', '-c', f'safe.directory={ws}', '-C', ws]
+chunks = []
+d = subprocess.run(
+    git_base + ['diff', '--no-color', '--no-ext-diff', '--no-textconv', 'HEAD'],
+    capture_output=True, text=True, errors='replace', env=env,
+)
+if d.stdout:
+    chunks.append(d.stdout)
+u = subprocess.run(
+    git_base + ['ls-files', '--others', '--exclude-standard', '-z'],
+    capture_output=True, env=env,
+)
+skip = ('__pycache__/', '.pytest_cache/')
+for raw in u.stdout.split(b'\\x00'):
+    if not raw:
+        continue
+    rel = raw.decode('utf-8', errors='replace')
+    if any(s in rel for s in skip) or rel.endswith('.pyc'):
+        continue
+    nd = subprocess.run(
+        git_base + ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--no-index', '--', '/dev/null', rel],
+        capture_output=True, text=True, errors='replace', env=env,
+    )
+    if nd.stdout:
+        chunks.append(nd.stdout)
+sys.stdout.write(''.join(chunks))
+"""
+        return self._run_ws_py(py_code, [self.workspace_path])
+
+    def modified_files(self) -> list[str]:
+        py_code = """
+import json, os, subprocess, sys
+
+ws = sys.argv[2]
+env = dict(os.environ)
+env['GIT_PAGER'] = 'cat'
+git_base = ['git', '-c', f'safe.directory={ws}', '-C', ws]
+files = set()
+d = subprocess.run(git_base + ['diff', '--name-only', '-z', 'HEAD'], capture_output=True, env=env)
+for raw in d.stdout.split(b'\\x00'):
+    if raw:
+        files.add(raw.decode('utf-8', errors='replace'))
+u = subprocess.run(git_base + ['ls-files', '--others', '--exclude-standard', '-z'], capture_output=True, env=env)
+skip = ('__pycache__/', '.pytest_cache/')
+for raw in u.stdout.split(b'\\x00'):
+    if not raw:
+        continue
+    rel = raw.decode('utf-8', errors='replace')
+    if any(s in rel for s in skip) or rel.endswith('.pyc'):
+        continue
+    files.add(rel)
+print(json.dumps(sorted(files)))
+"""
+        raw = self._run_ws_py(py_code, [self.workspace_path])
+        return json.loads(raw.strip() or "[]")
+
+    def apply_patch(self, patch_diff: str) -> CommandResult:
+        ws = self.workspace_path
+        if not patch_diff.strip():
+            return CommandResult(exit_code=0, stdout="", stderr="", duration_ms=0)
+        t0 = time.monotonic()
+        py_code = """
+import os, subprocess, sys
+
+ws = sys.argv[2]
+patch = sys.stdin.buffer.read()
+git_base = ['git', '-c', f'safe.directory={ws}', '-C', ws]
+chk = subprocess.run(git_base + ['apply', '--whitespace=nowarn', '--check', '-'], input=patch, capture_output=True)
+if chk.returncode != 0:
+    sys.stdout.buffer.write(chk.stdout)
+    sys.stderr.buffer.write(chk.stderr)
+    sys.exit(chk.returncode)
+ap = subprocess.run(git_base + ['apply', '--whitespace=nowarn', '-'], input=patch, capture_output=True)
+if ap.returncode != 0:
+    sys.stdout.buffer.write(ap.stdout)
+    sys.stderr.buffer.write(ap.stderr)
+    sys.exit(ap.returncode)
+for root, dirs, files in os.walk(ws):
+    os.chown(root, 1000, 1000)
+    for d in dirs:
+        p = os.path.join(root, d)
+        if not os.path.islink(p):
+            os.chown(p, 1000, 1000)
+    for f in files:
+        p = os.path.join(root, f)
+        if not os.path.islink(p):
+            os.chown(p, 1000, 1000)
+"""
+        b64 = base64.b64encode(py_code.encode("utf-8")).decode("ascii")
+        rc, out, err, timed_out = self._wsl_exec(
+            ["python3", "-c", _EXEC_B64_LOADER, b64, ws],
+            stdin_bytes=patch_diff.encode("utf-8"),
+            timeout_sec=20,
+        )
+        duration_ms = int((time.monotonic() - t0) * 1000)
+        return CommandResult(
+            exit_code=rc,
+            stdout=out,
+            stderr=err,
+            timed_out=timed_out,
+            duration_ms=duration_ms,
+        )
+
+    def cleanup(self) -> None:
+        if not self._ws_path:
+            return
+        ws = self._ws_path
+        self._wsl_exec(["rm", "-rf", ws], timeout_sec=15)
+        self._ws_path = None

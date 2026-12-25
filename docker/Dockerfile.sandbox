@@ -1,0 +1,15 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HOME=/tmp \
+    PYTEST_ADDOPTS="-p no:cacheprovider"
+
+RUN apt-get update && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple "pytest>=8.0" \
+    && groupadd -g 1000 sandbox \
+    && useradd -m -u 1000 -g 1000 -d /tmp -s /bin/sh sandbox
+
+WORKDIR /workspace
+USER sandbox

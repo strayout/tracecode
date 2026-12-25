@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Literal
+
+from dotenv import load_dotenv
+from pydantic import BaseModel, Field
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseModel):
+    openai_base_url: str = Field(default="")
+    openai_api_key: str = Field(default="")
+    model: str = Field(default="gpt-6.3-astra")
+    api_mode: Literal["auto", "chat", "responses"] = Field(default="auto")
+    max_steps: int = Field(default=10, ge=1, le=50)
+    max_tokens: int = Field(default=40000, ge=1000)
+    context_char_budget: int = Field(default=32000, ge=4000)
+    sandbox_backend: Literal["docker_wsl", "local_temp"] = Field(default="docker_wsl")
+    wsl_distro: str = Field(default="Ubuntu-E")
+    docker_image: str = Field(default="tracecode-sandbox:py311")
+    cmd_timeout_sec: int = Field(default=20, ge=1, le=300)
+    db_path: Path = Field(default_factory=lambda: PROJECT_ROOT / "data" / "tracecode.db")
+    runs_dir: Path = Field(default_factory=lambda: PROJECT_ROOT / "data" / "runs")
+    usd_to_cny: float = Field(default=7.2)
+    input_cost_per_1m_usd: float = Field(default=2.0)
+    output_cost_per_1m_usd: float = Field(default=8.0)
+
+
+def load_settings(env_file: Path | str | None = None) -> Settings:
+    path = Path(env_file) if env_file is not None else PROJECT_ROOT / ".env"
+    if path.exists():
+        load_dotenv(dotenv_path=path, override=False)
+
+    api_mode_raw = os.getenv("TRACECODE_API_MODE", "auto").strip().lower()
+    if api_mode_raw not in {"auto", "chat", "responses"}:
+        api_mode_raw = "auto"
+
+    sandbox_raw = os.getenv("TRACECODE_SANDBOX_BACKEND", "docker_wsl").strip().lower()
+    if sandbox_raw not in {"docker_wsl", "local_temp"}:
+        sandbox_raw = "docker_wsl"
+
+    db_env = os.getenv("TRACECODE_DB_PATH", "").strip()
+    runs_env = os.getenv("TRACECODE_RUNS_DIR", "").strip()
+
+    return Settings(
+        openai_base_url=os.getenv("OPENAI_BASE_URL", "").strip(),
+        openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
+        model=os.getenv("TRACECODE_MODEL", "gpt-6.3-astra").strip() or "gpt-6.3-astra",
+        api_mode=api_mode_raw,  # type: ignore[arg-type]
+        max_steps=int(os.getenv("TRACECODE_MAX_STEPS", "10")),
+        max_tokens=int(os.getenv("TRACECODE_MAX_TOKENS", "40000")),
+        context_char_budget=int(os.getenv("TRACECODE_CONTEXT_CHAR_BUDGET", "32000")),
+        sandbox_backend=sandbox_raw,  # type: ignore[arg-type]
+        wsl_distro=os.getenv("TRACECODE_WSL_DISTRO", "Ubuntu-E").strip() or "Ubuntu-E",
+        docker_image=os.getenv("TRACECODE_DOCKER_IMAGE", "tracecode-sandbox:py311").strip()
+        or "tracecode-sandbox:py311",
+        cmd_timeout_sec=int(os.getenv("TRACECODE_CMD_TIMEOUT", "20")),
+        db_path=Path(db_env) if db_env else PROJECT_ROOT / "data" / "tracecode.db",
+        runs_dir=Path(runs_env) if runs_env else PROJECT_ROOT / "data" / "runs",
+        usd_to_cny=float(os.getenv("TRACECODE_USD_TO_CNY", "7.2")),
+        input_cost_per_1m_usd=float(os.getenv("TRACECODE_INPUT_COST_PER_1M_USD", "2.0")),
+        output_cost_per_1m_usd=float(os.getenv("TRACECODE_OUTPUT_COST_PER_1M_USD", "8.0")),
+    )

@@ -1,0 +1,119 @@
+from __future__ import annotations
+
+import posixpath
+import re
+from abc import ABC, abstractmethod
+from pathlib import Path, PurePosixPath
+
+from pydantic import BaseModel
+
+
+class CommandResult(BaseModel):
+    exit_code: int
+    stdout: str
+    stderr: str
+    timed_out: bool = False
+    duration_ms: int = 0
+
+
+_SAFE_RUN_ID_RE = re.compile(r"[^a-zA-Z0-9_.-]+")
+
+
+def sanitize_run_id(run_id: str) -> str:
+    cleaned = _SAFE_RUN_ID_RE.sub("_", run_id).strip("._-")
+    if not cleaned:
+        raise ValueError(f"Invalid run_id: {run_id!r}")
+    return cleaned[:64]
+
+
+def validate_rel_path(rel_path: str, *, allow_dot: bool = False, allow_git: bool = False) -> str:
+    """Validate and normalize a workspace-relative POSIX path strictly inside /workspace."""
+    if "\x00" in rel_path:
+        raise ValueError("Null byte not allowed in path.")
+    raw = rel_path.replace("\\", "/").strip()
+    if not raw:
+        if allow_dot:
+            return "."
+        raise ValueError("Empty path is not allowed.")
+    if raw.startswith("/") or re.match(r"^[a-zA-Z]:", raw):
+        raise ValueError(f"Absolute path forbidden: {rel_path!r}")
+    norm = posixpath.normpath(raw)
+    if norm == ".":
+        if allow_dot:
+            return "."
+        raise ValueError("Directory root '.' is not a file path.")
+    if norm == ".." or norm.startswith("../"):
+        raise ValueError(f"Path traversal forbidden: {rel_path!r}")
+    parts = PurePosixPath(norm).parts
+    if not allow_git and any(part == ".git" for part in parts):
+        raise ValueError(f"Access to .git internals forbidden: {rel_path!r}")
+    return norm
+
+
+def is_test_path(rel_path: str, extra_test_paths: list[str] | None = None) -> bool:
+    """Return True if a workspace-relative path looks like a test/eval artifact."""
+    norm = rel_path.replace("\\", "/").lstrip("./")
+    if not norm:
+        return False
+    lower_parts = [p.lower() for p in PurePosixPath(norm).parts]
+    filename = lower_parts[-1]
+    if any(p in {"tests", "test", "_hidden_tests", "hidden_tests"} for p in lower_parts[:-1]):
+        return True
+    if filename in {"conftest.py", "pytest.ini", "tox.ini", "pyproject.toml", "setup.cfg"}:
+        # Guard test config files from being weakened (e.g., addopts/python_files tampering)
+        return True
+    if filename.startswith("test_") and filename.endswith(".py"):
+        return True
+    if filename.endswith("_test.py"):
+        return True
+    if extra_test_paths:
+        norm_lower = norm.lower()
+        for t in extra_test_paths:
+            t_norm = t.replace("\\", "/").lstrip("./").rstrip("/").lower()
+            if t_norm and (norm_lower == t_norm or norm_lower.startswith(t_norm + "/")):
+                return True
+    return False
+
+
+class SandboxBackend(ABC):
+    isolation_mode: str = "abstract"
+
+    @abstractmethod
+    def prepare_workspace(self, source_repo_dir: Path | str, run_id: str) -> None:
+        """Create an isolated copy of source_repo_dir with a fresh git baseline."""
+
+    @abstractmethod
+    def copy_dir_into_workspace(self, host_dir: Path | str, dest_rel_dir: str) -> None:
+        """Copy an external host directory (e.g. hidden tests) into workspace."""
+
+    @abstractmethod
+    def exec_cmd(self, cmd: str, timeout_sec: int | None = None) -> CommandResult:
+        """Execute a shell command inside the isolated workspace."""
+
+    @abstractmethod
+    def read_file(self, rel_path: str) -> str:
+        """Read UTF-8 file contents strictly within workspace."""
+
+    @abstractmethod
+    def write_file(self, rel_path: str, content: str) -> None:
+        """Write UTF-8 file contents strictly within workspace."""
+
+    @abstractmethod
+    def list_files(self, rel_dir: str = ".") -> list[str]:
+        """List workspace-relative file paths (excluding .git and caches)."""
+
+    @abstractmethod
+    def git_diff(self) -> str:
+        """Return unified git diff covering tracked edits, deletions, and untracked files."""
+
+    @abstractmethod
+    def modified_files(self) -> list[str]:
+        """Return sorted list of modified, deleted, or untracked workspace-relative paths."""
+
+    @abstractmethod
+    def apply_patch(self, patch_diff: str) -> CommandResult:
+        """Apply a unified diff onto the clean workspace."""
+
+    @abstractmethod
+    def cleanup(self) -> None:
+        """Remove temporary workspace and any leftover containers."""

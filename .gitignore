@@ -1,0 +1,28 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Runtime data & local artifacts
+data/runs/
+data/*.db
+data/*.db-*
+*.db
+*.sqlite
+*.sqlite3
+
+# Frontend
+node_modules/
+web/dist/
+
+# Temp audit scratch
+_codex_audit_brief.txt

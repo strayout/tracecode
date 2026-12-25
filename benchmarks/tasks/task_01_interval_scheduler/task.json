@@ -1,0 +1,11 @@
+{
+  "task_id": "task_01_interval_scheduler",
+  "title": "Fix half-open interval overlap and merge boundaries",
+  "description": "The scheduler treats all time intervals as half-open [start, end). Back-to-back bookings like [9, 10) and [10, 11) must NOT conflict and should remain separate in conflict queries, while merge_intervals should merge adjacent [9, 10) and [10, 11) into [9, 11) only when merge_adjacent=True. Currently back-to-back bookings wrongly report conflicts and find_conflicts breaks on unsorted inputs. Fix the source code without editing tests.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_scheduler.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["scheduler/intervals.py", "scheduler/planner.py"],
+  "category": "multi_file_bugfix",
+  "difficulty": "easy"
+}
