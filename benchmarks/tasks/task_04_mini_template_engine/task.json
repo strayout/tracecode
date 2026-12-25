@@ -1,0 +1,11 @@
+{
+  "task_id": "task_04_mini_template_engine",
+  "title": "Fix filter chaining autoescape and nested loop variable scoping",
+  "description": "In template_engine, fix two bugs without editing tests:\n1. HTML autoescaping and filters: When autoescape=True, {{ expr | f1 | f2 }} must evaluate expr, apply filters left-to-right on the unescaped value, and HTML-escape (&, <, >, \", ') the final result exactly once unless the final result is a Markup instance. The safe filter must return a Markup instance so its output is not escaped afterward. The escape filter must HTML-escape its input and return a Markup instance, leaving an existing Markup instance unchanged (no double-escaping). The default filter must return its fallback argument (default \"\") when the value is None or the empty string \"\", while preserving 0 and False. When autoescape=False, autoescaping is skipped, though explicit | escape still escapes once and returns Markup.\n2. Loop variable scoping: Each {% for var in iterable %} loop binds var and loop (with 1-based index, 0-based index0, first, last, length) only for the duration of that loop. Exiting any loop (including nested loops, empty iterables, or errors) must restore any previous bindings of var and loop (or delete them if previously unbound). Template.render(context) must not mutate the caller's context dictionary.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_template_engine.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["template_engine/evaluator.py", "template_engine/filters.py"],
+  "category": "multi_file_bugfix",
+  "difficulty": "medium"
+}

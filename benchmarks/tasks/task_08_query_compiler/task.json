@@ -1,0 +1,11 @@
+{
+  "task_id": "task_08_query_compiler",
+  "title": "Fix boolean precedence, SQL three-valued NULL logic, and empty IN lists in querylang",
+  "description": "Fix the query parser and expression evaluator in `querylang/parser.py` and `querylang/eval.py` so queries follow standard SQL predicate semantics:\n1. Boolean operator precedence must be `NOT > AND > OR` (with parentheses overriding precedence). For example, `a OR b AND c` parses as `a OR (b AND c)`, `NOT a AND b` parses as `(NOT a) AND b`, and `NOT NOT a` is valid.\n2. SQL three-valued NULL logic (True, False, None):\n   - Any comparison (`=`, `!=`, `<>`, `<`, `<=`, `>`, `>=`) where either operand evaluates to `None` must evaluate to `None` (unknown), never `True`, `False`, or a `TypeError`.\n   - `NOT None` evaluates to `None`.\n   - `AND`: `False AND None` and `None AND False` evaluate to `False`; `True AND None` and `None AND True` and `None AND None` evaluate to `None`.\n   - `OR`: `True OR None` and `None OR True` evaluate to `True`; `False OR None` and `None OR False` and `None OR None` evaluate to `None`.\n   - `IS NULL` and `IS NOT NULL` always return a strict Python `bool` (`True` or `False`).\n   - `WHERE` filtering retains only rows whose predicate evaluates to `True` (rows evaluating to `False` or `None` are excluded).\n3. Empty `IN ()` lists: `expr IN ()` must parse cleanly and evaluate to `False` (and `expr NOT IN ()` to `True`), even when `expr` is `None`. For non-empty `IN (v1, v2, ...)`, follow SQL three-valued logic: return `True` if any item equals `expr` (when `expr` is not `None`), `None` if `expr` is `None` or no item matched while at least one item is `None`, and `False` otherwise (`NOT IN` is the three-valued negation of `IN`).\nFix the source code without editing tests.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_querylang.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["querylang/parser.py", "querylang/eval.py"],
+  "category": "multi_file_bugfix",
+  "difficulty": "hard"
+}

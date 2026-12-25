@@ -1,0 +1,11 @@
+{
+  "task_id": "task_11_diff_patcher",
+  "title": "Fix multi-hunk offset tracking, EOF no-newline markers, and atomic rollback in diffpatch",
+  "description": "Fix `diffpatch/parser.py` and `diffpatch/applier.py` so unified diff parsing and patching satisfy these exact requirements:\n1. Multi-hunk cumulative line offset tracking:\n   - When a `FilePatch` contains multiple hunks and earlier hunks insert or delete lines, later hunks' `old_start` positions refer to line numbers in the original file. `apply_patch_to_document` / `apply_patch` must maintain the cumulative line offset delta (`len(new_lines) - len(old_lines)`) across hunks so every subsequent hunk applies at its adjusted index.\n2. EOF `\\ No newline at end of file` handling:\n   - `parse_unified_diff` must recognize `\\ No newline at end of file` lines inside hunks and set `no_newline=True` on the immediately preceding `HunkLine` (`' '`, `'-'`, or `'+'`) without counting the marker line toward `old_count` or `new_count`. A marker appearing with no preceding hunk line must raise `PatchParseError`.\n   - `apply_patch_to_document` / `apply_patch` must honor `no_newline` markers at EOF: adding a trailing newline when `-line` had `no_newline=True` and `+line` does not, removing the trailing newline when `+line` has `no_newline=True`, preserving no-newline when a context line at EOF has `no_newline=True` or when earlier hunks do not touch EOF, and raising `PatchApplyError` if an old-side `no_newline=True` marker contradicts a file that actually ends with `\\n`.\n3. Atomic rollback on failure:\n   - `apply_patch_to_document(doc, patch)` must be atomic across all hunks: if hunk 2 (or any later hunk) fails context verification or EOF validation and raises `PatchApplyError`, `doc.lines`, `doc.trailing_newline`, and `doc.content` must remain completely unchanged (no partial edits from hunk 1).\n   - `apply_patches_to_workspace(files, patches)` must likewise be atomic across all patches: if any patch fails, `files` must remain completely unchanged.\nFix the source code without editing tests.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_diffpatch.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["diffpatch/applier.py", "diffpatch/parser.py"],
+  "category": "multi_file_bugfix",
+  "difficulty": "hard"
+}

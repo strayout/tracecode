@@ -1,0 +1,11 @@
+{
+  "task_id": "task_05_dep_resolver",
+  "title": "Fix SemVer comparison, DAG false cycle detection, and backtracking resolution",
+  "description": "In resolver, fix three bugs without editing tests:\n1. SemVer comparison (resolver/version.py): Version comparisons must compare major, minor, and patch as integers (so 1.10.0 > 1.2.0). A prerelease version (e.g., 1.0.0-alpha) sorts strictly before its corresponding release (1.0.0). Dot-separated prerelease identifiers compare left-to-right: numeric identifiers compare as integers, non-numeric identifiers compare lexicographically, numeric identifiers sort before non-numeric identifiers, and a shorter prefix sorts before a longer one when all leading identifiers match.\n2. Shared DAG cycle detection (resolver/solver.py): Diamond dependencies (e.g., root -> a -> c and root -> b -> c) are valid acyclic DAGs and must NOT raise CycleError. Only genuine directed cycles (a package reachable from itself along the current recursion stack) should raise CycleError.\n3. Backtracking constraint resolution (resolver/solver.py): resolve(roots, registry) must return a mapping of every required package name (root and transitive) to a Version that simultaneously satisfies ALL active constraints from roots and all selected dependencies. Prefer higher versions first (descending order) when choosing candidates for a package, and backtrack when a later transitive constraint conflicts with an earlier version choice. Raise ConflictError if no valid assignment exists, PackageNotFoundError if a referenced package is missing, and CycleError on real dependency cycles.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_resolver.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["resolver/solver.py", "resolver/version.py"],
+  "category": "multi_file_bugfix",
+  "difficulty": "hard"
+}

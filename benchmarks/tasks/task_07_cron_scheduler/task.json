@@ -1,0 +1,11 @@
+{
+  "task_id": "task_07_cron_scheduler",
+  "title": "Fix bounded step range parsing, DOM/DOW OR semantics, and month-end/leap-year rollover",
+  "description": "In cronsched, fix three bugs without editing tests:\n1. Bounded step range parsing (cronsched/parser.py): Step syntax start-end/step (e.g., \"10-20/3\") must produce values starting at start and stepping by step up to and including end (so \"10-20/3\" yields {10, 13, 16, 19}, not values starting from 0 or exceeding 20). Syntax start/step (e.g., \"5/15\" for minutes) must start at start and step to the field maximum ({5, 20, 35, 50}). Syntax */step starts at the field minimum and steps to the field maximum. Reject step <= 0 with CronParseError. For day-of-week (0-7), 7 maps to 0 (Sunday) and ranges ending at 7 (e.g., \"5-7\") include 5, 6, and 0.\n2. Standard cron DOM/DOW semantics (cronsched/matcher.py): A DOM or DOW field is restricted iff its raw token is not \"*\". When BOTH day-of-month and day-of-week are restricted, a date matches if EITHER DOM matches OR DOW matches. When only one is restricted, that field must match. When neither is restricted, any day matches.\n3. Month-end and leap-year rollover (cronsched/matcher.py): next_run(expr, after, max_years=10) returns the strictly next datetime after `after` (with second=0, microsecond=0) that matches expr. Advancing across months (e.g., from Jan 31 to Feb) or years (e.g., from Feb 29 2024 to non-leap years toward Feb 29 2028) must never raise ValueError(\"day is out of range for month\"). Impossible schedules such as \"0 0 31 2 *\" must raise ValueError(\"No matching run time found ...\") when no match exists within max_years.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_cronsched.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["cronsched/parser.py", "cronsched/matcher.py"],
+  "category": "multi_file_bugfix",
+  "difficulty": "medium"
+}

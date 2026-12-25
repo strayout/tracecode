@@ -1,0 +1,11 @@
+{
+  "task_id": "task_10_rate_limiter_cluster",
+  "title": "Fix fractional token refill, sliding-window expiry boundary, and atomic multi-key acquire",
+  "description": "Fix `ratelimit/buckets.py` and `ratelimit/router.py` so the rate limiter cluster enforces these exact invariants:\n1. TokenBucket fractional refill and burst clamping:\n   - Refill must preserve fractional tokens across frequent small time intervals (`elapsed * refill_rate` using floating-point math, without truncating partial tokens to `int`), so small incremental ticks accumulate smoothly.\n   - Available tokens must always be clamped to `<= capacity` (never exceeding burst capacity after long idle periods).\n   - If `clock.now() <= last_refill`, no refill is applied.\n2. SlidingWindowLimiter boundary:\n   - The active window is half-open `(now - window_seconds, now]`. Any recorded event with timestamp `t <= now - window_seconds` has expired and must be pruned so it does NOT count against the current window.\n3. Atomic multi-key acquire in `RateLimiterCluster`:\n   - Both `acquire_all(keys, cost=1)` and `acquire_many(costs)` must be all-or-nothing. If acquiring earlier keys succeeds and a later key is rejected (or raises `KeyError`), every earlier key's limiter state must be rolled back completely so no tokens or sliding-window slots are leaked. Duplicate keys in `keys` must also be handled atomically.\nFix the source code without editing tests.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_ratelimit.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["ratelimit/buckets.py", "ratelimit/router.py"],
+  "category": "multi_file_bugfix",
+  "difficulty": "medium"
+}

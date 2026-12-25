@@ -1,0 +1,11 @@
+{
+  "task_id": "task_06_http_cache_client",
+  "title": "Fix no-cache/no-store semantics, Vary key normalization, and 304 header merging",
+  "description": "In httpcache, fix three bugs without editing tests:\n1. no-cache vs no-store (httpcache/policy.py): Responses or requests with Cache-Control: no-store must NOT be stored in the cache. Responses with Cache-Control: no-cache (without no-store) MAY be stored so they can be revalidated on subsequent requests, and needs_revalidation must always return True whenever either the cached response or the incoming request carries no-cache (or when the cached entry is not fresh).\n2. Vary header normalization (httpcache/store.py): Matching cached entries for a request must treat Vary header names case-insensitively and order-insensitively (e.g., \"Accept-Encoding, Accept-Language\" matches \"accept-language, accept-encoding\"), look up request header values case-insensitively, distinguish a missing request header (None) from an empty-string header (\"\"), and treat Vary: * as unmatchable (get must return None for a Vary: * entry). Multiple variants for the same (method, url) with different Vary values must coexist without overwriting each other.\n3. 304 Not Modified header merge (httpcache/policy.py): merge_304_headers(stored_headers, response_headers) must normalize header names to lowercase, preserve all stored headers that are absent from the 304 response (e.g., content-type, content-length, custom headers), and overwrite/add any header present in the 304 response (e.g., etag, cache-control, date, expires, vary).",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_httpcache.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["httpcache/policy.py", "httpcache/store.py"],
+  "category": "multi_file_bugfix",
+  "difficulty": "medium"
+}

@@ -1,0 +1,11 @@
+{
+  "task_id": "task_09_ini_config_merger",
+  "title": "Fix circular interpolation detection, escaped placeholders, and section-preserving merge in cfgmerge",
+  "description": "Fix `cfgmerge/interpolator.py` and `cfgmerge/merger.py` to satisfy these configuration rules:\n1. Circular references: Expanding `${key}` (same section, falling back to `DEFAULT`) or `${section.key}` references that form a direct or indirect cycle (e.g., `a -> a`, `a -> b -> a`, or cross-section cycles) must raise `CircularReferenceError` (from `cfgmerge.errors`) instead of hitting `RecursionError`.\n2. Escaped placeholders: `$${name}` must resolve to the literal string `${name}` and must NOT be interpolated further—neither in the same value nor when another key references a key whose resolved value contains literal `${name}`. Mixed values such as `$${literal}/${real}` must keep `${literal}` literal while expanding `${real}`.\n3. Layered config merge: `merge_configs(*docs)` and `load_layered_config(layers)` must merge sections key-by-key so later layers override only matching keys within a section while preserving untouched keys from earlier layers in the same section. Merging must not mutate input `ConfigDocument` instances.\nFix the source code without editing tests.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_cfgmerge.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["cfgmerge/interpolator.py", "cfgmerge/merger.py"],
+  "category": "multi_file_bugfix",
+  "difficulty": "medium"
+}
