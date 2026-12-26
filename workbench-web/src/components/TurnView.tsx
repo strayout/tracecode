@@ -104,6 +104,10 @@ export function TurnView({
     const cachedTokens =
       trace.total_usage?.cached_prompt_tokens ?? turn.eval?.cached_prompt_tokens ?? 0;
     const cacheRate = computeCacheHitRate(cachedTokens, promptTokens);
+    const cacheBreaks = Array.isArray(trace.cache_break_events) ? trace.cache_break_events.length : 0;
+    const goalJudges = Array.isArray(trace.goal_judge_events) ? trace.goal_judge_events : [];
+    const lastGoalJudge = goalJudges.length > 0 ? goalJudges[goalJudges.length - 1] : null;
+    const routerReason = (trace.selected_mode_reason ?? "").trim();
 
     return {
       parallelCount: Math.max(parallelCount, isLiveTurn ? liveParallelCount : 0),
@@ -112,6 +116,10 @@ export function TurnView({
       thoughts,
       pytestOutcome,
       cacheRate,
+      cacheBreaks,
+      lastGoalJudge,
+      goalJudgeCount: goalJudges.length,
+      routerReason,
     };
   }, [trace, turn.eval, isLiveTurn, liveParallelCount, liveParallelSavedMs, liveCompactions]);
 
@@ -129,8 +137,16 @@ export function TurnView({
         {(stepMeta.parallelCount > 0 ||
           stepMeta.compactions.length > 0 ||
           stepMeta.cacheRate !== null ||
-          stepMeta.pytestOutcome !== null) && (
+          stepMeta.pytestOutcome !== null ||
+          Boolean(stepMeta.routerReason) ||
+          stepMeta.cacheBreaks > 0 ||
+          stepMeta.goalJudgeCount > 0) && (
           <div className="turn-meta-chips">
+            {stepMeta.routerReason && (
+              <span className="inline-meta-chip" title={stepMeta.routerReason}>
+                Router → {trace.mode}
+              </span>
+            )}
             {stepMeta.parallelCount > 0 && (
               <span className="inline-meta-chip">
                 <Layers size={11} />
@@ -147,6 +163,21 @@ export function TurnView({
             {stepMeta.cacheRate !== null && stepMeta.cacheRate > 0 && (
               <span className="inline-meta-chip chip-sage">
                 Cache Hit {formatPct(stepMeta.cacheRate, 0)}
+              </span>
+            )}
+            {stepMeta.cacheBreaks > 0 && (
+              <span className="inline-meta-chip chip-fail" title="KV-cache hit dropped abruptly across consecutive turns">
+                KV-Cache Break ×{stepMeta.cacheBreaks}
+              </span>
+            )}
+            {stepMeta.goalJudgeCount > 0 && stepMeta.lastGoalJudge && (
+              <span
+                className={`inline-meta-chip ${
+                  Boolean(stepMeta.lastGoalJudge.ok) ? "chip-pass" : "chip-amber"
+                }`}
+                title={String(stepMeta.lastGoalJudge.reason ?? "")}
+              >
+                /goal Judge {Boolean(stepMeta.lastGoalJudge.ok) ? "OK" : "Retry"} ×{stepMeta.goalJudgeCount}
               </span>
             )}
             {stepMeta.pytestOutcome && stepMeta.pytestOutcome.state !== "unknown" && (

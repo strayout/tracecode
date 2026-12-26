@@ -38,6 +38,7 @@ from tracecode.eval.benchmark import (
 )
 from tracecode.llm.openai_client import OpenAIRelayClient
 from tracecode.models import EvalResult, RunTrace, TaskSpec, utc_now_iso
+from tracecode.sandbox.docker_local import LocalDockerSandbox
 from tracecode.sandbox.docker_wsl import WSL2DockerSandbox
 from tracecode.sandbox.local_temp import LocalTempSandbox
 
@@ -496,7 +497,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-usd", type=float, default=10.5)
     parser.add_argument("--max-steps", type=int, default=14)
     parser.add_argument("--max-tokens", type=int, default=90000)
-    parser.add_argument("--backend", choices=["docker_wsl", "local_temp"], default=None)
+    parser.add_argument("--backend", choices=["docker_wsl", "docker_local", "local_temp"], default=None)
     parser.add_argument("--only-tasks", default="", help="Comma-separated task IDs filter")
     parser.add_argument("--modes", default="", help="Comma-separated modes override")
     parser.add_argument("--force", action="store_true")
@@ -523,6 +524,11 @@ def main(argv: list[str] | None = None) -> int:
         if backend_name == "docker_wsl":
             return WSL2DockerSandbox(
                 distro=settings.wsl_distro,
+                image=settings.docker_image,
+                default_timeout_sec=settings.cmd_timeout_sec,
+            )
+        if backend_name == "docker_local":
+            return LocalDockerSandbox(
                 image=settings.docker_image,
                 default_timeout_sec=settings.cmd_timeout_sec,
             )

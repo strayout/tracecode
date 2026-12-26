@@ -2,11 +2,16 @@ import { useMemo, useState } from "react";
 import { ArrowUpRight, CheckCircle2, XCircle } from "lucide-react";
 import type {
   BenchmarkSummary,
+  Boltons513Evidence,
   BundleRun,
   ModeSummary,
+  RouterCalibrationSummary,
   TaskSpec,
+  UpstreamSuiteEvidence,
   V2EvalSummary,
   V2SuiteSummary,
+  V3EvalSummary,
+  V3SubagentAccounting,
 } from "../types";
 import {
   formatCny,
@@ -22,6 +27,11 @@ import {
 interface AblationTabProps {
   summary: BenchmarkSummary;
   v2Eval?: V2EvalSummary | null;
+  v3Eval?: V3EvalSummary | null;
+  v3SubagentAccounting?: V3SubagentAccounting | null;
+  routerGate?: RouterCalibrationSummary | null;
+  boltonsEvidence?: Boltons513Evidence | null;
+  upstreamSuite?: UpstreamSuiteEvidence | null;
   tasks: TaskSpec[];
   runs: BundleRun[];
   onJumpToRun: (runId: string) => void;
@@ -29,7 +39,18 @@ interface AblationTabProps {
 
 const MODES = ["oneshot", "text", "ast"] as const;
 
-export function AblationTab({ summary, v2Eval, tasks, runs, onJumpToRun }: AblationTabProps) {
+export function AblationTab({
+  summary,
+  v2Eval,
+  v3Eval,
+  v3SubagentAccounting,
+  routerGate,
+  boltonsEvidence,
+  upstreamSuite,
+  tasks,
+  runs,
+  onJumpToRun,
+}: AblationTabProps) {
   const [hoveredTaskIdx, setHoveredTaskIdx] = useState<number | null>(null);
 
   // Build task_id -> mode -> BundleRun map (real benchmark runs only)
@@ -579,6 +600,215 @@ export function AblationTab({ summary, v2Eval, tasks, runs, onJumpToRun }: Ablat
               suite={v2Eval.suites.realworld}
               preferredModes={["text", "ast", "miniswe"]}
             />
+          )}
+        </section>
+      )}
+
+      {/* V3.1 Evaluation Dashboard: Multi-Trial, Subagent Token Accounting, Router Calibration & 4-Repo Upstream OSS */}
+      {(v3Eval || v3SubagentAccounting || boltonsEvidence || upstreamSuite) && (
+        <section style={{ marginTop: 28, display: "flex", flexDirection: "column", gap: 18 }}>
+          <div className="section-head" style={{ marginBottom: 0 }}>
+            <div>
+              <div className="section-kicker">
+                TRACECODE V3.1 EMPIRICAL SUITE · MODEL: {v3Eval?.model ?? "gpt-6.3-astra"}
+              </div>
+              <h2 className="editorial-h2" style={{ fontSize: 22 }}>
+                V3.1 多轮稳定性、诚实子代理账本、路由校准与 4 仓真实开源基准
+              </h2>
+            </div>
+            {v3Eval && (
+              <span className="badge badge-green badge-mono tabular">
+                {v3Eval.actual_total_runs ?? 84} Docker runs · ${Number(v3Eval.matrix_total_cost_usd ?? 0).toFixed(2)} USD
+              </span>
+            )}
+          </div>
+
+          {/* 1. V3.0 Subagent Accounting + Long-Horizon / Recovery Matrix */}
+          {v3SubagentAccounting && (
+            <div className="card" style={{ overflow: "hidden" }}>
+              <div
+                style={{
+                  padding: "14px 18px",
+                  borderBottom: "1px solid var(--border)",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 8,
+                }}
+              >
+                <div>
+                  <div className="section-kicker">V3.0 LONG-HORIZON &amp; RECOVERY · H-V3-2 FULL TOKEN ACCOUNTING</div>
+                  <h3 style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 700 }}>
+                    大仓库探索子代理 &amp; 恢复陷阱集（含子代理真实 Token 补算）
+                  </h3>
+                </div>
+                {routerGate?.v31_auto && routerGate?.v30_auto && (
+                  <span className="badge badge-blue badge-mono tabular">
+                    V3.0→V3.1 auto: {routerGate.v30_auto.passed}/{routerGate.v30_auto.runs} → {routerGate.v31_auto.passed}/{routerGate.v31_auto.runs}
+                  </span>
+                )}
+              </div>
+              <div className="matrix-wrap" style={{ marginBottom: 0 }}>
+                <table className="matrix-table">
+                  <thead>
+                    <tr>
+                      <th>套件 :: 模式</th>
+                      <th>通过</th>
+                      <th>主代理 Token</th>
+                      <th>子代理 Token（调用数）</th>
+                      <th>真实总 Token</th>
+                      <th>总估价（上界）</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(v3SubagentAccounting.by_suite_mode).map(([key, b]) => (
+                      <tr key={key}>
+                        <td><span className="badge badge-mono">{key}</span></td>
+                        <td>
+                          <strong style={{ color: b.passed === b.runs ? "var(--green)" : "var(--amber)" }}>
+                            {b.passed}/{b.runs}
+                          </strong>
+                        </td>
+                        <td className="tabular">{formatInt(b.parent_tokens)}</td>
+                        <td className="tabular">
+                          {b.subagent_calls > 0
+                            ? `${formatInt(b.subagent_tokens)} (${b.subagent_calls}x)`
+                            : "0"}
+                        </td>
+                        <td className="tabular"><strong>{formatInt(b.true_total_tokens)}</strong></td>
+                        <td className="tabular">{formatCny(b.true_total_cost_upper_cny, 2)}</td>
+                      </tr>
+                    ))}
+                    {routerGate?.v31_auto && (
+                      <tr style={{ background: "rgba(37, 99, 235, 0.04)" }}>
+                        <td><span className="badge badge-blue badge-mono">longhorizon::auto (V3.1 校准后)</span></td>
+                        <td>
+                          <strong style={{ color: routerGate.v31_auto.passed === routerGate.v31_auto.runs ? "var(--green)" : "var(--amber)" }}>
+                            {routerGate.v31_auto.passed}/{routerGate.v31_auto.runs}
+                          </strong>
+                        </td>
+                        <td className="tabular">{formatInt(routerGate.v31_auto.total_tokens)}</td>
+                        <td className="tabular">0 (阈值已上调)</td>
+                        <td className="tabular"><strong>{formatInt(routerGate.v31_auto.total_tokens)}</strong></td>
+                        <td className="tabular">{formatCny(routerGate.v31_auto.cost_cny, 2)}</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <div style={{ padding: "10px 18px", fontSize: 12, color: "var(--ink-muted)", borderTop: "1px solid var(--border)" }}>
+                诚实披露：&lt;1k LOC 仓库冷启动子代理产生 9.3k–22.8k Token 开销，确定性测试下启用 LLM `/goal` 裁判成本升至 2.23×；V3.1 校准路由器据此将 `explore` 阈值上调至 ≥15 文件 / ≥2,500 LOC，并对 ≥450 LOC 单文件自动开启 `ast`。
+              </div>
+            </div>
+          )}
+
+          {/* 2. 4-Repo Real Upstream OSS Benchmark */}
+          {(boltonsEvidence || upstreamSuite) && (
+            <div className="card" style={{ overflow: "hidden" }}>
+              <div
+                style={{
+                  padding: "14px 18px",
+                  borderBottom: "1px solid var(--border)",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 8,
+                }}
+              >
+                <div>
+                  <div className="section-kicker">REAL UPSTREAM OSS BENCHMARK · SHA-256 PINNED · 0-LLM DOCKER REPLAY</div>
+                  <h3 style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 700 }}>
+                    4 仓真实开源历史 PR 基准（boltons / bottle / packaging）
+                  </h3>
+                </div>
+                <span className="badge badge-green badge-mono tabular">
+                  0-LLM Replay: boltons {boltonsEvidence?.verified_replay?.verdicts_matched ?? 0}/{boltonsEvidence?.verified_replay?.verdicts_checked ?? 0}
+                  {upstreamSuite?.verified_replay
+                    ? ` · V3.1 suite ${upstreamSuite.verified_replay.verdicts_matched}/${upstreamSuite.verified_replay.verdicts_checked}`
+                    : ""}
+                </span>
+              </div>
+              <div className="matrix-wrap" style={{ marginBottom: 0 }}>
+                <table className="matrix-table">
+                  <thead>
+                    <tr>
+                      <th>开源任务（License / LOC）</th>
+                      <th>模式</th>
+                      <th>回归结果</th>
+                      <th>步数</th>
+                      <th>总 Token（缓存）</th>
+                      <th>耗时</th>
+                      <th>估价</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {boltonsEvidence?.rounds
+                      ?.filter((rd) => rd.round === 2)
+                      .flatMap((rd) =>
+                        rd.runs.map((run) => (
+                          <tr key={`boltons-513-${run.mode}`}>
+                            <td>
+                              <span className="mono" style={{ fontWeight: 600 }}>boltons-513</span>
+                              <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>{boltonsEvidence.license} · R2 (16/120k)</div>
+                            </td>
+                            <td><span className={`badge badge-mono ${run.mode === "ast" ? "badge-blue" : ""}`}>{run.mode}</span></td>
+                            <td>
+                              <strong style={{ color: run.original_verdict.regression_pass ? "var(--green)" : "var(--red)" }}>
+                                {run.original_verdict.regression_pass ? "PASS" : "FAIL"}
+                              </strong>
+                            </td>
+                            <td className="tabular">{run.steps_count}</td>
+                            <td className="tabular">
+                              {formatInt(run.usage.total_tokens)} ({formatInt(run.usage.cached_prompt_tokens ?? 0)})
+                            </td>
+                            <td className="tabular">{formatDuration(run.duration_sec)}</td>
+                            <td className="tabular">{formatCny(run.estimated_cost_cny, 2)}</td>
+                          </tr>
+                        ))
+                      )}
+                    {upstreamSuite?.tasks?.flatMap((t) =>
+                      t.runs.map((run) => (
+                        <tr key={`${t.task_id}-${run.mode}`}>
+                          <td>
+                            <span className="mono" style={{ fontWeight: 600 }}>{t.task_id}</span>
+                            <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>{t.license} · {formatInt(t.source_loc)} LOC</div>
+                          </td>
+                          <td>
+                            <span
+                              className={`badge badge-mono ${
+                                run.mode === "ast"
+                                  ? "badge-blue"
+                                  : run.mode === "miniswe"
+                                    ? "badge-amber"
+                                    : ""
+                              }`}
+                            >
+                              {run.mode}
+                            </span>
+                          </td>
+                          <td>
+                            <strong style={{ color: run.original_verdict.regression_pass ? "var(--green)" : "var(--red)" }}>
+                              {run.original_verdict.regression_pass ? "PASS" : "FAIL"}
+                            </strong>
+                            {!run.original_verdict.regression_pass && run.original_verdict.failure_reason && (
+                              <div style={{ fontSize: 10.5, color: "var(--ink-muted)" }}>{run.original_verdict.failure_reason}</div>
+                            )}
+                          </td>
+                          <td className="tabular">{run.steps_count}</td>
+                          <td className="tabular">
+                            {formatInt(run.usage.total_tokens)} ({formatInt(run.usage.cached_prompt_tokens ?? 0)})
+                          </td>
+                          <td className="tabular">{formatDuration(run.duration_sec)}</td>
+                          <td className="tabular">{formatCny(run.estimated_cost_cny, 2)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
         </section>
       )}

@@ -34,6 +34,7 @@ from tracecode.runtime.loop import AgentRuntime
 from tracecode.runtime.permissions import PermissionMode
 from tracecode.runtime.router import ComplexityRouter
 from tracecode.runtime.workspace import WorkspaceService, build_local_project_task
+from tracecode.sandbox.docker_local import LocalDockerSandbox
 from tracecode.sandbox.docker_wsl import WSL2DockerSandbox
 from tracecode.sandbox.local_temp import LocalTempSandbox
 from tracecode.server.event_bus import InMemoryEventBus, RedisEventBus
@@ -392,6 +393,11 @@ class RunManager:
                 image=self.settings.docker_image,
                 default_timeout_sec=self.settings.cmd_timeout_sec,
             )
+        if backend == "docker_local":
+            return lambda: LocalDockerSandbox(
+                image=self.settings.docker_image,
+                default_timeout_sec=self.settings.cmd_timeout_sec,
+            )
         return lambda: LocalTempSandbox(default_timeout_sec=self.settings.cmd_timeout_sec)
 
     def _resolve_backend(self, backend: str | None) -> str:
@@ -403,7 +409,7 @@ class RunManager:
             chosen = backend
         else:
             chosen = self.settings.sandbox_backend
-        if chosen not in {"docker_wsl", "local_temp"}:
+        if chosen not in {"docker_wsl", "docker_local", "local_temp"}:
             raise ValueError(f"Unsupported backend: {chosen!r}")
         return chosen
 
@@ -674,7 +680,7 @@ class RunManager:
             restored_perm = "default"
         restored_require_approval = bool(ckpt.get("require_approval", True))
         ckpt_backend = str(ckpt.get("sandbox_backend") or "")
-        if ckpt_backend in {"docker_wsl", "local_temp"}:
+        if ckpt_backend in {"docker_wsl", "docker_local", "local_temp"}:
             restored_backend = ckpt_backend
         elif orig_trace.sandbox_backend == "local_temp_fallback":
             restored_backend = "local_temp"

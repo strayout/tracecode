@@ -55,6 +55,7 @@ def main() -> int:
         ROOT / "workbench-web" / "dist" / "index.html",
         ROOT / "docs",
         ROOT / "benchmarks" / "results" / "v3_eval",
+        ROOT / "benchmarks" / "upstream" / "evidence",
         ROOT / "期末作业交付",
     ]
     all_hits: list[str] = []
@@ -65,7 +66,7 @@ def main() -> int:
         for h in all_hits:
             print("  -", h)
         return 1
-    print(f"ZERO_SECRET_AUDIT_PASSED (checked {len(secrets)} secret values across web/dist, workbench-web/dist, docs, v3_eval & 期末作业交付)")
+    print(f"ZERO_SECRET_AUDIT_PASSED (checked {len(secrets)} secret values across web/dist, workbench-web/dist, docs, v3_eval, upstream/evidence & 期末作业交付)")
     return 0
 
 

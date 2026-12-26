@@ -18,7 +18,13 @@ from tracecode.config import Settings
 from tracecode.eval.harness import split_diff_sections
 from tracecode.models import TaskSpec, utc_now_iso
 from tracecode.runtime.permissions import is_secret_path
-from tracecode.sandbox.base import MAX_PACKAGED_FILE_BYTES, is_safe_project_root, should_exclude_path, validate_rel_path
+from tracecode.sandbox.base import (
+    MAX_PACKAGED_FILE_BYTES,
+    exclude_workspace_entry,
+    is_safe_project_root,
+    should_exclude_path,
+    validate_rel_path,
+)
 from tracecode.storage.base import validate_run_id
 
 DEFAULT_OPENHARMONY_PATH = Path(r"E:\resume\01-求职\实战交付\harmony-doc-qa-local")
@@ -458,12 +464,15 @@ class WorkspaceService:
             kept_dirs: list[str] = []
             for d in sorted(dirs):
                 full_d = cur / d
-                if full_d.is_symlink():
+                try:
+                    if exclude_workspace_entry(full_d):
+                        continue
+                    resolved_d = full_d.resolve()
+                except OSError:
                     continue
                 rel_d = full_d.relative_to(root).as_posix()
                 if should_exclude_path(rel_d):
                     continue
-                resolved_d = full_d.resolve()
                 if not resolved_d.is_relative_to(root):
                     continue
                 kept_dirs.append(d)
@@ -475,12 +484,15 @@ class WorkspaceService:
                 if len(entries) >= limit:
                     break
                 full_f = cur / fname
-                if full_f.is_symlink():
+                try:
+                    if exclude_workspace_entry(full_f):
+                        continue
+                    resolved_f = full_f.resolve()
+                except OSError:
                     continue
                 rel_f = full_f.relative_to(root).as_posix()
                 if is_secret_path(rel_f) or should_exclude_path(rel_f):
                     continue
-                resolved_f = full_f.resolve()
                 if not resolved_f.is_relative_to(root):
                     continue
                 try:

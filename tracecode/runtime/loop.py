@@ -479,8 +479,13 @@ class AgentRuntime:
                         step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
                         continue
 
-                    # Tool-less /goal Stop Judge: verify completion evidence before allowing stop.
-                    if self.goal_judge and goal_judges_used < self.max_goal_judges and step_idx < end_idx - 1:
+                    # Tool-less /goal Stop Judge: verify completion evidence before allowing stop (skip in plan_readonly).
+                    if (
+                        self.goal_judge
+                        and self.permission_mode != "plan_readonly"
+                        and goal_judges_used < self.max_goal_judges
+                        and step_idx < end_idx - 1
+                    ):
                         goal_judges_used += 1
                         try:
                             diff_summary = sandbox.git_diff()

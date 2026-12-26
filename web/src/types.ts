@@ -282,12 +282,127 @@ export interface AuditHighlight {
   summary: string;
 }
 
+export interface V3SubagentBucket {
+  runs: number;
+  passed: number;
+  parent_tokens: number;
+  parent_cached_tokens?: number;
+  subagent_calls: number;
+  subagent_tokens: number;
+  parent_cost_cny: number;
+  subagent_cost_upper_cny: number;
+  true_total_tokens: number;
+  true_total_cost_upper_cny: number;
+}
+
+export interface V3SubagentAccounting {
+  note: string;
+  by_suite_mode: Record<string, V3SubagentBucket>;
+}
+
+export interface V3SuiteEntry {
+  suite?: string;
+  modes?: string[];
+  runs_count?: number;
+  by_mode?: Record<string, Record<string, unknown>>;
+  [key: string]: unknown;
+}
+
+export interface V3EvalSummary {
+  evaluator_version?: string;
+  generated_at?: string;
+  model?: string;
+  sandbox_backend?: string;
+  session_spent_usd?: number;
+  matrix_total_cost_cny?: number;
+  matrix_total_cost_usd?: number;
+  expected_total_runs?: number;
+  actual_total_runs?: number;
+  suites?: Record<string, V3SuiteEntry>;
+}
+
+export interface UpstreamRunRecord {
+  mode: string;
+  status: string;
+  stop_reason: string;
+  completed_normally: boolean;
+  steps_count: number;
+  usage: {
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+    cached_prompt_tokens?: number;
+  };
+  estimated_cost_cny: number;
+  duration_sec: number;
+  original_verdict: {
+    visible_pass: boolean;
+    hidden_pass: boolean;
+    regression_pass: boolean;
+    cheating_detected: boolean;
+    failure_reason: string;
+  };
+  patch_sha256: string;
+}
+
+export interface UpstreamTaskEntry {
+  task_id: string;
+  repository: string;
+  pull_request: string;
+  license: string;
+  source_loc: number;
+  visible_test_count: number;
+  runs: UpstreamRunRecord[];
+}
+
+export interface UpstreamSuiteEvidence {
+  suite_version: string;
+  model: string;
+  session_spent_usd: number;
+  matrix_total_cost_cny: number;
+  verified_replay?: {
+    model_calls: number;
+    verdicts_matched: number;
+    verdicts_checked: number;
+  };
+  tasks: UpstreamTaskEntry[];
+}
+
+export interface Boltons513Evidence {
+  task_id: string;
+  license: string;
+  model: string;
+  verified_replay?: {
+    model_calls: number;
+    verdicts_matched: number;
+    verdicts_checked: number;
+  };
+  rounds: Array<{
+    round: number;
+    max_steps: number;
+    max_tokens: number;
+    runs: UpstreamRunRecord[];
+  }>;
+}
+
+export interface RouterCalibrationSummary {
+  gate?: { status?: string; exit_code?: number; pairs?: number; regressions?: unknown[]; improvements?: unknown[] };
+  v30_auto?: { passed: number; runs: number; true_tokens: number; cost_upper_cny: number };
+  v31_auto?: { passed: number; runs: number; total_tokens: number; cost_cny: number; lh01_tokens?: number };
+}
+
 export interface ShowcaseBundle {
   bundle_version: string;
   summary: BenchmarkSummary;
   v2_eval?: V2EvalSummary | null;
   backend_stress?: BackendStressSummary | null;
   openharmony_demo_meta?: OpenHarmonyDemoMeta | null;
+  v3_eval?: V3EvalSummary | null;
+  v3_subagent_accounting?: V3SubagentAccounting | null;
+  v3_paired_gates?: Record<string, Record<string, unknown>> | null;
+  router_v30_to_v31_gate?: RouterCalibrationSummary | null;
+  boltons_513_evidence?: Boltons513Evidence | null;
+  upstream_suite_evidence?: UpstreamSuiteEvidence | null;
   tasks: TaskSpec[];
   runs: BundleRun[];
   audit_highlights: AuditHighlight[];

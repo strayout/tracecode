@@ -421,12 +421,6 @@ class ContextCompactor:
             f"{summary_text}"
         )
         base_summary_msg = {"role": "user", "content": base_summary_content}
-        base_after = estimate_context_chars([*head, base_summary_msg, *tail])
-        if base_after >= before and level == "L3_summary":
-            # Avoid replacing history if summary did not actually reduce size.
-            self._record_autocompact_failure(run_id)
-            return messages, None, usage
-
         restored_block = ""
         if rf_state is not None:
             rf_state.clear_range_cache()
@@ -435,6 +429,17 @@ class ContextCompactor:
         summary_msg = {"role": "user", "content": base_summary_content + restored_block}
         new_messages = [*head, summary_msg, *tail]
         after = estimate_context_chars(new_messages)
+
+        # L-V3-2: Evaluate full post-restore size before accepting compaction; drop restore block if it bloats context.
+        if after >= before and restored_block:
+            summary_msg = base_summary_msg
+            new_messages = [*head, summary_msg, *tail]
+            after = estimate_context_chars(new_messages)
+
+        if after >= before and level == "L3_summary":
+            # Avoid replacing history if summary did not actually reduce size.
+            self._record_autocompact_failure(run_id)
+            return messages, None, usage
 
         if llm_failed:
             self._record_autocompact_failure(run_id)

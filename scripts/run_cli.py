@@ -18,6 +18,7 @@ from tracecode.mcp import McpManager
 from tracecode.models import RunStatus, TokenUsage, ToolCall
 from tracecode.runtime.loop import AgentRuntime
 from tracecode.runtime.workspace import WorkspaceService, build_local_project_task
+from tracecode.sandbox.docker_local import LocalDockerSandbox
 from tracecode.sandbox.docker_wsl import WSL2DockerSandbox
 from tracecode.sandbox.local_temp import LocalTempSandbox
 from tracecode.storage import create_repository
@@ -116,7 +117,7 @@ def main() -> int:
     parser.add_argument("--test-cmd", default="pytest -q", help="Test file/hint for local project")
     parser.add_argument("--mode", choices=["text", "ast"], default="text")
     parser.add_argument("--permission-mode", choices=["default", "accept_edits", "plan_readonly"], default="accept_edits")
-    parser.add_argument("--backend", choices=["docker_wsl", "local_temp"], default=None)
+    parser.add_argument("--backend", choices=["docker_wsl", "docker_local", "local_temp"], default=None)
     parser.add_argument("--mock", action="store_true", help="Run offline scripted mock LLM demo")
     parser.add_argument("--enable-mcp", action="store_true", help="Connect stdio MCP servers from tracecode_mcp.json")
     parser.add_argument("--apply", action="store_true", help="Apply resulting patch to --project after passing")
@@ -143,6 +144,11 @@ def main() -> int:
         if backend_name == "docker_wsl":
             return WSL2DockerSandbox(
                 distro=settings.wsl_distro,
+                image=settings.docker_image,
+                default_timeout_sec=settings.cmd_timeout_sec,
+            )
+        if backend_name == "docker_local":
+            return LocalDockerSandbox(
                 image=settings.docker_image,
                 default_timeout_sec=settings.cmd_timeout_sec,
             )

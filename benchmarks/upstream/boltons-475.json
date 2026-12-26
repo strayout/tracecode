@@ -1,0 +1,46 @@
+{
+  "repository": "https://github.com/mahmoud/boltons",
+  "pull_request": "https://github.com/mahmoud/boltons/pull/475",
+  "license": "BSD-3-Clause",
+  "license_evidence": "evidence/LICENSE.boltons",
+  "source_loc": 1388,
+  "base": {
+    "commit": "1cdc0e9d36f3eb32608f3b34885717697643e9b8",
+    "sha256": {
+      "LICENSE": "c301912653a8d8c99eab6212aa3aea8d164ea249d8ad53c941e0558a0a5ac1e3",
+      "boltons/__init__.py": "57d162d009438f94f8bc71c8b527fc963eb951066f890c97730d4adc27f2c160",
+      "boltons/strutils.py": "942cf2e33492fa6eb48508d74cd96cf2545dec50c26a2ab361bbf81507317943",
+      "tests/test_strutils.py": "751244c8b604f8dda320f58ac328a749bcd8dfa80a64426d371a71b74defc43f"
+    }
+  },
+  "fix": {
+    "commit": "45a251181fba4c5a4ecc05e838da1c394e1ed0e4",
+    "sha256": {
+      "boltons/strutils.py": "fcf4c6487b8947e256303c5c984c7a0283129b442269ab4328257257e486541f",
+      "tests/test_strutils.py": "573eddf6ae1d3e9c1b659ae3c2fda619fe5feaa1ff1611d39298c54ff3ca74ef"
+    }
+  },
+  "staging_map": {
+    "LICENSE": "LICENSE",
+    "boltons/__init__.py": "boltons/__init__.py",
+    "boltons/strutils.py": "boltons/strutils.py",
+    "tests/test_strutils.py": "tests/test_strutils.py"
+  },
+  "visible_test_count": 23,
+  "hidden_tests": {
+    "source": "tests/test_strutils.py",
+    "fix_lines_inclusive": [[53, 72]],
+    "header": "import pytest\nfrom boltons import strutils\n\n",
+    "expected_pass_fix": 4,
+    "expected_fail_base": 4
+  },
+  "task": {
+    "task_id": "boltons-475",
+    "title": "Fix Unicode line separators in iter_splitlines and indent",
+    "description": "In boltons/strutils.py, iter_splitlines() and indent() fail to split on Unicode line/paragraph separators U+2028 and U+2029, and instead erroneously split on literal ' 28' / ' 29' sequences (e.g., 'February 28'). Fix the line-ending regular expression in boltons/strutils.py so Unicode line separators are handled properly while preserving spaces followed by digits. Preserve existing tests.",
+    "visible_tests": ["tests/test_strutils.py"],
+    "target_files": ["boltons/strutils.py"],
+    "category": "bugfix",
+    "difficulty": "easy"
+  }
+}

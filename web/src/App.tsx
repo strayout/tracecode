@@ -593,6 +593,11 @@ export function App() {
           <AblationTab
             summary={showcaseBundle.summary}
             v2Eval={showcaseBundle.v2_eval ?? null}
+            v3Eval={showcaseBundle.v3_eval ?? null}
+            v3SubagentAccounting={showcaseBundle.v3_subagent_accounting ?? null}
+            routerGate={showcaseBundle.router_v30_to_v31_gate ?? null}
+            boltonsEvidence={showcaseBundle.boltons_513_evidence ?? null}
+            upstreamSuite={showcaseBundle.upstream_suite_evidence ?? null}
             tasks={showcaseBundle.tasks}
             runs={runs}
             onJumpToRun={handleJumpToRun}

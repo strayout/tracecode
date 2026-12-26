@@ -160,6 +160,9 @@ export interface RunTrace {
   parent_run_id?: string | null;
   checkpoint_step?: number;
   config_fingerprint?: string;
+  selected_mode_reason?: string;
+  cache_break_events?: Array<Record<string, unknown>>;
+  goal_judge_events?: Array<Record<string, unknown>>;
   started_at: string;
   finished_at: string | null;
   stop_reason: string;

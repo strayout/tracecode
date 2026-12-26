@@ -36,7 +36,7 @@ class Settings(BaseModel):
     max_steps: int = Field(default=10, ge=1, le=50)
     max_tokens: int = Field(default=40000, ge=1000)
     context_char_budget: int = Field(default=32000, ge=4000)
-    sandbox_backend: Literal["docker_wsl", "local_temp"] = Field(default="docker_wsl")
+    sandbox_backend: Literal["docker_wsl", "docker_local", "local_temp"] = Field(default="docker_wsl")
     wsl_distro: str = Field(default="Ubuntu-E")
     docker_image: str = Field(default="tracecode-sandbox:py311")
     cmd_timeout_sec: int = Field(default=20, ge=1, le=300)
@@ -64,7 +64,7 @@ def load_settings(env_file: Path | str | None = None) -> Settings:
         api_mode_raw = "auto"
 
     sandbox_raw = os.getenv("TRACECODE_SANDBOX_BACKEND", "docker_wsl").strip().lower()
-    if sandbox_raw not in {"docker_wsl", "local_temp"}:
+    if sandbox_raw not in {"docker_wsl", "docker_local", "local_temp"}:
         sandbox_raw = "docker_wsl"
 
     storage_raw = os.getenv("TRACECODE_STORAGE_BACKEND", "auto").strip().lower()

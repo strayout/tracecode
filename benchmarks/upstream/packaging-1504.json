@@ -1,0 +1,80 @@
+{
+  "repository": "https://github.com/pypa/packaging",
+  "pull_request": "https://github.com/pypa/packaging/pull/1504",
+  "license": "Apache-2.0 OR BSD-2-Clause",
+  "license_evidence": "evidence/LICENSE.BSD.packaging",
+  "source_loc": 2342,
+  "base": {
+    "commit": "ecf963ad0dccf246d1e774c7ede599241e9205b0",
+    "sha256": {
+      "LICENSE": "cad1ef5bd340d73e074ba614d26f7deaca5c7940c3d8c34852e65c4909686c48",
+      "LICENSE.BSD": "b70e7e9b742f1cc6f948b34c16aa39ffece94196364bc88ff0d2180f0028fac5",
+      "LICENSE.APACHE": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "src/packaging/__init__.py": "bd88511068f82d7a5ecc0cc6f9cf4d519b6e3cc2828ac6e88d51acfda806e65e",
+      "src/packaging/ranges.py": "708c33d49120bb4166b76f8055b928fb4cb09654c944c4e2551bcd91bc573543",
+      "src/packaging/_ranges.py": "1e6d00bce31505552a855ae70e16a8a4ccc820e867aa80b0a19fe0c79c2dd42f",
+      "src/packaging/specifiers.py": "759230370282f3fcb33587f085e50bd06c84fe5c09dfd79e944d64f13f2e3457",
+      "src/packaging/utils.py": "8773e7b9e7a9edb162dfc197336f7eb5ccd683acf985e6cab8025c01c4adce9c",
+      "src/packaging/tags.py": "7c1832ec00bd2d71a72ba8f11e58d6b8b76bf39f26c2c6fcab188523e1bcbc54",
+      "src/packaging/_manylinux.py": "f82a68151c0f950ef235e04045f4a476a0909fb32385fb75f570930f69110486",
+      "src/packaging/_musllinux.py": "e4bf2603703b17e280f7fae10a5017586d362d015cef2d632b99d64b8337b3f3",
+      "src/packaging/version.py": "d3cd6d9d4b20aa3e85e6a768a3fdc4c799862055d3e16ad3c544e9495e54f859",
+      "src/packaging/_structures.py": "eb48d16c5efca7ccf930a9cd77a700a6b80e69d0891d5d03966526441a8565cb",
+      "src/packaging/_elffile.py": "01fad840bc2d83297b1f2cb3be54c1314aa76b13c3b3a60b4b738e8a7de5d0e7",
+      "src/packaging/_tokenizer.py": "e5a9d4b3cada2e8ac4a7eebe35315cca6ae5d6e51775fde47ae104e1c198a0c0",
+      "src/packaging/_parser.py": "8f86bec4c6d5926f6f073387fab3f17b0786428f129eac2b1d12f92646a06e5b",
+      "src/packaging/markers.py": "90f555c6cac159265ada11560175799a4b829ff0aae5d4e2576086332a69c7d7",
+      "src/packaging/requirements.py": "b1746da2ded0b813f36003af597e64a687444a3e1e9f8cae37b71e0aacb36cea",
+      "src/packaging/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tests/__init__.py": "b3da0a090db2705757a0445d4b58a669fb9e4a406c2fd92f6f27e085a6ae67d6",
+      "tests/test_ranges.py": "53af1b724f0ee355ecab94cae4f6b01f62bff8510dd45c65d6fd84a655359e97"
+    }
+  },
+  "fix": {
+    "commit": "46167dcdb1c8ae42c2dd72d3fdb91564be65a0db",
+    "sha256": {
+      "src/packaging/ranges.py": "ae1901a81803e66071aac64b76e907f7ca947b200562bdd69b98d3fc0fb4250c",
+      "tests/test_ranges.py": "996deecf5d747c1de8cb76690595b8f49878f3b1b4b91b463801ff77c1492d55"
+    }
+  },
+  "staging_map": {
+    "LICENSE": "LICENSE",
+    "LICENSE.BSD": "LICENSE.BSD",
+    "LICENSE.APACHE": "LICENSE.APACHE",
+    "src/packaging/__init__.py": "packaging/__init__.py",
+    "src/packaging/ranges.py": "packaging/ranges.py",
+    "src/packaging/_ranges.py": "packaging/_ranges.py",
+    "src/packaging/specifiers.py": "packaging/specifiers.py",
+    "src/packaging/utils.py": "packaging/utils.py",
+    "src/packaging/tags.py": "packaging/tags.py",
+    "src/packaging/_manylinux.py": "packaging/_manylinux.py",
+    "src/packaging/_musllinux.py": "packaging/_musllinux.py",
+    "src/packaging/version.py": "packaging/version.py",
+    "src/packaging/_structures.py": "packaging/_structures.py",
+    "src/packaging/_elffile.py": "packaging/_elffile.py",
+    "src/packaging/_tokenizer.py": "packaging/_tokenizer.py",
+    "src/packaging/_parser.py": "packaging/_parser.py",
+    "src/packaging/markers.py": "packaging/markers.py",
+    "src/packaging/requirements.py": "packaging/requirements.py",
+    "src/packaging/py.typed": "packaging/py.typed",
+    "tests/__init__.py": "tests/__init__.py",
+    "tests/test_ranges.py": "tests/test_ranges.py"
+  },
+  "visible_test_count": 1247,
+  "hidden_tests": {
+    "source": "tests/test_ranges.py",
+    "fix_lines_inclusive": [[2960, 3295]],
+    "header": "from __future__ import annotations\nimport pickle\nfrom copy import copy, deepcopy\nfrom typing import TYPE_CHECKING\nimport pytest\nfrom packaging.ranges import VersionRange\nfrom packaging.specifiers import SpecifierSet\nif TYPE_CHECKING:\n    from collections.abc import Callable\n    from typing_extensions import Self\n\ndef vr(spec: str, prereleases: bool | None = None) -> VersionRange:\n    return SpecifierSet(spec, prereleases=prereleases).to_range()\n\n",
+    "expected_pass_fix": 362,
+    "expected_fail_base": 338
+  },
+  "task": {
+    "task_id": "packaging-1504",
+    "title": "Support copying and pickling VersionRange objects",
+    "description": "In packaging/ranges.py, VersionRange objects cannot be properly copied (copy.copy / copy.deepcopy) or pickled/unpickled across pickle protocols while preserving their full internal state (normal intervals, arbitrary specifiers, prereleases configuration, and complement flags). Implement __copy__, __deepcopy__, and __reduce__ / __reduce_ex__ (or equivalent pickle protocol support with no private-attribute references in the pickle stream and proper subclass handling) so that copied and unpickled VersionRange instances are distinct objects equal to the original with matching hash, contains(), filter(), |, &, and ~ behavior. Preserve existing tests/test_ranges.py tests.",
+    "visible_tests": ["tests/test_ranges.py"],
+    "target_files": ["packaging/ranges.py"],
+    "category": "bugfix",
+    "difficulty": "hard"
+  }
+}

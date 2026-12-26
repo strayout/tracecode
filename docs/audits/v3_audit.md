@@ -61,8 +61,8 @@ All **HIGH** (`H-V3-1`, `H-V3-2`) and **MEDIUM** (`M-V3-1`–`M-V3-7`) findings 
 - Rebuilt PyInstaller sidecar: **50,356,539 bytes**, isolated temp-dir smoke test **EXIT 0**.
 - Rebuilt Tauri 2 release binary: `cargo build --release` **EXIT 0 (1m 19s)**.
 
-### Minor Low-Priority Deferrals (Non-Blocking)
-- **L-V3-2:** `summary_compact()` compares `base_after < before` prior to appending `restored_block` (low impact; oversized restores are still truncated).
-- **L-V3-3:** `list_project_tree` / `inspect_repo_complexity` check `.is_symlink()` rather than `exclude_workspace_entry` (Windows junctions in trusted local projects).
-- **L-V3-6:** `mysql_repo.py` legacy `tc_runs.client_request_id` pre-check and skipping `/goal` judge in `plan_readonly`.
+### Minor Low-Priority Deferrals (Non-Blocking) — **ALL CLOSED in V3.1**
+- **L-V3-2 (CLOSED in V3.1):** `ContextCompactor.summary_compact()` now evaluates full post-restore size before accepting compaction, dropping `restored_block` if restoring would exceed `before` size (`tests/test_v3_runtime_and_distributed.py::test_v31_lv32_restore_never_enlarges_and_lv36_plan_skips_goal_judge`).
+- **L-V3-3 (CLOSED in V3.1):** `inspect_repo_metrics()` (`router.py`) and `list_project_tree()` (`workspace.py`) now use `exclude_workspace_entry()` (blocking Windows NTFS junctions/reparse points as well as POSIX symlinks) plus `.resolve().is_relative_to(root)`.
+- **L-V3-6 (CLOSED in V3.1):** `loop.py` skips `/goal` LLM Stop Judge when `permission_mode == "plan_readonly"`; `mysql_repo.py::reserve_client_request_id()` pre-checks legacy `tc_runs.client_request_id` rows lacking `params_hash` and refuses blind duplicate insertion with `"conflict"`.
 

@@ -1,0 +1,26 @@
+{
+  "run_id": "lh_02_mini_orm_query_builder__auto",
+  "task_id": "lh_02_mini_orm_query_builder",
+  "mode": "auto",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "miniorm/compiler.py",
+    "miniorm/joins.py",
+    "miniorm/query.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 7,
+  "total_tokens": 42859,
+  "cached_prompt_tokens": 28160,
+  "estimated_cost_cny": 0.678038,
+  "duration_sec": 67.473,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "...                                                                      [100%]\n3 passed in 0.06s",
+  "hidden_output": "...                                                                      [100%]\n3 passed in 0.06s",
+  "config_fingerprint": "638e3786b4c116d6b114"
+}

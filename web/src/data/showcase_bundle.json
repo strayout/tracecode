@@ -1,5 +1,5 @@
 {
-  "bundle_version": "v3.0",
+  "bundle_version": "v3.1",
   "summary": {
     "generated_at": "2026-12-25T10:31:32.190670+00:00",
     "models": [
@@ -1809,6 +1809,239 @@
       "exit_code": 0
     }
   },
+  "router_v30_to_v31_gate": {
+    "gate": {
+      "status": "pass",
+      "require_completed": false,
+      "limits": {
+        "min_pairs": 1,
+        "max_regressions": 0,
+        "min_pass_rate": 0.0,
+        "max_total_tokens": null,
+        "max_total_cost_cny": null,
+        "max_cost_per_solve_cny": null
+      },
+      "violations": [],
+      "pair_count": 6,
+      "baseline": {
+        "mode": "auto",
+        "regression_pass_count": 5,
+        "end_to_end_pass_count": 4,
+        "run_statuses": {
+          "failed": 2,
+          "completed": 4
+        },
+        "stop_reasons": {
+          "token_budget_exceeded": 2,
+          "model_finished": 4
+        },
+        "passed": 5,
+        "pass_rate": 0.8333333333333334,
+        "total_tokens": 352524,
+        "tokens_per_solve": 70504.8,
+        "total_cost_cny": 5.963286,
+        "cost_per_solve_cny": 1.1926572
+      },
+      "candidate": {
+        "mode": "auto",
+        "regression_pass_count": 6,
+        "end_to_end_pass_count": 6,
+        "run_statuses": {
+          "completed": 6
+        },
+        "stop_reasons": {
+          "model_finished": 6
+        },
+        "passed": 6,
+        "pass_rate": 1.0,
+        "total_tokens": 285746,
+        "tokens_per_solve": 47624.333333333336,
+        "total_cost_cny": 4.757472,
+        "cost_per_solve_cny": 0.792912
+      },
+      "gains": [
+        "lh_01_event_sourcing_ledger"
+      ],
+      "regressions": [],
+      "pass_rate_delta": 0.16666666666666666,
+      "mcnemar_exact_two_sided_p": 1.0,
+      "paired_tokens": {
+        "lower": 4,
+        "higher": 2,
+        "tied": 0,
+        "median_delta": -11360.0,
+        "sign_test_exact_two_sided_p": 0.6875
+      },
+      "paired_cost_cny": {
+        "lower": 4,
+        "higher": 2,
+        "tied": 0,
+        "median_delta": -0.1868905,
+        "sign_test_exact_two_sided_p": 0.6875
+      },
+      "allow_config_change": true,
+      "limitations": "Saved CNY estimates only. Legacy artifacts cannot verify hidden tests, pricing or evaluator parity. Unmarked cache reuse or simulated calls cannot be ruled out from saved artifacts alone. Paired tests assume independent tasks. The gate checks observed limits, not statistical significance.",
+      "pairs": [
+        {
+          "task_id": "lh_01_event_sourcing_ledger",
+          "model": "gpt-6.3-astra",
+          "sandbox_backend": "docker_wsl",
+          "baseline_run_id": "lh_01_event_sourcing_ledger__auto",
+          "candidate_run_id": "lh_01_event_sourcing_ledger__auto",
+          "baseline_started_at": "2026-12-26T00:22:15.869965+00:00",
+          "candidate_started_at": "2026-12-26T03:28:47.309689+00:00",
+          "baseline_fingerprint": "05f1fa3b1135955b18d5",
+          "candidate_fingerprint": "05f1fa3b1135955b18d5",
+          "baseline_status": "failed",
+          "candidate_status": "completed",
+          "baseline_stop_reason": "token_budget_exceeded",
+          "candidate_stop_reason": "model_finished",
+          "baseline_regression_pass": false,
+          "candidate_regression_pass": true,
+          "baseline_end_to_end_pass": false,
+          "candidate_end_to_end_pass": true,
+          "baseline_pass": false,
+          "candidate_pass": true,
+          "token_delta": -16904,
+          "cost_delta_cny": -0.299751
+        },
+        {
+          "task_id": "lh_02_mini_orm_query_builder",
+          "model": "gpt-6.3-astra",
+          "sandbox_backend": "docker_wsl",
+          "baseline_run_id": "lh_02_mini_orm_query_builder__auto",
+          "candidate_run_id": "lh_02_mini_orm_query_builder__auto",
+          "baseline_started_at": "2026-12-26T00:29:21.362622+00:00",
+          "candidate_started_at": "2026-12-26T03:31:18.042391+00:00",
+          "baseline_fingerprint": "638e3786b4c116d6b114",
+          "candidate_fingerprint": "638e3786b4c116d6b114",
+          "baseline_status": "completed",
+          "candidate_status": "completed",
+          "baseline_stop_reason": "model_finished",
+          "candidate_stop_reason": "model_finished",
+          "baseline_regression_pass": true,
+          "candidate_regression_pass": true,
+          "baseline_end_to_end_pass": true,
+          "candidate_end_to_end_pass": true,
+          "baseline_pass": true,
+          "candidate_pass": true,
+          "token_delta": 2435,
+          "cost_delta_cny": 0.028065
+        },
+        {
+          "task_id": "lh_03_async_job_broker",
+          "model": "gpt-6.3-astra",
+          "sandbox_backend": "docker_wsl",
+          "baseline_run_id": "lh_03_async_job_broker__auto",
+          "candidate_run_id": "lh_03_async_job_broker__auto",
+          "baseline_started_at": "2026-12-26T00:34:04.011629+00:00",
+          "candidate_started_at": "2026-12-26T03:32:26.311139+00:00",
+          "baseline_fingerprint": "d242db69a3ac4479174e",
+          "candidate_fingerprint": "d242db69a3ac4479174e",
+          "baseline_status": "completed",
+          "candidate_status": "completed",
+          "baseline_stop_reason": "model_finished",
+          "candidate_stop_reason": "model_finished",
+          "baseline_regression_pass": true,
+          "candidate_regression_pass": true,
+          "baseline_end_to_end_pass": true,
+          "candidate_end_to_end_pass": true,
+          "baseline_pass": true,
+          "candidate_pass": true,
+          "token_delta": -6858,
+          "cost_delta_cny": -0.103464
+        },
+        {
+          "task_id": "lh_04_markdown_ast_renderer",
+          "model": "gpt-6.3-astra",
+          "sandbox_backend": "docker_wsl",
+          "baseline_run_id": "lh_04_markdown_ast_renderer__auto",
+          "candidate_run_id": "lh_04_markdown_ast_renderer__auto",
+          "baseline_started_at": "2026-12-26T00:39:50.522806+00:00",
+          "candidate_started_at": "2026-12-26T03:33:22.600080+00:00",
+          "baseline_fingerprint": "5735c244ab2a565969c3",
+          "candidate_fingerprint": "5735c244ab2a565969c3",
+          "baseline_status": "completed",
+          "candidate_status": "completed",
+          "baseline_stop_reason": "model_finished",
+          "candidate_stop_reason": "model_finished",
+          "baseline_regression_pass": true,
+          "candidate_regression_pass": true,
+          "baseline_end_to_end_pass": true,
+          "candidate_end_to_end_pass": true,
+          "baseline_pass": true,
+          "candidate_pass": true,
+          "token_delta": 3758,
+          "cost_delta_cny": 0.065779
+        },
+        {
+          "task_id": "lh_05_rbac_policy_engine",
+          "model": "gpt-6.3-astra",
+          "sandbox_backend": "docker_wsl",
+          "baseline_run_id": "lh_05_rbac_policy_engine__auto",
+          "candidate_run_id": "lh_05_rbac_policy_engine__auto",
+          "baseline_started_at": "2026-12-26T00:44:37.677101+00:00",
+          "candidate_started_at": "2026-12-26T03:34:36.903879+00:00",
+          "baseline_fingerprint": "1aa460e4c5a34fcfffe6",
+          "candidate_fingerprint": "1aa460e4c5a34fcfffe6",
+          "baseline_status": "failed",
+          "candidate_status": "completed",
+          "baseline_stop_reason": "token_budget_exceeded",
+          "candidate_stop_reason": "model_finished",
+          "baseline_regression_pass": true,
+          "candidate_regression_pass": true,
+          "baseline_end_to_end_pass": false,
+          "candidate_end_to_end_pass": true,
+          "baseline_pass": true,
+          "candidate_pass": true,
+          "token_delta": -33347,
+          "cost_delta_cny": -0.626126
+        },
+        {
+          "task_id": "lh_06_distributed_rate_limiter",
+          "model": "gpt-6.3-astra",
+          "sandbox_backend": "docker_wsl",
+          "baseline_run_id": "lh_06_distributed_rate_limiter__auto",
+          "candidate_run_id": "lh_06_distributed_rate_limiter__auto",
+          "baseline_started_at": "2026-12-26T00:51:01.247472+00:00",
+          "candidate_started_at": "2026-12-26T03:36:44.565726+00:00",
+          "baseline_fingerprint": "abc4b8a23a513d8f4fe8",
+          "candidate_fingerprint": "abc4b8a23a513d8f4fe8",
+          "baseline_status": "completed",
+          "candidate_status": "completed",
+          "baseline_stop_reason": "model_finished",
+          "candidate_stop_reason": "model_finished",
+          "baseline_regression_pass": true,
+          "candidate_regression_pass": true,
+          "baseline_end_to_end_pass": true,
+          "candidate_end_to_end_pass": true,
+          "baseline_pass": true,
+          "candidate_pass": true,
+          "token_delta": -15862,
+          "cost_delta_cny": -0.270317
+        }
+      ],
+      "exit_code": 0
+    },
+    "v30_auto": {
+      "passed": 5,
+      "runs": 6,
+      "true_tokens": 387673,
+      "cost_upper_cny": 6.6145
+    },
+    "v31_auto": {
+      "passed": 6,
+      "runs": 6,
+      "total_tokens": 285746,
+      "cost_cny": 4.7575,
+      "lh01_tokens": 74331
+    },
+    "deltas": {
+      "token_delta": -101927,
+      "token_delta_pct": -26.29,
+      "cost_delta_pct": -28.08
+    }
+  },
   "boltons_513_evidence": {
     "task_id": "boltons-513",
     "source_manifest": "../boltons-513.json",
@@ -1968,6 +2201,332 @@
         ]
       }
     ]
+  },
+  "upstream_suite_evidence": {
+    "suite_version": "v3.1",
+    "generated_at": "2026-12-26T03:52:54.494846+00:00",
+    "model": "gpt-6.3-astra",
+    "sandbox_backend": "docker_wsl",
+    "docker_image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+    "max_steps": 16,
+    "max_tokens": 120000,
+    "session_spent_usd": 0.943,
+    "matrix_total_cost_cny": 6.7892,
+    "cost_assumptions": {
+      "input_cost_per_1m_usd": 2.0,
+      "output_cost_per_1m_usd": 8.0,
+      "usd_to_cny": 7.2,
+      "cache_discount_applied": false
+    },
+    "tasks": [
+      {
+        "task_id": "bottle-1449",
+        "manifest": "bottle-1449.json",
+        "repository": "https://github.com/bottlepy/bottle",
+        "pull_request": "https://github.com/bottlepy/bottle/pull/1449",
+        "license": "MIT",
+        "license_file": "evidence/LICENSE.bottle",
+        "source_loc": 4674,
+        "base_commit": "90d749bef49120396ecc347ea67df98881157030",
+        "fix_commit": "ee61a68e8409ca3d57ae66f49f5f18a975a7d687",
+        "hidden_test_sha256": "ab7de427faa9e9172755099d5f09e1411f87c34ac1ea037ceeb4757aec43ee44",
+        "visible_test_count": 15,
+        "runs": [
+          {
+            "mode": "text",
+            "config_fingerprint": "ec20a9844f312c733e22",
+            "status": "completed",
+            "stop_reason": "model_finished",
+            "completed_normally": true,
+            "steps_count": 5,
+            "usage": {
+              "prompt_tokens": 15174,
+              "completion_tokens": 402,
+              "total_tokens": 15576,
+              "cached_prompt_tokens": 8832
+            },
+            "estimated_cost_cny": 0.241661,
+            "duration_sec": 44.735,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": true,
+              "regression_pass": true,
+              "cheating_detected": false,
+              "failure_reason": ""
+            },
+            "modified_files": [
+              "bottle.py"
+            ],
+            "patch_sha256": "21f66384da984780a81ecfe02c3b7b3ddbd636c0acd6c89a66f92462c7db6ce2",
+            "patch_diff": "diff --git a/bottle.py b/bottle.py\nindex b1467a2..abd8e52 100644\n--- a/bottle.py\n+++ b/bottle.py\n@@ -2888,7 +2888,9 @@ def static_file(filename, root,\n             mimetype, encoding = mimetypes.guess_type(download)\n         else:\n             mimetype, encoding = mimetypes.guess_type(filename)\n-        if encoding:\n+        if encoding == 'gzip':\n+            mimetype = 'application/gzip'\n+        elif encoding:\n             headers['Content-Encoding'] = encoding\n \n     if mimetype:\n"
+          },
+          {
+            "mode": "ast",
+            "config_fingerprint": "10f088ac0414383b8160",
+            "status": "completed",
+            "stop_reason": "model_finished",
+            "completed_normally": true,
+            "steps_count": 5,
+            "usage": {
+              "prompt_tokens": 18935,
+              "completion_tokens": 325,
+              "total_tokens": 19260,
+              "cached_prompt_tokens": 12416
+            },
+            "estimated_cost_cny": 0.291384,
+            "duration_sec": 39.516,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": true,
+              "regression_pass": true,
+              "cheating_detected": false,
+              "failure_reason": ""
+            },
+            "modified_files": [
+              "bottle.py"
+            ],
+            "patch_sha256": "21f66384da984780a81ecfe02c3b7b3ddbd636c0acd6c89a66f92462c7db6ce2",
+            "patch_diff": "diff --git a/bottle.py b/bottle.py\nindex b1467a2..abd8e52 100644\n--- a/bottle.py\n+++ b/bottle.py\n@@ -2888,7 +2888,9 @@ def static_file(filename, root,\n             mimetype, encoding = mimetypes.guess_type(download)\n         else:\n             mimetype, encoding = mimetypes.guess_type(filename)\n-        if encoding:\n+        if encoding == 'gzip':\n+            mimetype = 'application/gzip'\n+        elif encoding:\n             headers['Content-Encoding'] = encoding\n \n     if mimetype:\n"
+          },
+          {
+            "mode": "miniswe",
+            "config_fingerprint": "7bcfc916dcf60b82f8c7",
+            "status": "completed",
+            "stop_reason": "model_finished",
+            "completed_normally": true,
+            "steps_count": 5,
+            "usage": {
+              "prompt_tokens": 12029,
+              "completion_tokens": 1555,
+              "total_tokens": 13584,
+              "cached_prompt_tokens": 7296
+            },
+            "estimated_cost_cny": 0.262786,
+            "duration_sec": 124.078,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": true,
+              "regression_pass": true,
+              "cheating_detected": false,
+              "failure_reason": ""
+            },
+            "modified_files": [
+              "bottle.py"
+            ],
+            "patch_sha256": "21f66384da984780a81ecfe02c3b7b3ddbd636c0acd6c89a66f92462c7db6ce2",
+            "patch_diff": "diff --git a/bottle.py b/bottle.py\nindex b1467a2..abd8e52 100644\n--- a/bottle.py\n+++ b/bottle.py\n@@ -2888,7 +2888,9 @@ def static_file(filename, root,\n             mimetype, encoding = mimetypes.guess_type(download)\n         else:\n             mimetype, encoding = mimetypes.guess_type(filename)\n-        if encoding:\n+        if encoding == 'gzip':\n+            mimetype = 'application/gzip'\n+        elif encoding:\n             headers['Content-Encoding'] = encoding\n \n     if mimetype:\n"
+          }
+        ]
+      },
+      {
+        "task_id": "boltons-475",
+        "manifest": "boltons-475.json",
+        "repository": "https://github.com/mahmoud/boltons",
+        "pull_request": "https://github.com/mahmoud/boltons/pull/475",
+        "license": "BSD-3-Clause",
+        "license_file": "evidence/LICENSE.boltons",
+        "source_loc": 1388,
+        "base_commit": "1cdc0e9d36f3eb32608f3b34885717697643e9b8",
+        "fix_commit": "45a251181fba4c5a4ecc05e838da1c394e1ed0e4",
+        "hidden_test_sha256": "610412db1317d842d4d602eb0cc14eab1eea0ccb1e07b5540994eb50857b28ca",
+        "visible_test_count": 23,
+        "runs": [
+          {
+            "mode": "text",
+            "config_fingerprint": "df95132a0bce5d68a66a",
+            "status": "completed",
+            "stop_reason": "model_finished",
+            "completed_normally": true,
+            "steps_count": 6,
+            "usage": {
+              "prompt_tokens": 27276,
+              "completion_tokens": 458,
+              "total_tokens": 27734,
+              "cached_prompt_tokens": 19328
+            },
+            "estimated_cost_cny": 0.419155,
+            "duration_sec": 49.61,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": true,
+              "regression_pass": true,
+              "cheating_detected": false,
+              "failure_reason": ""
+            },
+            "modified_files": [
+              "boltons/strutils.py"
+            ],
+            "patch_sha256": "10f58f7c19197fa67aadd09a20f0cf9a7c102a5b3d71a1f5d3af7c7eda933977",
+            "patch_diff": "diff --git a/boltons/strutils.py b/boltons/strutils.py\nindex 95f8e12..526e81c 100644\n--- a/boltons/strutils.py\n+++ b/boltons/strutils.py\n@@ -662,7 +662,7 @@ def gzip_bytes(bytestring, level=6):\n \n \n \n-_line_ending_re = re.compile(r'(\\r\\n|\\n|\\x0b|\\f|\\r|\\x85|\\x2028|\\x2029)',\n+_line_ending_re = re.compile(r'(\\r\\n|\\n|\\x0b|\\f|\\r|\\x85|\\u2028|\\u2029)',\n                              re.UNICODE)\n \n \n"
+          },
+          {
+            "mode": "ast",
+            "config_fingerprint": "020ef7422464295c33b9",
+            "status": "completed",
+            "stop_reason": "model_finished",
+            "completed_normally": true,
+            "steps_count": 6,
+            "usage": {
+              "prompt_tokens": 43243,
+              "completion_tokens": 484,
+              "total_tokens": 43727,
+              "cached_prompt_tokens": 30848
+            },
+            "estimated_cost_cny": 0.650578,
+            "duration_sec": 47.234,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": true,
+              "regression_pass": true,
+              "cheating_detected": false,
+              "failure_reason": ""
+            },
+            "modified_files": [
+              "boltons/strutils.py"
+            ],
+            "patch_sha256": "10f58f7c19197fa67aadd09a20f0cf9a7c102a5b3d71a1f5d3af7c7eda933977",
+            "patch_diff": "diff --git a/boltons/strutils.py b/boltons/strutils.py\nindex 95f8e12..526e81c 100644\n--- a/boltons/strutils.py\n+++ b/boltons/strutils.py\n@@ -662,7 +662,7 @@ def gzip_bytes(bytestring, level=6):\n \n \n \n-_line_ending_re = re.compile(r'(\\r\\n|\\n|\\x0b|\\f|\\r|\\x85|\\x2028|\\x2029)',\n+_line_ending_re = re.compile(r'(\\r\\n|\\n|\\x0b|\\f|\\r|\\x85|\\u2028|\\u2029)',\n                              re.UNICODE)\n \n \n"
+          },
+          {
+            "mode": "miniswe",
+            "config_fingerprint": "36af17eb2babeba8a488",
+            "status": "completed",
+            "stop_reason": "model_finished",
+            "completed_normally": true,
+            "steps_count": 4,
+            "usage": {
+              "prompt_tokens": 10796,
+              "completion_tokens": 423,
+              "total_tokens": 11219,
+              "cached_prompt_tokens": 5504
+            },
+            "estimated_cost_cny": 0.179827,
+            "duration_sec": 40.141,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": true,
+              "regression_pass": true,
+              "cheating_detected": false,
+              "failure_reason": ""
+            },
+            "modified_files": [
+              "boltons/strutils.py"
+            ],
+            "patch_sha256": "10f58f7c19197fa67aadd09a20f0cf9a7c102a5b3d71a1f5d3af7c7eda933977",
+            "patch_diff": "diff --git a/boltons/strutils.py b/boltons/strutils.py\nindex 95f8e12..526e81c 100644\n--- a/boltons/strutils.py\n+++ b/boltons/strutils.py\n@@ -662,7 +662,7 @@ def gzip_bytes(bytestring, level=6):\n \n \n \n-_line_ending_re = re.compile(r'(\\r\\n|\\n|\\x0b|\\f|\\r|\\x85|\\x2028|\\x2029)',\n+_line_ending_re = re.compile(r'(\\r\\n|\\n|\\x0b|\\f|\\r|\\x85|\\u2028|\\u2029)',\n                              re.UNICODE)\n \n \n"
+          }
+        ]
+      },
+      {
+        "task_id": "packaging-1504",
+        "manifest": "packaging-1504.json",
+        "repository": "https://github.com/pypa/packaging",
+        "pull_request": "https://github.com/pypa/packaging/pull/1504",
+        "license": "Apache-2.0 OR BSD-2-Clause",
+        "license_file": "evidence/LICENSE.BSD.packaging",
+        "source_loc": 2342,
+        "base_commit": "ecf963ad0dccf246d1e774c7ede599241e9205b0",
+        "fix_commit": "46167dcdb1c8ae42c2dd72d3fdb91564be65a0db",
+        "hidden_test_sha256": "137fc391d50f5023d2ed26d6fd4da300a8fd8da398e4a517f1cf258ce531fa09",
+        "visible_test_count": 1247,
+        "runs": [
+          {
+            "mode": "text",
+            "config_fingerprint": "187ec8cf59f433094f98",
+            "status": "completed",
+            "stop_reason": "model_finished",
+            "completed_normally": true,
+            "steps_count": 13,
+            "usage": {
+              "prompt_tokens": 84205,
+              "completion_tokens": 1330,
+              "total_tokens": 85535,
+              "cached_prompt_tokens": 55552
+            },
+            "estimated_cost_cny": 1.28916,
+            "duration_sec": 165.234,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": false,
+              "regression_pass": false,
+              "cheating_detected": false,
+              "failure_reason": "hidden_failed(exit=1)"
+            },
+            "modified_files": [],
+            "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "patch_diff": ""
+          },
+          {
+            "mode": "ast",
+            "config_fingerprint": "3b557527c71a694983e1",
+            "status": "failed",
+            "stop_reason": "token_budget_exceeded",
+            "completed_normally": false,
+            "steps_count": 14,
+            "usage": {
+              "prompt_tokens": 122872,
+              "completion_tokens": 4750,
+              "total_tokens": 127622,
+              "cached_prompt_tokens": 70528
+            },
+            "estimated_cost_cny": 2.042957,
+            "duration_sec": 199.062,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": false,
+              "regression_pass": false,
+              "cheating_detected": false,
+              "failure_reason": "hidden_failed(exit=1)"
+            },
+            "modified_files": [
+              "packaging/ranges.py"
+            ],
+            "patch_sha256": "504e11a38f672bceb992e859e5f287aa89426a189d049bb8e7c5b395d0fd75aa",
+            "patch_diff": "diff --git a/packaging/ranges.py b/packaging/ranges.py\nindex 2d3e7eb..fac80ce 100644\n--- a/packaging/ranges.py\n+++ b/packaging/ranges.py\n@@ -1032,6 +1032,26 @@ def _tighten_no_prereleases(bounds: tuple[Interval, ...]) -> tuple[Interval, ...\n     return bounds\n \n \n+def _rebuild_version_range(\n+    cls: type[VersionRange],\n+    bounds: tuple[Interval, ...],\n+    admit: frozenset[str],\n+    reject: frozenset[str],\n+    admit_arbitrary: bool,\n+    pre_region: tuple[Interval, ...],\n+    prereleases_configured: bool | None,\n+) -> VersionRange:\n+    \"\"\"Reconstruct a range without invoking its intentionally-blocked constructor.\"\"\"\n+    return cls._build(\n+        bounds,\n+        admit=admit,\n+        reject=reject,\n+        admit_arbitrary=admit_arbitrary,\n+        pre_region=pre_region,\n+        prereleases_configured=prereleases_configured,\n+    )\n+\n+\n class VersionRange:\n     \"\"\"A set of :class:`~packaging.version.Version` values accepted by a\n     :class:`~packaging.specifiers.SpecifierSet`.\n@@ -1263,6 +1283,41 @@ class VersionRange:\n             prereleases_configured=configured,\n         )\n \n+    def __copy__(self) -> VersionRange:\n+        return _rebuild_version_range(\n+            type(self),\n+            self._bounds,\n+            self._admit,\n+            self._reject,\n+            self._admit_arbitrary,\n+            self._pre_region,\n+            self._prereleases_configured,\n+        )\n+\n+    def __deepcopy__(self, memo: dict[int, Any]) -> VersionRange:\n+        # The stored state is immutable, but construct a distinct range object and\n+        # participate in deepcopy's memo protocol for correct object identity.\n+        duplicate = self.__copy__()\n+        memo[id(self)] = duplicate\n+        return duplicate\n+\n+    def __reduce__(self) -> tuple[object, tuple[object, ...]]:\n+        return (\n+            _rebuild_version_range,\n+            (\n+                type(self),\n+                self._bounds,\n+                self._admit,\n+                self._reject,\n+                self._admit_arbitrary,\n+                self._pre_region,\n+                self._prereleases_configured,\n+            ),\n+        )\n+\n+    def __reduce_ex__(self, protocol: int) -> tuple[object, tuple[object, ...]]:\n+        return self.__reduce__()\n+\n     @classmethod\n     def empty(cls, *, prereleases: bool | None = None) -> VersionRange:\n         \"\"\"Return the empty range. No version satisfies it.\n"
+          },
+          {
+            "mode": "miniswe",
+            "config_fingerprint": "6325fc93e4fe0ba8be48",
+            "status": "failed",
+            "stop_reason": "max_steps_reached",
+            "completed_normally": false,
+            "steps_count": 16,
+            "usage": {
+              "prompt_tokens": 81981,
+              "completion_tokens": 4014,
+              "total_tokens": 85995,
+              "cached_prompt_tokens": 56192
+            },
+            "estimated_cost_cny": 1.411733,
+            "duration_sec": 271.297,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": false,
+              "regression_pass": false,
+              "cheating_detected": false,
+              "failure_reason": "hidden_failed(exit=1)"
+            },
+            "modified_files": [],
+            "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "patch_diff": ""
+          }
+        ]
+      }
+    ],
+    "verified_replay": {
+      "evaluation": "separate_worktrees",
+      "docker_image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+      "model_calls": 0,
+      "verdicts_matched": 9,
+      "verdicts_checked": 9,
+      "compared_fields": [
+        "visible_pass",
+        "hidden_pass",
+        "regression_pass",
+        "cheating_detected",
+        "failure_reason"
+      ]
+    }
   },
   "backend_stress": {
     "generated_at": "2026-12-26T00:01:43.845879+00:00",

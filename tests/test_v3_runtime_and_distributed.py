@@ -517,32 +517,56 @@ def test_complexity_router_modes_and_exclusions(tmp_path: Path):
     assert mode_s == "oneshot"
     assert "2 source files" in reason_s
 
-    # Same small repo with refactor/architecture prompt -> explore
+    # Same small repo with refactor/architecture prompt -> text (NOT explore, avoiding subagent cold-start)
     mode_ref, _ = ComplexityRouter.select_mode(small, "Refactor the architecture across modules")
-    assert mode_ref == "explore"
+    assert mode_ref == "text"
 
-    # Medium repo: 3 source files, 200 LOC -> text
-    med = tmp_path / "med"
-    med.mkdir()
-    for i in range(3):
-        (med / f"m{i}.py").write_text(f"v = {i}\n" * 60, encoding="utf-8")
-    mode_m, _ = ComplexityRouter.select_mode(med, "Fix calculation bug in m1.py")
-    assert mode_m == "text"
+    # Medium repo (e.g., 6 files, ~720 LOC like longhorizon) -> text (NOT explore!)
+    lh_like = tmp_path / "lh_like"
+    lh_like.mkdir()
+    for i in range(6):
+        (lh_like / f"m{i}.py").write_text(f"v = {i}\n" * 120, encoding="utf-8")
+    mode_lh, _ = ComplexityRouter.select_mode(lh_like, "Fix bug across scheduler")
+    assert mode_lh == "text"
 
-    # Large repo by file count (>= 5 files) -> explore
+    # Large single Python module (>= 450 LOC, e.g., boltons/ioutils.py) -> ast
+    big_mod = tmp_path / "big_mod"
+    big_mod.mkdir()
+    (big_mod / "ioutils.py").write_text("x = 1\n" * 500, encoding="utf-8")
+    mode_ast, reason_ast = ComplexityRouter.select_mode(big_mod, "Fix seek bug")
+    assert mode_ast == "ast"
+    assert "max_py_loc=500>=450" in reason_ast
+
+    # Large repo by total LOC (>= 1200 LOC, < 2500 LOC) -> ast
+    mid_big = tmp_path / "mid_big"
+    mid_big.mkdir()
+    for i in range(5):
+        (mid_big / f"mod{i}.py").write_text("a = 1\n" * 260, encoding="utf-8")
+    mode_mid_big, _ = ComplexityRouter.select_mode(mid_big, "Fix bug")
+    assert mode_mid_big == "ast"
+
+    # Very large repo by file count (>= 15 files) -> explore
     many = tmp_path / "many"
     many.mkdir()
-    for i in range(5):
-        (many / f"f{i}.py").write_text("pass\n" * 5, encoding="utf-8")
+    for i in range(15):
+        (many / f"f{i}.py").write_text("pass\n" * 10, encoding="utf-8")
     mode_many, _ = ComplexityRouter.select_mode(many, "Fix bug")
     assert mode_many == "explore"
 
-    # Large repo by LOC (>= 700 LOC) -> explore
-    big_loc = tmp_path / "big_loc"
-    big_loc.mkdir()
-    (big_loc / "monolith.py").write_text("x = 1\n" * 720, encoding="utf-8")
-    mode_loc, _ = ComplexityRouter.select_mode(big_loc, "Fix bug")
-    assert mode_loc == "explore"
+    # Cross-module prompt on mid-large repo (>= 8 files) -> explore
+    eight = tmp_path / "eight"
+    eight.mkdir()
+    for i in range(8):
+        (eight / f"e{i}.py").write_text("pass\n" * 10, encoding="utf-8")
+    mode_cross, _ = ComplexityRouter.select_mode(eight, "Refactor architecture across modules")
+    assert mode_cross == "explore"
+
+    # Very large repo by total LOC (>= 2500 LOC) -> explore
+    monolith = tmp_path / "monolith"
+    monolith.mkdir()
+    (monolith / "huge.py").write_text("x = 1\n" * 2600, encoding="utf-8")
+    mode_mono, _ = ComplexityRouter.select_mode(monolith, "Fix bug")
+    assert mode_mono == "explore"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1103,3 +1127,60 @@ def test_audit5_explore_usage_propagation_and_l1_exit_line_and_auto_workspace(tm
     empty_repo.mkdir()
     mode_empty, _ = _route_auto(str(empty_repo), "init project", "accept_edits", False, False, allow_oneshot=True)
     assert mode_empty == "text"
+
+
+def test_v31_lv32_restore_never_enlarges_and_lv36_plan_skips_goal_judge(tmp_path: Path):
+    # L-V3-2: summary_compact drops active-file restore block if restoring would exceed `before` size
+    comp = ContextCompactor(artifacts_dir=tmp_path / "la", transcripts_dir=tmp_path / "lt", keep_recent_messages=2)
+    rfs = ReadFileState()
+    rfs.record_read("big_active.py", "line_content = 'abcdefghij'\n" * 400)
+    msgs = [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "task"},
+        {"role": "assistant", "content": "a1", "tool_calls": [{"id": "t1", "type": "function", "function": {"name": "read_file", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "t1", "content": "X" * 1800},
+        {"role": "assistant", "content": "a2", "tool_calls": [{"id": "t2", "type": "function", "function": {"name": "read_file", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "t2", "content": "Y" * 200},
+    ]
+    llm_ok = MockLLMClient(responses=[], summary_text="Tiny summary.")
+    out_msgs, ev, _ = comp.summary_compact("lv32-test", 3, msgs, llm_ok, rf_state=rfs)
+    assert ev is not None
+    assert ev.chars_after < ev.chars_before
+    assert "[Active files restored after compaction]" not in out_msgs[2]["content"]
+
+    # L-V3-6: plan_readonly skips /goal LLM Stop Judge
+    class CountingJudgeLLM(MockLLMClient):
+        def __init__(self) -> None:
+            super().__init__(responses=[LLMResponse(text="Plan ready.", tool_calls=[])])
+            self.judge_calls = 0
+
+        def generate(self, messages, tools, *, on_text_delta=None):
+            if not tools and messages and "completion" in str(messages[0].get("content", "")).lower():
+                self.judge_calls += 1
+            return super().generate(messages, tools, on_text_delta=on_text_delta)
+
+    j_llm = CountingJudgeLLM()
+    task = TaskSpec(
+        task_id="lv36_plan",
+        title="Plan only",
+        description="Analyze repo only.",
+        repo_dir=str(TASK1_DIR / "repo"),
+        visible_tests=[],
+        hidden_tests_dir="",
+    )
+    sb = LocalTempSandbox()
+    try:
+        sb.prepare_workspace(task.repo_dir, "lv36-plan")
+        tr = AgentRuntime(
+            j_llm,
+            max_steps=4,
+            permission_mode="plan_readonly",
+            goal_judge=True,
+            artifacts_dir=tmp_path / "pa",
+            transcripts_dir=tmp_path / "pt",
+        ).run(task, sb)
+    finally:
+        sb.cleanup()
+    assert tr.status == RunStatus.COMPLETED
+    assert j_llm.judge_calls == 0
+    assert tr.goal_judge_events == []

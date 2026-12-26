@@ -25,6 +25,7 @@ V2_EVAL_DIR = ROOT / "benchmarks" / "results" / "v2_eval"
 V3_EVAL_DIR = ROOT / "benchmarks" / "results" / "v3_eval"
 REAL_DEMO_DIR = ROOT / "benchmarks" / "results" / "real_project_demo"
 UPSTREAM_EVIDENCE_PATH = ROOT / "benchmarks" / "upstream" / "evidence" / "runs.json"
+UPSTREAM_SUITE_EVIDENCE_PATH = ROOT / "benchmarks" / "upstream" / "evidence" / "suite_runs.json"
 BACKEND_STRESS_PATH = ROOT / "benchmarks" / "results" / "backend_stress.json"
 OUT_JSON = ROOT / "web" / "src" / "data" / "showcase_bundle.json"
 
@@ -151,10 +152,12 @@ def main() -> int:
     v3_eval = _load_json_if_exists(V3_EVAL_DIR / "summary.json")
     v3_subagent_accounting = _load_json_if_exists(V3_EVAL_DIR / "subagent_token_accounting.json")
     v3_paired_gates = _load_json_if_exists(V3_EVAL_DIR / "paired_gates.json")
+    router_v30_to_v31_gate = _load_json_if_exists(V3_EVAL_DIR / "router_v30_to_v31_gate.json")
     backend_stress = _load_json_if_exists(BACKEND_STRESS_PATH)
     oh_meta = _load_json_if_exists(REAL_DEMO_DIR / "apply_rollback_proof.json")
     oh_git_meta = _load_json_if_exists(REAL_DEMO_DIR / "git_apply_rollback_proof.json")
     boltons_evidence = _load_json_if_exists(UPSTREAM_EVIDENCE_PATH)
+    upstream_suite_evidence = _load_json_if_exists(UPSTREAM_SUITE_EVIDENCE_PATH)
 
     tasks_meta = []
     for t_root in [ROOT / "benchmarks" / "tasks", ROOT / "benchmarks" / "tasks_v2", ROOT / "benchmarks" / "tasks_realworld"]:
@@ -228,13 +231,15 @@ def main() -> int:
     ]
 
     bundle = {
-        "bundle_version": "v3.0",
+        "bundle_version": "v3.1",
         "summary": summary,
         "v2_eval": v2_eval,
         "v3_eval": v3_eval,
         "v3_subagent_accounting": v3_subagent_accounting,
         "v3_paired_gates": v3_paired_gates,
+        "router_v30_to_v31_gate": router_v30_to_v31_gate,
         "boltons_513_evidence": boltons_evidence,
+        "upstream_suite_evidence": upstream_suite_evidence,
         "backend_stress": backend_stress,
         "openharmony_demo_meta": oh_meta,
         "openharmony_git_proof": oh_git_meta,

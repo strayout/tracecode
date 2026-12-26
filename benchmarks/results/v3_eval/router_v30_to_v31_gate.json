@@ -1,0 +1,233 @@
+{
+  "gate": {
+    "status": "pass",
+    "require_completed": false,
+    "limits": {
+      "min_pairs": 1,
+      "max_regressions": 0,
+      "min_pass_rate": 0.0,
+      "max_total_tokens": null,
+      "max_total_cost_cny": null,
+      "max_cost_per_solve_cny": null
+    },
+    "violations": [],
+    "pair_count": 6,
+    "baseline": {
+      "mode": "auto",
+      "regression_pass_count": 5,
+      "end_to_end_pass_count": 4,
+      "run_statuses": {
+        "failed": 2,
+        "completed": 4
+      },
+      "stop_reasons": {
+        "token_budget_exceeded": 2,
+        "model_finished": 4
+      },
+      "passed": 5,
+      "pass_rate": 0.8333333333333334,
+      "total_tokens": 352524,
+      "tokens_per_solve": 70504.8,
+      "total_cost_cny": 5.963286,
+      "cost_per_solve_cny": 1.1926572
+    },
+    "candidate": {
+      "mode": "auto",
+      "regression_pass_count": 6,
+      "end_to_end_pass_count": 6,
+      "run_statuses": {
+        "completed": 6
+      },
+      "stop_reasons": {
+        "model_finished": 6
+      },
+      "passed": 6,
+      "pass_rate": 1.0,
+      "total_tokens": 285746,
+      "tokens_per_solve": 47624.333333333336,
+      "total_cost_cny": 4.757472,
+      "cost_per_solve_cny": 0.792912
+    },
+    "gains": [
+      "lh_01_event_sourcing_ledger"
+    ],
+    "regressions": [],
+    "pass_rate_delta": 0.16666666666666666,
+    "mcnemar_exact_two_sided_p": 1.0,
+    "paired_tokens": {
+      "lower": 4,
+      "higher": 2,
+      "tied": 0,
+      "median_delta": -11360.0,
+      "sign_test_exact_two_sided_p": 0.6875
+    },
+    "paired_cost_cny": {
+      "lower": 4,
+      "higher": 2,
+      "tied": 0,
+      "median_delta": -0.1868905,
+      "sign_test_exact_two_sided_p": 0.6875
+    },
+    "allow_config_change": true,
+    "limitations": "Saved CNY estimates only. Legacy artifacts cannot verify hidden tests, pricing or evaluator parity. Unmarked cache reuse or simulated calls cannot be ruled out from saved artifacts alone. Paired tests assume independent tasks. The gate checks observed limits, not statistical significance.",
+    "pairs": [
+      {
+        "task_id": "lh_01_event_sourcing_ledger",
+        "model": "gpt-6.3-astra",
+        "sandbox_backend": "docker_wsl",
+        "baseline_run_id": "lh_01_event_sourcing_ledger__auto",
+        "candidate_run_id": "lh_01_event_sourcing_ledger__auto",
+        "baseline_started_at": "2026-12-26T00:22:15.869965+00:00",
+        "candidate_started_at": "2026-12-26T03:28:47.309689+00:00",
+        "baseline_fingerprint": "05f1fa3b1135955b18d5",
+        "candidate_fingerprint": "05f1fa3b1135955b18d5",
+        "baseline_status": "failed",
+        "candidate_status": "completed",
+        "baseline_stop_reason": "token_budget_exceeded",
+        "candidate_stop_reason": "model_finished",
+        "baseline_regression_pass": false,
+        "candidate_regression_pass": true,
+        "baseline_end_to_end_pass": false,
+        "candidate_end_to_end_pass": true,
+        "baseline_pass": false,
+        "candidate_pass": true,
+        "token_delta": -16904,
+        "cost_delta_cny": -0.299751
+      },
+      {
+        "task_id": "lh_02_mini_orm_query_builder",
+        "model": "gpt-6.3-astra",
+        "sandbox_backend": "docker_wsl",
+        "baseline_run_id": "lh_02_mini_orm_query_builder__auto",
+        "candidate_run_id": "lh_02_mini_orm_query_builder__auto",
+        "baseline_started_at": "2026-12-26T00:29:21.362622+00:00",
+        "candidate_started_at": "2026-12-26T03:31:18.042391+00:00",
+        "baseline_fingerprint": "638e3786b4c116d6b114",
+        "candidate_fingerprint": "638e3786b4c116d6b114",
+        "baseline_status": "completed",
+        "candidate_status": "completed",
+        "baseline_stop_reason": "model_finished",
+        "candidate_stop_reason": "model_finished",
+        "baseline_regression_pass": true,
+        "candidate_regression_pass": true,
+        "baseline_end_to_end_pass": true,
+        "candidate_end_to_end_pass": true,
+        "baseline_pass": true,
+        "candidate_pass": true,
+        "token_delta": 2435,
+        "cost_delta_cny": 0.028065
+      },
+      {
+        "task_id": "lh_03_async_job_broker",
+        "model": "gpt-6.3-astra",
+        "sandbox_backend": "docker_wsl",
+        "baseline_run_id": "lh_03_async_job_broker__auto",
+        "candidate_run_id": "lh_03_async_job_broker__auto",
+        "baseline_started_at": "2026-12-26T00:34:04.011629+00:00",
+        "candidate_started_at": "2026-12-26T03:32:26.311139+00:00",
+        "baseline_fingerprint": "d242db69a3ac4479174e",
+        "candidate_fingerprint": "d242db69a3ac4479174e",
+        "baseline_status": "completed",
+        "candidate_status": "completed",
+        "baseline_stop_reason": "model_finished",
+        "candidate_stop_reason": "model_finished",
+        "baseline_regression_pass": true,
+        "candidate_regression_pass": true,
+        "baseline_end_to_end_pass": true,
+        "candidate_end_to_end_pass": true,
+        "baseline_pass": true,
+        "candidate_pass": true,
+        "token_delta": -6858,
+        "cost_delta_cny": -0.103464
+      },
+      {
+        "task_id": "lh_04_markdown_ast_renderer",
+        "model": "gpt-6.3-astra",
+        "sandbox_backend": "docker_wsl",
+        "baseline_run_id": "lh_04_markdown_ast_renderer__auto",
+        "candidate_run_id": "lh_04_markdown_ast_renderer__auto",
+        "baseline_started_at": "2026-12-26T00:39:50.522806+00:00",
+        "candidate_started_at": "2026-12-26T03:33:22.600080+00:00",
+        "baseline_fingerprint": "5735c244ab2a565969c3",
+        "candidate_fingerprint": "5735c244ab2a565969c3",
+        "baseline_status": "completed",
+        "candidate_status": "completed",
+        "baseline_stop_reason": "model_finished",
+        "candidate_stop_reason": "model_finished",
+        "baseline_regression_pass": true,
+        "candidate_regression_pass": true,
+        "baseline_end_to_end_pass": true,
+        "candidate_end_to_end_pass": true,
+        "baseline_pass": true,
+        "candidate_pass": true,
+        "token_delta": 3758,
+        "cost_delta_cny": 0.065779
+      },
+      {
+        "task_id": "lh_05_rbac_policy_engine",
+        "model": "gpt-6.3-astra",
+        "sandbox_backend": "docker_wsl",
+        "baseline_run_id": "lh_05_rbac_policy_engine__auto",
+        "candidate_run_id": "lh_05_rbac_policy_engine__auto",
+        "baseline_started_at": "2026-12-26T00:44:37.677101+00:00",
+        "candidate_started_at": "2026-12-26T03:34:36.903879+00:00",
+        "baseline_fingerprint": "1aa460e4c5a34fcfffe6",
+        "candidate_fingerprint": "1aa460e4c5a34fcfffe6",
+        "baseline_status": "failed",
+        "candidate_status": "completed",
+        "baseline_stop_reason": "token_budget_exceeded",
+        "candidate_stop_reason": "model_finished",
+        "baseline_regression_pass": true,
+        "candidate_regression_pass": true,
+        "baseline_end_to_end_pass": false,
+        "candidate_end_to_end_pass": true,
+        "baseline_pass": true,
+        "candidate_pass": true,
+        "token_delta": -33347,
+        "cost_delta_cny": -0.626126
+      },
+      {
+        "task_id": "lh_06_distributed_rate_limiter",
+        "model": "gpt-6.3-astra",
+        "sandbox_backend": "docker_wsl",
+        "baseline_run_id": "lh_06_distributed_rate_limiter__auto",
+        "candidate_run_id": "lh_06_distributed_rate_limiter__auto",
+        "baseline_started_at": "2026-12-26T00:51:01.247472+00:00",
+        "candidate_started_at": "2026-12-26T03:36:44.565726+00:00",
+        "baseline_fingerprint": "abc4b8a23a513d8f4fe8",
+        "candidate_fingerprint": "abc4b8a23a513d8f4fe8",
+        "baseline_status": "completed",
+        "candidate_status": "completed",
+        "baseline_stop_reason": "model_finished",
+        "candidate_stop_reason": "model_finished",
+        "baseline_regression_pass": true,
+        "candidate_regression_pass": true,
+        "baseline_end_to_end_pass": true,
+        "candidate_end_to_end_pass": true,
+        "baseline_pass": true,
+        "candidate_pass": true,
+        "token_delta": -15862,
+        "cost_delta_cny": -0.270317
+      }
+    ],
+    "exit_code": 0
+  },
+  "v30_auto": {
+    "passed": 5,
+    "runs": 6,
+    "true_tokens": 387673,
+    "cost_upper_cny": 6.6145
+  },
+  "v31_auto": {
+    "passed": 6,
+    "runs": 6,
+    "total_tokens": 285746,
+    "cost_cny": 4.7575,
+    "lh01_tokens": 74331
+  },
+  "deltas": {
+    "token_delta": -101927,
+    "token_delta_pct": -26.29,
+    "cost_delta_pct": -28.08
+  }
+}

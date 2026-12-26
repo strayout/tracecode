@@ -168,7 +168,8 @@ def make_explore_subagent_tool(
         lines.append(f"Findings:\n{findings}")
         lines.append(
             f"Tokens spent: {usage.total_tokens} "
-            f"(prompt={usage.prompt_tokens}, completion={usage.completion_tokens})"
+            f"(prompt={usage.prompt_tokens}, completion={usage.completion_tokens}, "
+            f"cached={usage.cached_prompt_tokens})"
         )
         return "\n".join(lines)
 

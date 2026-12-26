@@ -233,6 +233,23 @@ class MysqlTraceRepository:
         params_hash: str,
         run_id: str,
     ) -> tuple[Literal["created", "duplicate", "conflict"], str]:
+        # L-V3-6: Guard against pre-migration legacy rows in tc_runs lacking params_hash in reservations table.
+        with self.engine.connect() as conn:
+            res_row = conn.execute(
+                select(reservations_table.c.params_hash, reservations_table.c.run_id).where(
+                    reservations_table.c.client_request_id == client_request_id
+                )
+            ).mappings().first()
+            if res_row is not None:
+                if res_row["params_hash"] == params_hash:
+                    return "duplicate", str(res_row["run_id"])
+                return "conflict", str(res_row["run_id"])
+            legacy_row = conn.execute(
+                select(runs_table.c.run_id).where(runs_table.c.client_request_id == client_request_id)
+            ).mappings().first()
+            if legacy_row is not None:
+                return "conflict", str(legacy_row["run_id"])
+
         try:
             with self.engine.begin() as conn:
                 conn.execute(

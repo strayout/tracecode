@@ -1,0 +1,86 @@
+{
+  "evaluator_version": "v3.0",
+  "generated_at": "2026-12-26T03:37:49.681254+00:00",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "docker_image": "tracecode-sandbox:py311",
+  "session_spent_usd": 0.6608,
+  "budget_limit_usd": 1.5,
+  "matrix_total_cost_cny": 4.7575,
+  "matrix_total_cost_usd": 0.6608,
+  "expected_total_runs": 6,
+  "actual_total_runs": 6,
+  "missing_total_runs": 0,
+  "env_fail_total": 0,
+  "cache_hits_total": 0,
+  "live_runs_total": 6,
+  "suites": {
+    "longhorizon": {
+      "suite": "longhorizon",
+      "modes": [
+        "auto"
+      ],
+      "expected_tasks": 6,
+      "trials": 1,
+      "expected_runs": 6,
+      "actual_runs": 6,
+      "missing_runs": 0,
+      "env_fail_count": 0,
+      "by_mode": {
+        "auto": {
+          "expected_tasks": 6,
+          "trials": 1,
+          "expected_runs": 6,
+          "actual_runs": 6,
+          "missing_runs": 0,
+          "cache_hits": 0,
+          "live_runs": 6,
+          "env_fail_count": 0,
+          "visible_pass_count": 6,
+          "hidden_pass_count": 6,
+          "regression_pass_count": 6,
+          "regression_pass_rate": 1.0,
+          "unique_tasks_solved": 6,
+          "pass_at_1_mean": 1.0,
+          "pass_at_1_std": 0.0,
+          "trial_pass_rates": [
+            1.0
+          ],
+          "pass_at_k_label": "pass@1",
+          "pass_at_k": 1.0,
+          "pass_at_3": null,
+          "cheating_count": 0,
+          "avg_steps": 6.83,
+          "avg_tokens": 47624.3,
+          "total_tokens": 285746,
+          "cached_prompt_tokens": 151168,
+          "cache_hit_rate": 0.5581,
+          "total_cost_cny": 4.7575,
+          "cost_per_solved_task_cny": 0.7929,
+          "cost_per_unique_solved_cny": 0.7929,
+          "avg_duration_sec": 89.66,
+          "avg_llm_sec": 52.53,
+          "avg_tool_sec": 13.51,
+          "compaction_count": 16,
+          "cache_break_events": 3,
+          "parallel_batches": 17,
+          "parallel_saved_ms": 32046,
+          "edit_failure_count": 0,
+          "edit_recovery_count": 0,
+          "goal_judge_events": 0,
+          "failure_categories": {
+            "passed": 6,
+            "premature_stop": 0,
+            "no_patch": 0,
+            "incorrect_patch": 0,
+            "budget_fail": 0,
+            "edit_fail": 0,
+            "env_fail": 0,
+            "tool_fail": 0,
+            "cheat_fail": 0
+          }
+        }
+      }
+    }
+  }
+}

@@ -14,6 +14,7 @@ from tracecode.config import Settings
 from tracecode.eval.harness import audit_and_filter_patch, split_diff_sections
 from tracecode.models import RunTrace, utc_now_iso
 from tracecode.sandbox.base import is_safe_project_root, should_exclude_path, validate_rel_path
+from tracecode.sandbox.docker_local import LocalDockerSandbox
 from tracecode.sandbox.docker_wsl import WSL2DockerSandbox, _tar_directory_bytes
 
 # Runs inside the disposable container. Use pytest's structured outcomes rather than
@@ -131,8 +132,8 @@ def _probe(box: WSL2DockerSandbox, snapshot: bytes, target: str, patch: str) -> 
 
 
 def verify_patch(trace: RunTrace, root: Path, command: str, cfg: Settings) -> Verification:
-    if cfg.sandbox_backend != "docker_wsl":
-        raise ValueError("Clean verification requires docker_wsl.")
+    if cfg.sandbox_backend not in {"docker_wsl", "docker_local"}:
+        raise ValueError("Clean verification requires docker_wsl or docker_local.")
     if not is_safe_project_root(root) or not trace.patch_diff.strip():
         raise ValueError("A local project and a nonempty patch are required.")
     target = pytest_target(command)
@@ -144,10 +145,15 @@ def verify_patch(trace: RunTrace, root: Path, command: str, cfg: Settings) -> Ve
         raise ValueError("Patch touches an excluded path.")
 
     snapshot = _tar_directory_bytes(root, max_archive_bytes=128 * 1024 * 1024)
-    image = WSL2DockerSandbox(distro=cfg.wsl_distro, image=cfg.docker_image).image_id()
-    def sandbox():
-        return WSL2DockerSandbox(distro=cfg.wsl_distro, image=image,
-                                 default_timeout_sec=cfg.cmd_timeout_sec)
+    if cfg.sandbox_backend == "docker_local":
+        image = LocalDockerSandbox(image=cfg.docker_image).image_id()
+        def sandbox():
+            return LocalDockerSandbox(image=image, default_timeout_sec=cfg.cmd_timeout_sec)
+    else:
+        image = WSL2DockerSandbox(distro=cfg.wsl_distro, image=cfg.docker_image).image_id()
+        def sandbox():
+            return WSL2DockerSandbox(distro=cfg.wsl_distro, image=image,
+                                     default_timeout_sec=cfg.cmd_timeout_sec)
 
     before = _probe(sandbox(), snapshot, target, "")
     after = _probe(sandbox(), snapshot, target, trace.patch_diff)

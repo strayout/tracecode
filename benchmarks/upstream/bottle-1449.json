@@ -1,0 +1,46 @@
+{
+  "repository": "https://github.com/bottlepy/bottle",
+  "pull_request": "https://github.com/bottlepy/bottle/pull/1449",
+  "license": "MIT",
+  "license_evidence": "evidence/LICENSE.bottle",
+  "source_loc": 4674,
+  "base": {
+    "commit": "90d749bef49120396ecc347ea67df98881157030",
+    "sha256": {
+      "LICENSE": "af150257b1f7cce92b6207854f2e8f90ea9ae52d7cac758d13a47bd12e2a2443",
+      "bottle.py": "d146419a3e8067834e350951ae5a7d19c92b15357d2986267aad722b73320ba3",
+      "test/test_sendfile.py": "ae885e8bfafb8d3ee29ef48f0d29371c22c3b96b778a9a01790376a5064e322e",
+      "test/tools.py": "ec8d2e40a3289594d7fcdaaa67ffef486d9b980849081c8ee8a40653474f3a05"
+    }
+  },
+  "fix": {
+    "commit": "ee61a68e8409ca3d57ae66f49f5f18a975a7d687",
+    "sha256": {
+      "bottle.py": "c4cfd02797f9ff44de37a77c087dc97c0bfb44c886ffa7b6340da51b1cc8ffb4",
+      "test/test_sendfile.py": "f132032cf5ff28f30eaff748ca316ebc8778b213d9eb4449e0063a23e48e5e01"
+    }
+  },
+  "staging_map": {
+    "LICENSE": "LICENSE",
+    "bottle.py": "bottle.py",
+    "test/test_sendfile.py": "test/test_sendfile.py",
+    "test/tools.py": "test/tools.py"
+  },
+  "visible_test_count": 15,
+  "hidden_tests": {
+    "source": "test/test_sendfile.py",
+    "fix_lines_inclusive": [[88, 98]],
+    "header": "import os\nimport tempfile\nimport unittest\nfrom bottle import static_file\n\nclass TestRegression(unittest.TestCase):\n",
+    "expected_pass_fix": 1,
+    "expected_fail_base": 1
+  },
+  "task": {
+    "task_id": "bottle-1449",
+    "title": "Serve pre-compressed gzip files as is in static_file()",
+    "description": "In bottle.py static_file(), when mimetype=True and mimetypes.guess_type() detects encoding == 'gzip' (for example a .txt.gz file), Bottle currently sets Content-Encoding: gzip while leaving Content-Type as the uncompressed media type. When the request does not accept gzip or when serving a compressed file as is (matching upstream issue #1350), static_file() should return Content-Type: application/gzip and must NOT set Content-Encoding. Preserve all existing test/test_sendfile.py tests.",
+    "visible_tests": ["test/test_sendfile.py"],
+    "target_files": ["bottle.py"],
+    "category": "bugfix",
+    "difficulty": "medium"
+  }
+}

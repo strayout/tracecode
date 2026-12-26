@@ -1,0 +1,26 @@
+{
+  "run_id": "lh_01_event_sourcing_ledger__auto",
+  "task_id": "lh_01_event_sourcing_ledger",
+  "mode": "auto",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "ledger/commands.py",
+    "ledger/projection.py",
+    "ledger/store.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 7,
+  "total_tokens": 74331,
+  "cached_prompt_tokens": 23680,
+  "estimated_cost_cny": 1.287446,
+  "duration_sec": 149.932,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "...                                                                      [100%]\n3 passed in 0.06s",
+  "hidden_output": ".....                                                                    [100%]\n5 passed in 0.07s",
+  "config_fingerprint": "05f1fa3b1135955b18d5"
+}
