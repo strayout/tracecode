@@ -69,7 +69,13 @@ def test_h3_truncated_finish_reason_marks_failed():
     assert tr.stop_reason == "model_length"
 
 
-def test_m1_token_budget_blocks_tool_execution_immediately():
+def test_m1_token_budget_blocks_tool_execution_immediately(monkeypatch):
+    from tracecode.tools.registry import ToolRegistry
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("A tool was dispatched after the token budget was exhausted")
+
+    monkeypatch.setattr(ToolRegistry, "execute_with_events", forbidden)
     task = load_task(TASK1_DIR)
     sb = LocalTempSandbox()
     try:
@@ -91,7 +97,10 @@ def test_m1_token_budget_blocks_tool_execution_immediately():
     assert tr.status == RunStatus.FAILED
     assert tr.stop_reason == "token_budget_exceeded"
     assert len(tr.steps) == 1
-    assert tr.steps[0].tool_results == []
+    # Preserve assistant/tool pairing for replay, without executing either call.
+    results = tr.steps[0].tool_results
+    assert [r.tool_call_id for r in results] == ["t1", "t2"]
+    assert all(not r.ok and r.permission_source == "token_budget" for r in results)
 
 
 def test_m2_context_budget_and_batch_repeat_breaker():

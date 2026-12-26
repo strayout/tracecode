@@ -1,0 +1,25 @@
+{
+  "run_id": "rec_06_diff_patch_applier__text",
+  "task_id": "rec_06_diff_patch_applier",
+  "mode": "text",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "patchkit/applier.py",
+    "patchkit/parser.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 5,
+  "total_tokens": 25445,
+  "cached_prompt_tokens": 15360,
+  "estimated_cost_cny": 0.42503,
+  "duration_sec": 54.464,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "...                                                                      [100%]\n3 passed in 0.02s",
+  "hidden_output": ".....                                                                    [100%]\n5 passed in 0.05s",
+  "config_fingerprint": "146b70473ff670360b5e"
+}

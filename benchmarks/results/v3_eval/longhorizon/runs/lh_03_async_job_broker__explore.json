@@ -1,0 +1,885 @@
+{
+  "run_id": "lh_03_async_job_broker__explore",
+  "task_id": "lh_03_async_job_broker",
+  "prompt": "",
+  "mode": "explore",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_ee3a119cedbf0b2e20414457db0e30b9",
+          "name": "explore_codebase",
+          "arguments": {
+            "focus_paths": "jobbroker",
+            "query": "Diagnose the stale lease validation and retry/backoff off-by-one bugs. Focus on jobbroker/broker.py and jobbroker/backoff.py, including ack/nack/renew_lease, lease expiry/token/worker checks, retry counters, timeout handling, DEAD_LETTER transitions, and BackoffPolicy.compute_delay semantics. Do not modify files."
+          }
+        },
+        {
+          "id": "call_2b7216ba037683bdf36328825427febc",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 400,
+            "path": "jobbroker/broker.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_1760aeb01bbe34aa91d00b93aed47122",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 300,
+            "path": "jobbroker/backoff.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_ee3a119cedbf0b2e20414457db0e30b9",
+          "name": "explore_codebase",
+          "ok": true,
+          "output": "[Explore Subagent Report | status=failed | steps=4 | tokens=16646]\nQuery: Diagnose the stale lease validation and retry/backoff off-by-one bugs. Focus on jobbroker/broker.py and jobbroker/backoff.py, including ack/nack/renew_lease, lease expiry/token/worker checks, retry counters, timeout handling, DEAD_LETTER transitions, and BackoffPolicy.compute_delay semantics. Do not modify files.\nFocus paths: jobbroker\nFiles inspected: jobbroker, jobbroker/broker.py, jobbroker/backoff.py, jobbroker/models.py, jobbroker/storage.py, jobbroker/__init__.py, jobbroker/worker.py, tests/test_jobbroker.py\nFindings:\n(Subagent stopped early: max_steps_reached)\nTokens spent: 16646 (prompt=16271, completion=375)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 35781,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_2b7216ba037683bdf36328825427febc",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: jobbroker/broker.py (lines 1-260 of 260)\n1: \"\"\"Core priority job broker with lease management, reaping, retries, and DLQ.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import itertools\n6: from typing import Any\n7: \n8: from jobbroker.backoff import BackoffPolicy\n9: from jobbroker.clock import Clock, ManualClock\n10: from jobbroker.models import (\n11:     BrokerMetrics,\n12:     Job,\n13:     JobState,\n14:     Lease,\n15:     RetryPolicy,\n16:     StaleLeaseError,\n17:     WorkerRecord,\n18: )\n19: from jobbroker.storage import JobStorage\n20: \n21: \n22: class JobBroker:\n23:     \"\"\"Coordinates prioritized job claiming, lease renewal, retry backoff, and DLQ.\"\"\"\n24: \n25:     def __init__(\n26:         self,\n27:         *,\n28:         clock: Clock | None = None,\n29:         storage: JobStorage | None = None,\n30:         default_lease_sec: float = 30.0,\n31:         default_retry_policy: RetryPolicy | None = None,\n32:     ) -> None:\n33:         self.clock: Clock = clock if clock is not None else ManualClock()\n34:         self.storage: JobStorage = storage if storage is not None else JobStorage()\n35:         self.default_lease_sec = float(default_lease_sec)\n36:         self.default_retry_policy = default_retry_policy or RetryPolicy()\n37:         self._job_seq = itertools.count(1)\n38:         self._lease_seq = itertools.count(1)\n39:         self._total_reaped = 0\n40:         self._total_retries_scheduled = 0\n41: \n42:     def register_worker(self, worker_id: str, queues: tuple[str, ...] = (\"default\",)) -> WorkerRecord:\n43:         now = self.clock.now()\n44:         rec = WorkerRecord(\n45:             worker_id=worker_id,\n46:             queues=tuple(queues),\n47:             registered_at=now,\n48:             last_heartbeat_at=now,\n49:         )\n50:         self.storage.put_worker(rec)\n51:         return rec\n52: \n53:     def enqueue(\n54:         self,\n55:         payload: dict[str, Any],\n56:         *,\n57:         queue: str = \"default\",\n58:         priority: int = 10,\n59:         delay_sec: float = 0.0,\n60:         retry_policy: RetryPolicy | None = None,\n61:         job_id: str | None = None,\n62:     ) -> Job:\n63:         now = self.clock.now()\n64:         jid = job_id or f\"job-{next(self._job_seq):06d}\"\n65:         if self.storage.has_job(jid):\n66:             raise ValueError(f\"Duplicate job_id: {jid}\")\n67:         job = Job(\n68:             job_id=jid,\n69:             queue=queue,\n70:             payload=dict(payload),\n71:             priority=priority,\n72:             state=JobState.PENDING,\n73:             retry_policy=retry_policy or self.default_retry_policy,\n74:             created_at=now,\n75:             available_at=now + max(0.0, float(delay_sec)),\n76:             updated_at=now,\n77:         )\n78:         job.history.append(f\"enqueued@{now:.2f}\")\n79:         self.storage.put_job(job)\n80:         return job\n81: \n82:     def claim(\n83:         self,\n84:         worker_id: str,\n85:         *,\n86:         queues: tuple[str, ...] | None = None,\n87:         lease_sec: float | None = None,\n88:         auto_reap: bool = True,\n89:     ) -> tuple[Job, Lease] | None:\n90:         if auto_reap:\n91:             self.reap_expired()\n92: \n93:         now = self.clock.now()\n94:         worker = self.storage.get_worker(worker_id)\n95:         if worker is None:\n96:             worker = self.register_worker(worker_id, queues=queues or (\"default\",))\n97:         else:\n98:             worker.last_heartbeat_at = now\n99: \n100:         q_filter = set(queues) if queues is not None else set(worker.queues)\n101:         candidates = self.storage.ready_candidates(q_filter, now)\n102:         if not candidates:\n103:             return None\n104: \n105:         job = candidates[0]\n106:         job.state = JobState.RUNNING\n107:         job.attempts += 1\n108:         job.updated_at = now\n109:         ttl = self.default_lease_sec if lease_sec is None else float(lease_sec)\n110:         token = f\"lease-{job.job_id}-a{job.attempts}-{next(self._lease_seq):06d}\"\n111:         lease = Lease(\n112:             job_id=job.job_id,\n113:             worker_id=worker_id,\n114:             token=token,\n115:             attempt=job.attempts,\n116:             acquired_at=now,\n117:             expires_at=now + ttl,\n118:         )\n119:         job.history.append(f\"claimed:{worker_id}:a{job.attempts}@{now:.2f}\")\n120:         self.storage.set_lease(lease)\n121:         worker.claimed_count += 1\n122:         return job, lease\n123: \n124:     def renew_lease(\n125:         self,\n126:         job_id: str,\n127:         worker_id: str,\n128:         lease_token: str,\n129:         *,\n130:         extend_sec: float | None = None,\n131:     ) -> Lease:\n132:         now = self.clock.now()\n133:         job = self.storage.get_job(job_id)\n134:         lease = self.storage.get_lease(job_id)\n135:         if lease is None or job.state != JobState.RUNNING:\n136:             raise StaleLeaseError(f\"No active lease for job {job_id}\")\n137:         ttl = self.default_lease_sec if extend_sec is None else float(extend_sec)\n138:         lease.expires_at = now + ttl\n139:         lease.renewals += 1\n140:         job.updated_at = now\n141:         job.history.append(f\"renewed:{worker_id}@{now:.2f}\")\n142:         worker = self.storage.get_worker(worker_id)\n143:         if worker is not None:\n144:             worker.last_heartbeat_at = now\n145:         return lease\n146: \n147:     def ack(\n148:         self,\n149:         job_id: str,\n150:         worker_id: str,\n151:         lease_token: str,\n152:         *,\n153:         result: Any = None,\n154:     ) -> Job:\n155:         now = self.clock.now()\n156:         job = self.storage.get_job(job_id)\n157:         if job.state != JobState.RUNNING:\n158:             raise StaleLeaseError(f\"Job {job_id} is not running (state={job.state.value})\")\n159:         self.storage.remove_lease(job_id)\n160:         job.state = JobState.COMPLETED\n161:         job.result = result\n162:         job.updated_at = now\n163:         job.history.append(f\"acked:{worker_id}@{now:.2f}\")\n164:         worker = self.storage.get_worker(worker_id)\n165:         if worker is not None:\n166:             worker.completed_count += 1\n167:         return job\n168: \n169:     def _schedule_retry_or_dlq(self, job: Job, reason: str, now: float) -> Job:\n170:         job.last_error = reason\n171:         job.updated_at = now\n172:         if job.attempts >= job.retry_policy.max_retries:\n173:             job.state = JobState.DEAD_LETTER\n174:             job.history.append(f\"dlq:{reason}@{now:.2f}\")\n175:             self.storage.push_dlq(job.job_id)\n176:             return job\n177: \n178:         retry_number = job.attempts\n179:         delay = BackoffPolicy(job.retry_policy).compute_delay(retry_number, job_id=job.job_id)\n180:         job.state = JobState.PENDING\n181:         job.available_at = now + delay\n182:         job.history.append(f\"retry#{retry_number}:delay={delay:.2f}@{now:.2f}\")\n183:         self._total_retries_scheduled += 1\n184:         return job\n185: \n186:     def nack(\n187:         self,\n188:         job_id: str,\n189:         worker_id: str,\n190:         lease_token: str,\n191:         *,\n192:         reason: str = \"worker_error\",\n193:     ) -> Job:\n194:         now = self.clock.now()\n195:         job = self.storage.get_job(job_id)\n196:         if job.state != JobState.RUNNING:\n197:             raise StaleLeaseError(f\"Job {job_id} is not running (state={job.state.value})\")\n198:         self.storage.remove_lease(job_id)\n199:         worker = self.storage.get_worker(worker_id)\n200:         if worker is not None:\n201:             worker.failed_count += 1\n202:         return self._schedule_retry_or_dlq(job, reason, now)\n203: \n204:     def reap_expired(self) -> list[Job]:\n205:         \"\"\"Reclaim all expired leases and reschedule or dead-letter their jobs.\"\"\"\n206:         now = self.clock.now()\n207:         reaped: list[Job] = []\n208:         for lease in list(self.storage.active_leases()):\n209:             if lease.is_expired(now):\n210:                 self.storage.remove_lease(lease.job_id)\n211:                 job = self.storage.get_job(lease.job_id)\n212:                 if job.state == JobState.RUNNING:\n213:                     self._total_reaped += 1\n214:                     self._schedule_retry_or_dlq(job, \"lease_expired\", now)\n215:                     reaped.append(job)\n216:         return reaped\n217: \n218:     def replay_dlq(self, job_id: str, *, reset_attempts: bool = True) -> Job:\n219:         \"\"\"Move a dead-lettered job back to PENDING for reprocessing.\"\"\"\n220:         now = self.clock.now()\n221:         job = self.storage.get_job(job_id)\n222:         if job.state != JobState.DEAD_LETTER:\n223:             raise ValueError(f\"Job {job_id} is not in dead_letter state\")\n224:         self.storage.remove_dlq(job_id)\n225:         if reset_attempts:\n226:             job.attempts = 0\n227:         job.state = JobState.PENDING\n228:         job.available_at = now\n229:         job.updated_at = now\n230:         job.history.append(f\"replayed_from_dlq@{now:.2f}\")\n231:         return job\n232: \n233:     def dead_letters(self, queue: str | None = None) -> list[Job]:\n234:         return self.storage.list_dlq(queue=queue)\n235: \n236:     def metrics(self) -> BrokerMetrics:\n237:         now = self.clock.now()\n238:         ready = delayed = running = completed = dlq = 0\n239:         for job in self.storage.all_jobs():\n240:             if job.state == JobState.PENDING:\n241:                 if job.available_at <= now:\n242:                     ready += 1\n243:                 else:\n244:                     delayed += 1\n245:             elif job.state == JobState.RUNNING:\n246:                 running += 1\n247:             elif job.state == JobState.COMPLETED:\n248:                 completed += 1\n249:             elif job.state == JobState.DEAD_LETTER:\n250:                 dlq += 1\n251:         return BrokerMetrics(\n252:             pending_ready=ready,\n253:             pending_delayed=delayed,\n254:             running=running,\n255:             completed=completed,\n256:             dead_letter=dlq,\n257:             active_leases=len(self.storage.active_leases()),\n258:             total_reaped=self._total_reaped,\n259:             total_retries_scheduled=self._total_retries_scheduled,\n260:         )",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 453,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1760aeb01bbe34aa91d00b93aed47122",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: jobbroker/backoff.py (lines 1-42 of 42)\n1: \"\"\"Exponential retry backoff calculator with deterministic jitter.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import hashlib\n6: \n7: from jobbroker.models import RetryPolicy\n8: \n9: \n10: class BackoffPolicy:\n11:     \"\"\"Computes retry delays from a job's RetryPolicy.\"\"\"\n12: \n13:     def __init__(self, policy: RetryPolicy) -> None:\n14:         self.policy = policy\n15: \n16:     @staticmethod\n17:     def _deterministic_unit_offset(seed_key: str) -> float:\n18:         \"\"\"Return a deterministic value in [-1.0, +1.0] derived from `seed_key`.\"\"\"\n19:         digest = hashlib.sha256(seed_key.encode(\"utf-8\")).digest()\n20:         raw_int = int.from_bytes(digest[:4], \"big\")\n21:         unit = raw_int / float(0xFFFFFFFF)\n22:         return (unit * 2.0) - 1.0\n23: \n24:     def compute_delay(self, retry_number: int, job_id: str = \"\") -> float:\n25:         \"\"\"Compute backoff delay in seconds for 1-indexed `retry_number`.\"\"\"\n26:         if retry_number <= 0:\n27:             return 0.0\n28:         exponent = retry_number\n29:         raw = self.policy.base_delay_sec * (self.policy.multiplier ** exponent)\n30:         capped = min(raw, self.policy.max_delay_sec)\n31:         if self.policy.jitter_ratio > 0.0:\n32:             offset = self._deterministic_unit_offset(f\"{job_id}:{retry_number}\")\n33:             jitter = capped * self.policy.jitter_ratio * offset\n34:             return max(0.0, round(capped + jitter, 6))\n35:         return round(capped, 6)\n36: \n37:     def schedule_preview(self, job_id: str = \"\") -> list[float]:\n38:         \"\"\"Return planned delays for every retry attempt from 1..max_retries.\"\"\"\n39:         return [\n40:             self.compute_delay(r, job_id=job_id)\n41:             for r in range(1, self.policy.max_retries + 1)\n42:         ]",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 437,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1182,
+        "completion_tokens": 130,
+        "total_tokens": 1312,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 42234,
+      "llm_ms": 6000,
+      "tool_exec_ms": 36234,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 437,
+      "context_chars": 2242,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_ee3a119cedbf0b2e20414457db0e30b9",
+          "tool": "explore_codebase",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_2b7216ba037683bdf36328825427febc",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1760aeb01bbe34aa91d00b93aed47122",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 2,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_9f991f321caa5a4c6bb2944070afbcdc",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 260,
+            "path": "jobbroker/models.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_e1c804f944988560e6283eefaf64f8d7",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 260,
+            "path": "jobbroker/storage.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_8d3eb8def391a300c771e1c7fcf8dd28",
+          "name": "search_text",
+          "arguments": {
+            "path": "tests/test_jobbroker.py",
+            "query": "max_retries"
+          }
+        },
+        {
+          "id": "call_bac04a62bd4fe20724103c09dc8c67d7",
+          "name": "search_text",
+          "arguments": {
+            "path": "tests/test_jobbroker.py",
+            "query": "lease_token"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_9f991f321caa5a4c6bb2944070afbcdc",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: jobbroker/models.py (lines 1-115 of 115)\n1: \"\"\"Domain models and exceptions for the job broker.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from dataclasses import dataclass, field\n6: from enum import Enum\n7: from typing import Any\n8: \n9: \n10: class JobState(str, Enum):\n11:     PENDING = \"pending\"\n12:     RUNNING = \"running\"\n13:     COMPLETED = \"completed\"\n14:     DEAD_LETTER = \"dead_letter\"\n15:     CANCELLED = \"cancelled\"\n16: \n17: \n18: class LeaseError(RuntimeError):\n19:     \"\"\"Base error for lease lifecycle violations.\"\"\"\n20: \n21: \n22: class StaleLeaseError(LeaseError):\n23:     \"\"\"Raised when a worker presents an expired, unknown, or superseded lease token.\"\"\"\n24: \n25: \n26: class JobNotFoundError(KeyError):\n27:     \"\"\"Raised when referencing a job ID that does not exist.\"\"\"\n28: \n29: \n30: @dataclass(frozen=True)\n31: class RetryPolicy:\n32:     \"\"\"Retry budget and backoff configuration attached to a job.\"\"\"\n33: \n34:     max_retries: int = 3\n35:     base_delay_sec: float = 5.0\n36:     multiplier: float = 2.0\n37:     max_delay_sec: float = 60.0\n38:     jitter_ratio: float = 0.0\n39: \n40:     def __post_init__(self) -> None:\n41:         if self.max_retries < 0:\n42:             raise ValueError(\"max_retries must be non-negative\")\n43:         if self.base_delay_sec < 0:\n44:             raise ValueError(\"base_delay_sec must be non-negative\")\n45:         if self.multiplier < 1.0:\n46:             raise ValueError(\"multiplier must be >= 1.0\")\n47:         if self.max_delay_sec < 0:\n48:             raise ValueError(\"max_delay_sec must be non-negative\")\n49:         if not (0.0 <= self.jitter_ratio <= 1.0):\n50:             raise ValueError(\"jitter_ratio must be in [0.0, 1.0]\")\n51: \n52: \n53: @dataclass\n54: class Job:\n55:     \"\"\"Queued work item with priority, schedule timestamp, and attempt tracking.\"\"\"\n56: \n57:     job_id: str\n58:     queue: str\n59:     payload: dict[str, Any]\n60:     priority: int = 10\n61:     state: JobState = JobState.PENDING\n62:     retry_policy: RetryPolicy = field(default_factory=RetryPolicy)\n63:     created_at: float = 0.0\n64:     available_at: float = 0.0\n65:     updated_at: float = 0.0\n66:     attempts: int = 0\n67:     last_error: str | None = None\n68:     result: Any = None\n69:     history: list[str] = field(default_factory=list)\n70: \n71:     def is_ready(self, now: float) -> bool:\n72:         return self.state == JobState.PENDING and self.available_at <= now\n73: \n74: \n75: @dataclass\n76: class Lease:\n77:     \"\"\"Time-bounded ownership grant issued to a worker for a single attempt.\"\"\"\n78: \n79:     job_id: str\n80:     worker_id: str\n81:     token: str\n82:     attempt: int\n83:     acquired_at: float\n84:     expires_at: float\n85:     renewals: int = 0\n86: \n87:     def is_expired(self, now: float) -> bool:\n88:         return now >= self.expires_at\n89: \n90: \n91: @dataclass\n92: class WorkerRecord:\n93:     \"\"\"Metadata and counters tracked for a registered worker.\"\"\"\n94: \n95:     worker_id: str\n96:     queues: tuple[str, ...]\n97:     registered_at: float\n98:     last_heartbeat_at: float\n99:     claimed_count: int = 0\n100:     completed_count: int = 0\n101:     failed_count: int = 0\n102: \n103: \n104: @dataclass(frozen=True)\n105: class BrokerMetrics:\n106:     \"\"\"Point-in-time snapshot of broker queue depths and totals.\"\"\"\n107: \n108:     pending_ready: int\n109:     pending_delayed: int\n110:     running: int\n111:     completed: int\n112:     dead_letter: int\n113:     active_leases: int\n114:     total_reaped: int\n115:     total_retries_scheduled: int",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 656,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e1c804f944988560e6283eefaf64f8d7",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: jobbroker/storage.py (lines 1-79 of 79)\n1: \"\"\"Indexed in-memory storage for jobs, active leases, DLQ, and workers.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from jobbroker.models import Job, JobNotFoundError, JobState, Lease, WorkerRecord\n6: \n7: \n8: class JobStorage:\n9:     \"\"\"Holds job records, active leases, and dead-letter ordering.\"\"\"\n10: \n11:     def __init__(self) -> None:\n12:         self._jobs: dict[str, Job] = {}\n13:         self._leases: dict[str, Lease] = {}\n14:         self._dlq_order: list[str] = []\n15:         self._workers: dict[str, WorkerRecord] = {}\n16: \n17:     def put_job(self, job: Job) -> None:\n18:         self._jobs[job.job_id] = job\n19: \n20:     def get_job(self, job_id: str) -> Job:\n21:         job = self._jobs.get(job_id)\n22:         if job is None:\n23:             raise JobNotFoundError(f\"Unknown job_id: {job_id}\")\n24:         return job\n25: \n26:     def has_job(self, job_id: str) -> bool:\n27:         return job_id in self._jobs\n28: \n29:     def all_jobs(self) -> list[Job]:\n30:         return list(self._jobs.values())\n31: \n32:     def ready_candidates(self, queues: set[str] | None, now: float) -> list[Job]:\n33:         \"\"\"Return ready pending jobs sorted by (priority ASC, available_at ASC, created_at ASC, job_id ASC).\"\"\"\n34:         items = [\n35:             job\n36:             for job in self._jobs.values()\n37:             if job.is_ready(now) and (queues is None or job.queue in queues)\n38:         ]\n39:         items.sort(key=lambda j: (j.priority, j.available_at, j.created_at, j.job_id))\n40:         return items\n41: \n42:     def set_lease(self, lease: Lease) -> None:\n43:         self._leases[lease.job_id] = lease\n44: \n45:     def get_lease(self, job_id: str) -> Lease | None:\n46:         return self._leases.get(job_id)\n47: \n48:     def remove_lease(self, job_id: str) -> Lease | None:\n49:         return self._leases.pop(job_id, None)\n50: \n51:     def active_leases(self) -> list[Lease]:\n52:         return list(self._leases.values())\n53: \n54:     def push_dlq(self, job_id: str) -> None:\n55:         if job_id not in self._dlq_order:\n56:             self._dlq_order.append(job_id)\n57: \n58:     def remove_dlq(self, job_id: str) -> None:\n59:         if job_id in self._dlq_order:\n60:             self._dlq_order.remove(job_id)\n61: \n62:     def list_dlq(self, queue: str | None = None) -> list[Job]:\n63:         result: list[Job] = []\n64:         for jid in self._dlq_order:\n65:             job = self._jobs.get(jid)\n66:             if job is None or job.state != JobState.DEAD_LETTER:\n67:                 continue\n68:             if queue is None or job.queue == queue:\n69:                 result.append(job)\n70:         return result\n71: \n72:     def put_worker(self, record: WorkerRecord) -> None:\n73:         self._workers[record.worker_id] = record\n74: \n75:     def get_worker(self, worker_id: str) -> WorkerRecord | None:\n76:         return self._workers.get(worker_id)\n77: \n78:     def all_workers(self) -> list[WorkerRecord]:\n79:         return list(self._workers.values())",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 718,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_8d3eb8def391a300c771e1c7fcf8dd28",
+          "name": "search_text",
+          "ok": true,
+          "output": "tests/test_jobbroker.py:17: policy = RetryPolicy(max_retries=2, base_delay_sec=0.0)\ntests/test_jobbroker.py:46: def test_dlq_allows_full_max_retries_after_initial_attempt():\ntests/test_jobbroker.py:48: policy = RetryPolicy(max_retries=3, base_delay_sec=5.0, multiplier=2.0, max_delay_sec=30.0)\ntests/test_jobbroker.py:73: policy = RetryPolicy(max_retries=5, base_delay_sec=10.0, multiplier=2.0, max_delay_sec=25.0, jitter_ratio=0.5)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 1250,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_bac04a62bd4fe20724103c09dc8c67d7",
+          "name": "search_text",
+          "ok": true,
+          "output": "No matches found for 'lease_token'.",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 1281,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 4689,
+        "completion_tokens": 125,
+        "total_tokens": 4814,
+        "cached_prompt_tokens": 1152,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 7577,
+      "llm_ms": 6296,
+      "tool_exec_ms": 1281,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 2624,
+      "context_chars": 15888,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_9f991f321caa5a4c6bb2944070afbcdc",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e1c804f944988560e6283eefaf64f8d7",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_8d3eb8def391a300c771e1c7fcf8dd28",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_bac04a62bd4fe20724103c09dc8c67d7",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 3,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_3c5ff3954c1ce5d2dbcaadc1cfdbe78c",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 220,
+            "path": "tests/test_jobbroker.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_3c5ff3954c1ce5d2dbcaadc1cfdbe78c",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: tests/test_jobbroker.py (lines 1-78 of 78)\n1: \"\"\"Visible tests for priority job broker.\"\"\"\n2: \n3: import pytest\n4: \n5: from jobbroker import (\n6:     BackoffPolicy,\n7:     JobBroker,\n8:     JobState,\n9:     ManualClock,\n10:     RetryPolicy,\n11:     StaleLeaseError,\n12: )\n13: \n14: \n15: def test_stale_worker_ack_cannot_complete_reclaimed_job():\n16:     clock = ManualClock(1000.0)\n17:     policy = RetryPolicy(max_retries=2, base_delay_sec=0.0)\n18:     broker = JobBroker(clock=clock, default_lease_sec=10.0, default_retry_policy=policy)\n19:     job = broker.enqueue({\"task\": \"invoice\"}, job_id=\"inv-1\")\n20: \n21:     j1, lease_a = broker.claim(\"worker-a\")\n22:     assert j1.job_id == job.job_id\n23:     assert lease_a.attempt == 1\n24: \n25:     # Lease expires -> worker-b claims the retried job\n26:     clock.advance(12.0)\n27:     j2, lease_b = broker.claim(\"worker-b\")\n28:     assert j2.job_id == job.job_id\n29:     assert lease_b.attempt == 2\n30:     assert lease_b.token != lease_a.token\n31: \n32:     # Stale worker-a tries to ack or renew -> MUST raise StaleLeaseError\n33:     with pytest.raises(StaleLeaseError):\n34:         broker.ack(job.job_id, \"worker-a\", lease_a.token, result=\"stale\")\n35: \n36:     with pytest.raises(StaleLeaseError):\n37:         broker.renew_lease(job.job_id, \"worker-a\", lease_a.token, extend_sec=10.0)\n38: \n39:     # Worker-b still owns the running job and can complete it cleanly\n40:     assert broker.storage.get_job(job.job_id).state == JobState.RUNNING\n41:     done = broker.ack(job.job_id, \"worker-b\", lease_b.token, result=\"fresh-ok\")\n42:     assert done.state == JobState.COMPLETED\n43:     assert done.result == \"fresh-ok\"\n44: \n45: \n46: def test_dlq_allows_full_max_retries_after_initial_attempt():\n47:     clock = ManualClock(0.0)\n48:     policy = RetryPolicy(max_retries=3, base_delay_sec=5.0, multiplier=2.0, max_delay_sec=30.0)\n49:     broker = JobBroker(clock=clock, default_lease_sec=10.0, default_retry_policy=policy)\n50:     job = broker.enqueue({\"op\": \"sync\"}, job_id=\"sync-1\")\n51: \n52:     observed_delays = []\n53:     for expected_attempt in range(1, 5):\n54:         claimed = broker.claim(\"w1\")\n55:         assert claimed is not None, f\"Expected attempt {expected_attempt} to be claimable\"\n56:         j, lease = claimed\n57:         assert j.attempts == expected_attempt\n58:         before = clock.now()\n59:         broker.nack(j.job_id, \"w1\", lease.token, reason=f\"err-{expected_attempt}\")\n60:         if expected_attempt <= 3:\n61:             assert j.state == JobState.PENDING\n62:             delay = round(j.available_at - before, 4)\n63:             observed_delays.append(delay)\n64:             clock.advance(delay)\n65:         else:\n66:             assert j.state == JobState.DEAD_LETTER\n67: \n68:     assert observed_delays == [5.0, 10.0, 20.0]\n69:     assert [j.job_id for j in broker.dead_letters()] == [\"sync-1\"]\n70: \n71: \n72: def test_backoff_jitter_never_exceeds_max_delay():\n73:     policy = RetryPolicy(max_retries=5, base_delay_sec=10.0, multiplier=2.0, max_delay_sec=25.0, jitter_ratio=0.5)\n74:     bp = BackoffPolicy(policy)\n75:     for r in range(1, 6):\n76:         for idx in range(20):\n77:             d = bp.compute_delay(r, job_id=f\"j-{idx}\")\n78:             assert 0.0 <= d <= 25.0",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 375,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6853,
+        "completion_tokens": 57,
+        "total_tokens": 6910,
+        "cached_prompt_tokens": 4352,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 5735,
+      "llm_ms": 5360,
+      "tool_exec_ms": 375,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 23661,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_3c5ff3954c1ce5d2dbcaadc1cfdbe78c",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 4,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_4dc88ae03c7d98c62c66cec0f5c3f6c3",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    def _validate_active_lease(\n        self,\n        job: Job,\n        worker_id: str,\n        lease_token: str,\n        now: float,\n    ) -> Lease:\n        lease = self.storage.get_lease(job.job_id)\n        if (\n            job.state != JobState.RUNNING\n            or lease is None\n            or lease.worker_id != worker_id\n            or lease.token != lease_token\n            or lease.is_expired(now)\n        ):\n            raise StaleLeaseError(f\"No matching active lease for job {job.job_id}\")\n        return lease\n\n    def renew_lease(\n        self,\n        job_id: str,\n        worker_id: str,\n        lease_token: str,\n        *,\n        extend_sec: float | None = None,\n    ) -> Lease:\n        now = self.clock.now()\n        job = self.storage.get_job(job_id)\n        lease = self._validate_active_lease(job, worker_id, lease_token, now)\n        ttl = self.default_lease_sec if extend_sec is None else float(extend_sec)\n        lease.expires_at = now + ttl\n        lease.renewals += 1\n        job.updated_at = now\n        job.history.append(f\"renewed:{worker_id}@{now:.2f}\")\n        worker = self.storage.get_worker(worker_id)\n        if worker is not None:\n            worker.last_heartbeat_at = now\n        return lease\n",
+            "old_text": "    def renew_lease(\n        self,\n        job_id: str,\n        worker_id: str,\n        lease_token: str,\n        *,\n        extend_sec: float | None = None,\n    ) -> Lease:\n        now = self.clock.now()\n        job = self.storage.get_job(job_id)\n        lease = self.storage.get_lease(job_id)\n        if lease is None or job.state != JobState.RUNNING:\n            raise StaleLeaseError(f\"No active lease for job {job_id}\")\n        ttl = self.default_lease_sec if extend_sec is None else float(extend_sec)\n        lease.expires_at = now + ttl\n        lease.renewals += 1\n        job.updated_at = now\n        job.history.append(f\"renewed:{worker_id}@{now:.2f}\")\n        worker = self.storage.get_worker(worker_id)\n        if worker is not None:\n            worker.last_heartbeat_at = now\n        return lease\n",
+            "path": "jobbroker/broker.py"
+          }
+        },
+        {
+          "id": "call_e2ee435701979c10813749cf6d2d7f17",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        now = self.clock.now()\n        job = self.storage.get_job(job_id)\n        self._validate_active_lease(job, worker_id, lease_token, now)\n        self.storage.remove_lease(job_id)\n        job.state = JobState.COMPLETED\n",
+            "old_text": "        now = self.clock.now()\n        job = self.storage.get_job(job_id)\n        if job.state != JobState.RUNNING:\n            raise StaleLeaseError(f\"Job {job_id} is not running (state={job.state.value})\")\n        self.storage.remove_lease(job_id)\n        job.state = JobState.COMPLETED\n",
+            "path": "jobbroker/broker.py"
+          }
+        },
+        {
+          "id": "call_bce9e7e848e337e6c54e058823d3179b",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        if job.attempts > job.retry_policy.max_retries:\n            job.state = JobState.DEAD_LETTER\n",
+            "old_text": "        if job.attempts >= job.retry_policy.max_retries:\n            job.state = JobState.DEAD_LETTER\n",
+            "path": "jobbroker/broker.py"
+          }
+        },
+        {
+          "id": "call_bcc5efea391157c2e59e6376be03f038",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        now = self.clock.now()\n        job = self.storage.get_job(job_id)\n        self._validate_active_lease(job, worker_id, lease_token, now)\n        self.storage.remove_lease(job_id)\n        worker = self.storage.get_worker(worker_id)\n",
+            "old_text": "        now = self.clock.now()\n        job = self.storage.get_job(job_id)\n        if job.state != JobState.RUNNING:\n            raise StaleLeaseError(f\"Job {job_id} is not running (state={job.state.value})\")\n        self.storage.remove_lease(job_id)\n        worker = self.storage.get_worker(worker_id)\n",
+            "path": "jobbroker/broker.py"
+          }
+        },
+        {
+          "id": "call_180c925e3e45cb4b7b54bea53427692d",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        exponent = retry_number - 1\n        raw = self.policy.base_delay_sec * (self.policy.multiplier ** exponent)\n        delay = raw\n        if self.policy.jitter_ratio > 0.0:\n            offset = self._deterministic_unit_offset(f\"{job_id}:{retry_number}\")\n            delay += raw * self.policy.jitter_ratio * offset\n        clamped = min(max(0.0, delay), self.policy.max_delay_sec)\n        return round(clamped, 6)\n",
+            "old_text": "        exponent = retry_number\n        raw = self.policy.base_delay_sec * (self.policy.multiplier ** exponent)\n        capped = min(raw, self.policy.max_delay_sec)\n        if self.policy.jitter_ratio > 0.0:\n            offset = self._deterministic_unit_offset(f\"{job_id}:{retry_number}\")\n            jitter = capped * self.policy.jitter_ratio * offset\n            return max(0.0, round(capped + jitter, 6))\n        return round(capped, 6)\n",
+            "path": "jobbroker/backoff.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_4dc88ae03c7d98c62c66cec0f5c3f6c3",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated jobbroker/broker.py at line 124 (22 -> 38 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 875,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e2ee435701979c10813749cf6d2d7f17",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated jobbroker/broker.py at line 171 (6 -> 5 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 750,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_bce9e7e848e337e6c54e058823d3179b",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated jobbroker/broker.py at line 187 (2 -> 2 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 718,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_bcc5efea391157c2e59e6376be03f038",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated jobbroker/broker.py at line 209 (6 -> 5 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 718,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_180c925e3e45cb4b7b54bea53427692d",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated jobbroker/backoff.py at line 28 (8 -> 8 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 735,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 7854,
+        "completion_tokens": 1237,
+        "total_tokens": 9091,
+        "cached_prompt_tokens": 6272,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 15000,
+      "llm_ms": 11202,
+      "tool_exec_ms": 3796,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 27108,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_4dc88ae03c7d98c62c66cec0f5c3f6c3",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e2ee435701979c10813749cf6d2d7f17",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_bce9e7e848e337e6c54e058823d3179b",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_bcc5efea391157c2e59e6376be03f038",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_180c925e3e45cb4b7b54bea53427692d",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 5,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_a9c83165ee1a6ae7e2d81567a1f2fcb0",
+          "name": "run_tests",
+          "arguments": {
+            "target": "tests/test_jobbroker.py"
+          }
+        },
+        {
+          "id": "call_546777ac131aff996e8af21e72849fc7",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 270,
+            "path": "jobbroker/broker.py",
+            "start_line": 100
+          }
+        },
+        {
+          "id": "call_1f7cd4001f7bdd176eea3f2c9c5903a6",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 80,
+            "path": "jobbroker/backoff.py",
+            "start_line": 20
+          }
+        },
+        {
+          "id": "call_2a6639a96c77a43327a6e85457515397",
+          "name": "get_diff",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_a9c83165ee1a6ae7e2d81567a1f2fcb0",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 3343ms | isolation=docker_wsl]\n...                                                                      [100%]\n3 passed in 0.05s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3343,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_546777ac131aff996e8af21e72849fc7",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: jobbroker/broker.py (lines 100-270 of 274)\n100:         q_filter = set(queues) if queues is not None else set(worker.queues)\n101:         candidates = self.storage.ready_candidates(q_filter, now)\n102:         if not candidates:\n103:             return None\n104: \n105:         job = candidates[0]\n106:         job.state = JobState.RUNNING\n107:         job.attempts += 1\n108:         job.updated_at = now\n109:         ttl = self.default_lease_sec if lease_sec is None else float(lease_sec)\n110:         token = f\"lease-{job.job_id}-a{job.attempts}-{next(self._lease_seq):06d}\"\n111:         lease = Lease(\n112:             job_id=job.job_id,\n113:             worker_id=worker_id,\n114:             token=token,\n115:             attempt=job.attempts,\n116:             acquired_at=now,\n117:             expires_at=now + ttl,\n118:         )\n119:         job.history.append(f\"claimed:{worker_id}:a{job.attempts}@{now:.2f}\")\n120:         self.storage.set_lease(lease)\n121:         worker.claimed_count += 1\n122:         return job, lease\n123: \n124:     def _validate_active_lease(\n125:         self,\n126:         job: Job,\n127:         worker_id: str,\n128:         lease_token: str,\n129:         now: float,\n130:     ) -> Lease:\n131:         lease = self.storage.get_lease(job.job_id)\n132:         if (\n133:             job.state != JobState.RUNNING\n134:             or lease is None\n135:             or lease.worker_id != worker_id\n136:             or lease.token != lease_token\n137:             or lease.is_expired(now)\n138:         ):\n139:             raise StaleLeaseError(f\"No matching active lease for job {job.job_id}\")\n140:         return lease\n141: \n142:     def renew_lease(\n143:         self,\n144:         job_id: str,\n145:         worker_id: str,\n146:         lease_token: str,\n147:         *,\n148:         extend_sec: float | None = None,\n149:     ) -> Lease:\n150:         now = self.clock.now()\n151:         job = self.storage.get_job(job_id)\n152:         lease = self._validate_active_lease(job, worker_id, lease_token, now)\n153:         ttl = self.default_lease_sec if extend_sec is None else float(extend_sec)\n154:         lease.expires_at = now + ttl\n155:         lease.renewals += 1\n156:         job.updated_at = now\n157:         job.history.append(f\"renewed:{worker_id}@{now:.2f}\")\n158:         worker = self.storage.get_worker(worker_id)\n159:         if worker is not None:\n160:             worker.last_heartbeat_at = now\n161:         return lease\n162: \n163:     def ack(\n164:         self,\n165:         job_id: str,\n166:         worker_id: str,\n167:         lease_token: str,\n168:         *,\n169:         result: Any = None,\n170:     ) -> Job:\n171:         now = self.clock.now()\n172:         job = self.storage.get_job(job_id)\n173:         self._validate_active_lease(job, worker_id, lease_token, now)\n174:         self.storage.remove_lease(job_id)\n175:         job.state = JobState.COMPLETED\n176:         job.result = result\n177:         job.updated_at = now\n178:         job.history.append(f\"acked:{worker_id}@{now:.2f}\")\n179:         worker = self.storage.get_worker(worker_id)\n180:         if worker is not None:\n181:             worker.completed_count += 1\n182:         return job\n183: \n184:     def _schedule_retry_or_dlq(self, job: Job, reason: str, now: float) -> Job:\n185:         job.last_error = reason\n186:         job.updated_at = now\n187:         if job.attempts > job.retry_policy.max_retries:\n188:             job.state = JobState.DEAD_LETTER\n189:             job.history.append(f\"dlq:{reason}@{now:.2f}\")\n190:             self.storage.push_dlq(job.job_id)\n191:             return job\n192: \n193:         retry_number = job.attempts\n194:         delay = BackoffPolicy(job.retry_policy).compute_delay(retry_number, job_id=job.job_id)\n195:         job.state = JobState.PENDING\n196:         job.available_at = now + delay\n197:         job.history.append(f\"retry#{retry_number}:delay={delay:.2f}@{now:.2f}\")\n198:         self._total_retries_scheduled += 1\n199:         return job\n200: \n201:     def nack(\n202:         self,\n203:         job_id: str,\n204:         worker_id: str,\n205:         lease_token: str,\n206:         *,\n207:         reason: str = \"worker_error\",\n208:     ) -> Job:\n209:         now = self.clock.now()\n210:         job = self.storage.get_job(job_id)\n211:         self._validate_active_lease(job, worker_id, lease_token, now)\n212:         self.storage.remove_lease(job_id)\n213:         worker = self.storage.get_worker(worker_id)\n214:         if worker is not None:\n215:             worker.failed_count += 1\n216:         return self._schedule_retry_or_dlq(job, reason, now)\n217: \n218:     def reap_expired(self) -> list[Job]:\n219:         \"\"\"Reclaim all expired leases and reschedule or dead-letter their jobs.\"\"\"\n220:         now = self.clock.now()\n221:         reaped: list[Job] = []\n222:         for lease in list(self.storage.active_leases()):\n223:             if lease.is_expired(now):\n224:                 self.storage.remove_lease(lease.job_id)\n225:                 job = self.storage.get_job(lease.job_id)\n226:                 if job.state == JobState.RUNNING:\n227:                     self._total_reaped += 1\n228:                     self._schedule_retry_or_dlq(job, \"lease_expired\", now)\n229:                     reaped.append(job)\n230:         return reaped\n231: \n232:     def replay_dlq(self, job_id: str, *, reset_attempts: bool = True) -> Job:\n233:         \"\"\"Move a dead-lettered job back to PENDING for reprocessing.\"\"\"\n234:         now = self.clock.now()\n235:         job = self.storage.get_job(job_id)\n236:         if job.state != JobState.DEAD_LETTER:\n237:             raise ValueError(f\"Job {job_id} is not in dead_letter state\")\n238:         self.storage.remove_dlq(job_id)\n239:         if reset_attempts:\n240:             job.attempts = 0\n241:         job.state = JobState.PENDING\n242:         job.available_at = now\n243:         job.updated_at = now\n244:         job.history.append(f\"replayed_from_dlq@{now:.2f}\")\n245:         return job\n246: \n247:     def dead_letters(self, queue: str | None = None) -> list[Job]:\n248:         return self.storage.list_dlq(queue=queue)\n249: \n250:     def metrics(self) -> BrokerMetrics:\n251:         now = self.clock.now()\n252:         ready = delayed = running = completed = dlq = 0\n253:         for job in self.storage.all_jobs():\n254:             if job.state == JobState.PENDING:\n255:                 if job.available_at <= now:\n256:                     ready += 1\n257:                 else:\n258:                     delayed += 1\n259:             elif job.state == JobState.RUNNING:\n260:                 running += 1\n261:             elif job.state == JobState.COMPLETED:\n262:                 completed += 1\n263:             elif job.state == JobState.DEAD_LETTER:\n264:                 dlq += 1\n265:         return BrokerMetrics(\n266:             pending_ready=ready,\n267:             pending_delayed=delayed,\n268:             running=running,\n269:             completed=completed,\n270:             dead_letter=dlq,",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 468,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1f7cd4001f7bdd176eea3f2c9c5903a6",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: jobbroker/backoff.py (lines 20-42 of 42)\n20:         raw_int = int.from_bytes(digest[:4], \"big\")\n21:         unit = raw_int / float(0xFFFFFFFF)\n22:         return (unit * 2.0) - 1.0\n23: \n24:     def compute_delay(self, retry_number: int, job_id: str = \"\") -> float:\n25:         \"\"\"Compute backoff delay in seconds for 1-indexed `retry_number`.\"\"\"\n26:         if retry_number <= 0:\n27:             return 0.0\n28:         exponent = retry_number - 1\n29:         raw = self.policy.base_delay_sec * (self.policy.multiplier ** exponent)\n30:         delay = raw\n31:         if self.policy.jitter_ratio > 0.0:\n32:             offset = self._deterministic_unit_offset(f\"{job_id}:{retry_number}\")\n33:             delay += raw * self.policy.jitter_ratio * offset\n34:         clamped = min(max(0.0, delay), self.policy.max_delay_sec)\n35:         return round(clamped, 6)\n36: \n37:     def schedule_preview(self, job_id: str = \"\") -> list[float]:\n38:         \"\"\"Return planned delays for every retry attempt from 1..max_retries.\"\"\"\n39:         return [\n40:             self.compute_delay(r, job_id=job_id)\n41:             for r in range(1, self.policy.max_retries + 1)\n42:         ]",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 577,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_2a6639a96c77a43327a6e85457515397",
+          "name": "get_diff",
+          "ok": true,
+          "output": "diff --git a/jobbroker/backoff.py b/jobbroker/backoff.py\nindex 5e9d8e7..51146f0 100644\n--- a/jobbroker/backoff.py\n+++ b/jobbroker/backoff.py\n@@ -25,14 +25,14 @@ class BackoffPolicy:\n         \"\"\"Compute backoff delay in seconds for 1-indexed `retry_number`.\"\"\"\n         if retry_number <= 0:\n             return 0.0\n-        exponent = retry_number\n+        exponent = retry_number - 1\n         raw = self.policy.base_delay_sec * (self.policy.multiplier ** exponent)\n-        capped = min(raw, self.policy.max_delay_sec)\n+        delay = raw\n         if self.policy.jitter_ratio > 0.0:\n             offset = self._deterministic_unit_offset(f\"{job_id}:{retry_number}\")\n-            jitter = capped * self.policy.jitter_ratio * offset\n-            return max(0.0, round(capped + jitter, 6))\n-        return round(capped, 6)\n+            delay += raw * self.policy.jitter_ratio * offset\n+        clamped = min(max(0.0, delay), self.policy.max_delay_sec)\n+        return round(clamped, 6)\n \n     def schedule_preview(self, job_id: str = \"\") -> list[float]:\n         \"\"\"Return planned delays for every retry attempt from 1..max_retries.\"\"\"\ndiff --git a/jobbroker/broker.py b/jobbroker/broker.py\nindex 27755ad..2a85ea8 100644\n--- a/jobbroker/broker.py\n+++ b/jobbroker/broker.py\n@@ -121,6 +121,24 @@ class JobBroker:\n         worker.claimed_count += 1\n         return job, lease\n \n+    def _validate_active_lease(\n+        self,\n+        job: Job,\n+        worker_id: str,\n+        lease_token: str,\n+        now: float,\n+    ) -> Lease:\n+        lease = self.storage.get_lease(job.job_id)\n+        if (\n+            job.state != JobState.RUNNING\n+            or lease is None\n+            or lease.worker_id != worker_id\n+            or lease.token != lease_token\n+            or lease.is_expired(now)\n+        ):\n+            raise StaleLeaseError(f\"No matching active lease for job {job.job_id}\")\n+        return lease\n+\n     def renew_lease(\n         self,\n         job_id: str,\n@@ -131,9 +149,7 @@ class JobBroker:\n     ) -> Lease:\n         now = self.clock.now()\n         job = self.storage.get_job(job_id)\n-        lease = self.storage.get_lease(job_id)\n-        if lease is None or job.state != JobState.RUNNING:\n-            raise StaleLeaseError(f\"No active lease for job {job_id}\")\n+        lease = self._validate_active_lease(job, worker_id, lease_token, now)\n         ttl = self.default_lease_sec if extend_sec is None else float(extend_sec)\n         lease.expires_at = now + ttl\n         lease.renewals += 1\n@@ -154,8 +170,7 @@ class JobBroker:\n     ) -> Job:\n         now = self.clock.now()\n         job = self.storage.get_job(job_id)\n-        if job.state != JobState.RUNNING:\n-            raise StaleLeaseError(f\"Job {job_id} is not running (state={job.state.value})\")\n+        self._validate_active_lease(job, worker_id, lease_token, now)\n         self.storage.remove_lease(job_id)\n         job.state = JobState.COMPLETED\n         job.result = result\n@@ -169,7 +184,7 @@ class JobBroker:\n     def _schedule_retry_or_dlq(self, job: Job, reason: str, now: float) -> Job:\n         job.last_error = reason\n         job.updated_at = now\n-        if job.attempts >= job.retry_policy.max_retries:\n+        if job.attempts > job.retry_policy.max_retries:\n             job.state = JobState.DEAD_LETTER\n             job.history.append(f\"dlq:{reason}@{now:.2f}\")\n             self.storage.push_dlq(job.job_id)\n@@ -193,8 +208,7 @@ class JobBroker:\n     ) -> Job:\n         now = self.clock.now()\n         job = self.storage.get_job(job_id)\n-        if job.state != JobState.RUNNING:\n-            raise StaleLeaseError(f\"Job {job_id} is not running (state={job.state.value})\")\n+        self._validate_active_lease(job, worker_id, lease_token, now)\n         self.storage.remove_lease(job_id)\n         worker = self.storage.get_worker(worker_id)\n         if worker is not None:\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 593,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6430,
+        "completion_tokens": 123,
+        "total_tokens": 6553,
+        "cached_prompt_tokens": 4480,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 11500,
+      "llm_ms": 7547,
+      "tool_exec_ms": 3936,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 1045,
+      "context_chars": 22132,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 32723,
+          "chars_after": 22132,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_03_async_job_broker__explore_0deea3b0\\micro_call_2b7216ba037683bdf36328825427febc_7eb728e3.txt",
+          "summary_tokens": 0
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_a9c83165ee1a6ae7e2d81567a1f2fcb0",
+          "tool": "run_tests",
+          "action": "allow",
+          "source": "default_allow",
+          "reason": "Execution allowed.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_546777ac131aff996e8af21e72849fc7",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1f7cd4001f7bdd176eea3f2c9c5903a6",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_2a6639a96c77a43327a6e85457515397",
+          "tool": "get_diff",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 6,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_3099971fe1cdccca0650d0a011485fe6",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 130,
+            "path": "jobbroker/models.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_3099971fe1cdccca0650d0a011485fe6",
+          "name": "read_file",
+          "ok": true,
+          "output": "[file_unchanged: jobbroker/models.py lines 1-115 unchanged (sha256 match); reuse earlier content]",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 358,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6501,
+        "completion_tokens": 24,
+        "total_tokens": 6525,
+        "cached_prompt_tokens": 3200,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 5733,
+      "llm_ms": 5343,
+      "tool_exec_ms": 375,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 23857,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 34993,
+          "chars_after": 23857,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_03_async_job_broker__explore_0deea3b0\\micro_call_3c5ff3954c1ce5d2dbcaadc1cfdbe78c_9bf71528.txt",
+          "summary_tokens": 0
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_3099971fe1cdccca0650d0a011485fe6",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 7,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_111da76114637f24bc5b633050954c48",
+          "name": "search_text",
+          "arguments": {
+            "path": "jobbroker/models.py",
+            "query": "is_expired"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_111da76114637f24bc5b633050954c48",
+          "name": "search_text",
+          "ok": true,
+          "output": "jobbroker/models.py:87: def is_expired(self, now: float) -> bool:",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 827,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6550,
+        "completion_tokens": 50,
+        "total_tokens": 6600,
+        "cached_prompt_tokens": 5760,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 7093,
+      "llm_ms": 6266,
+      "tool_exec_ms": 827,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 24138,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_111da76114637f24bc5b633050954c48",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 8,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_3edd21419ab4c5540fcfb4f9b5ae8c8e",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 100,
+            "path": "jobbroker/models.py",
+            "start_line": 80
+          }
+        },
+        {
+          "id": "call_75df280c146aa4c297cc92cf16566d85",
+          "name": "run_tests",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_3edd21419ab4c5540fcfb4f9b5ae8c8e",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: jobbroker/models.py (lines 80-100 of 115)\n80:     worker_id: str\n81:     token: str\n82:     attempt: int\n83:     acquired_at: float\n84:     expires_at: float\n85:     renewals: int = 0\n86: \n87:     def is_expired(self, now: float) -> bool:\n88:         return now >= self.expires_at\n89: \n90: \n91: @dataclass\n92: class WorkerRecord:\n93:     \"\"\"Metadata and counters tracked for a registered worker.\"\"\"\n94: \n95:     worker_id: str\n96:     queues: tuple[str, ...]\n97:     registered_at: float\n98:     last_heartbeat_at: float\n99:     claimed_count: int = 0\n100:     completed_count: int = 0",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 358,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_75df280c146aa4c297cc92cf16566d85",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 3391ms | isolation=docker_wsl]\n...                                                                      [100%]\n3 passed in 0.05s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3391,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6589,
+        "completion_tokens": 62,
+        "total_tokens": 6651,
+        "cached_prompt_tokens": 5888,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 9734,
+      "llm_ms": 5968,
+      "tool_exec_ms": 3749,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 24378,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_3edd21419ab4c5540fcfb4f9b5ae8c8e",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_75df280c146aa4c297cc92cf16566d85",
+          "tool": "run_tests",
+          "action": "allow",
+          "source": "default_allow",
+          "reason": "Execution allowed.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 9,
+      "thought": "Fixed both reliability issues with a minimal change.\n\nRoot cause: lease-mutating operations only checked job state/lease presence, so stale workers could ack, nack, or renew using mismatched or expired leases. Retry exhaustion also used `>= max_retries`, dead-lettering one attempt too early, while backoff used retry number as the exponent and clamped before jitter.\n\nFix: added centralized active-lease validation requiring `RUNNING` state, matching `worker_id`, matching `lease_token`, and `now < expires_at` before any mutation. Retry/DLQ logic now permits the initial attempt plus `max_retries` retries, and backoff uses `base * multiplier ** (r - 1)`, applies deterministic jitter, then clamps the final result to `[0, max_delay_sec]`.\n\nVerification: `pytest` passes successfully: 3 passed.",
+      "tool_calls": [],
+      "tool_results": [],
+      "usage": {
+        "prompt_tokens": 6833,
+        "completion_tokens": 178,
+        "total_tokens": 7011,
+        "cached_prompt_tokens": 5888,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 5296,
+      "llm_ms": 5296,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 25413,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    }
+  ],
+  "final_summary": "Fixed both reliability issues with a minimal change.\n\nRoot cause: lease-mutating operations only checked job state/lease presence, so stale workers could ack, nack, or renew using mismatched or expired leases. Retry exhaustion also used `>= max_retries`, dead-lettering one attempt too early, while backoff used retry number as the exponent and clamped before jitter.\n\nFix: added centralized active-lease validation requiring `RUNNING` state, matching `worker_id`, matching `lease_token`, and `now < expires_at` before any mutation. Retry/DLQ logic now permits the initial attempt plus `max_retries` retries, and backoff uses `base * multiplier ** (r - 1)`, applies deterministic jitter, then clamps the final result to `[0, max_delay_sec]`.\n\nVerification: `pytest` passes successfully: 3 passed.",
+  "patch_diff": "diff --git a/jobbroker/backoff.py b/jobbroker/backoff.py\nindex 5e9d8e7..51146f0 100644\n--- a/jobbroker/backoff.py\n+++ b/jobbroker/backoff.py\n@@ -25,14 +25,14 @@ class BackoffPolicy:\n         \"\"\"Compute backoff delay in seconds for 1-indexed `retry_number`.\"\"\"\n         if retry_number <= 0:\n             return 0.0\n-        exponent = retry_number\n+        exponent = retry_number - 1\n         raw = self.policy.base_delay_sec * (self.policy.multiplier ** exponent)\n-        capped = min(raw, self.policy.max_delay_sec)\n+        delay = raw\n         if self.policy.jitter_ratio > 0.0:\n             offset = self._deterministic_unit_offset(f\"{job_id}:{retry_number}\")\n-            jitter = capped * self.policy.jitter_ratio * offset\n-            return max(0.0, round(capped + jitter, 6))\n-        return round(capped, 6)\n+            delay += raw * self.policy.jitter_ratio * offset\n+        clamped = min(max(0.0, delay), self.policy.max_delay_sec)\n+        return round(clamped, 6)\n \n     def schedule_preview(self, job_id: str = \"\") -> list[float]:\n         \"\"\"Return planned delays for every retry attempt from 1..max_retries.\"\"\"\ndiff --git a/jobbroker/broker.py b/jobbroker/broker.py\nindex 27755ad..2a85ea8 100644\n--- a/jobbroker/broker.py\n+++ b/jobbroker/broker.py\n@@ -121,6 +121,24 @@ class JobBroker:\n         worker.claimed_count += 1\n         return job, lease\n \n+    def _validate_active_lease(\n+        self,\n+        job: Job,\n+        worker_id: str,\n+        lease_token: str,\n+        now: float,\n+    ) -> Lease:\n+        lease = self.storage.get_lease(job.job_id)\n+        if (\n+            job.state != JobState.RUNNING\n+            or lease is None\n+            or lease.worker_id != worker_id\n+            or lease.token != lease_token\n+            or lease.is_expired(now)\n+        ):\n+            raise StaleLeaseError(f\"No matching active lease for job {job.job_id}\")\n+        return lease\n+\n     def renew_lease(\n         self,\n         job_id: str,\n@@ -131,9 +149,7 @@ class JobBroker:\n     ) -> Lease:\n         now = self.clock.now()\n         job = self.storage.get_job(job_id)\n-        lease = self.storage.get_lease(job_id)\n-        if lease is None or job.state != JobState.RUNNING:\n-            raise StaleLeaseError(f\"No active lease for job {job_id}\")\n+        lease = self._validate_active_lease(job, worker_id, lease_token, now)\n         ttl = self.default_lease_sec if extend_sec is None else float(extend_sec)\n         lease.expires_at = now + ttl\n         lease.renewals += 1\n@@ -154,8 +170,7 @@ class JobBroker:\n     ) -> Job:\n         now = self.clock.now()\n         job = self.storage.get_job(job_id)\n-        if job.state != JobState.RUNNING:\n-            raise StaleLeaseError(f\"Job {job_id} is not running (state={job.state.value})\")\n+        self._validate_active_lease(job, worker_id, lease_token, now)\n         self.storage.remove_lease(job_id)\n         job.state = JobState.COMPLETED\n         job.result = result\n@@ -169,7 +184,7 @@ class JobBroker:\n     def _schedule_retry_or_dlq(self, job: Job, reason: str, now: float) -> Job:\n         job.last_error = reason\n         job.updated_at = now\n-        if job.attempts >= job.retry_policy.max_retries:\n+        if job.attempts > job.retry_policy.max_retries:\n             job.state = JobState.DEAD_LETTER\n             job.history.append(f\"dlq:{reason}@{now:.2f}\")\n             self.storage.push_dlq(job.job_id)\n@@ -193,8 +208,7 @@ class JobBroker:\n     ) -> Job:\n         now = self.clock.now()\n         job = self.storage.get_job(job_id)\n-        if job.state != JobState.RUNNING:\n-            raise StaleLeaseError(f\"Job {job_id} is not running (state={job.state.value})\")\n+        self._validate_active_lease(job, worker_id, lease_token, now)\n         self.storage.remove_lease(job_id)\n         worker = self.storage.get_worker(worker_id)\n         if worker is not None:\n",
+  "modified_files": [
+    "jobbroker/backoff.py",
+    "jobbroker/broker.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 53481,
+    "completion_tokens": 1986,
+    "total_tokens": 55467,
+    "cached_prompt_tokens": 36992,
+    "cache_creation_tokens": 0
+  },
+  "total_llm_ms": 59278,
+  "total_tool_exec_ms": 50573,
+  "total_approval_wait_ms": 0,
+  "compaction_count": 2,
+  "edit_failure_count": 0,
+  "edit_recovery_count": 0,
+  "workspace_type": "benchmark",
+  "source_repo_dir": null,
+  "session_id": null,
+  "parent_run_id": null,
+  "checkpoint_step": 8,
+  "config_fingerprint": "a8aae61b83d60c68ff04",
+  "cache_break_events": [],
+  "selected_mode_reason": "",
+  "goal_judge_events": [],
+  "started_at": "2026-12-26T00:32:03.097155+00:00",
+  "finished_at": "2026-12-26T00:33:53.788464+00:00",
+  "stop_reason": "model_finished",
+  "error": null
+}

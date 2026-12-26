@@ -1,0 +1,25 @@
+{
+  "run_id": "rec_01_yaml_anchor_merge__auto",
+  "task_id": "rec_01_yaml_anchor_merge",
+  "mode": "auto",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "miniyaml/parser.py",
+    "miniyaml/resolver.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 5,
+  "total_tokens": 23640,
+  "cached_prompt_tokens": 14592,
+  "estimated_cost_cny": 0.385344,
+  "duration_sec": 56.462,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "...                                                                      [100%]\n3 passed in 0.04s",
+  "hidden_output": "....                                                                     [100%]\n4 passed in 0.04s",
+  "config_fingerprint": "88d19dfc3f5fbe600fbc"
+}

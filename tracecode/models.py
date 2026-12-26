@@ -32,6 +32,7 @@ class TaskSpec(BaseModel):
     category: str = "bugfix"
     difficulty: str = "medium"
     allow_test_edits_in_sandbox: bool = False
+    user_prompt: str = ""
 
 
 class ToolCall(BaseModel):
@@ -126,6 +127,7 @@ class ApprovalDecision(BaseModel):
 class RunTrace(BaseModel):
     run_id: str
     task_id: str
+    prompt: str = ""
     mode: str = "text"
     model: str = "unknown"
     sandbox_backend: str = "unknown"
@@ -147,6 +149,9 @@ class RunTrace(BaseModel):
     parent_run_id: str | None = None
     checkpoint_step: int = 0
     config_fingerprint: str = ""
+    cache_break_events: list[dict[str, Any]] = Field(default_factory=list)
+    selected_mode_reason: str = ""
+    goal_judge_events: list[dict[str, Any]] = Field(default_factory=list)
     started_at: str = Field(default_factory=utc_now_iso)
     finished_at: str | None = None
     stop_reason: str = ""

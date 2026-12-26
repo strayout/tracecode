@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import re
 import shlex
 import subprocess
 import tarfile
@@ -15,7 +16,7 @@ from tracecode.sandbox.base import (
     CommandResult,
     SandboxBackend,
     sanitize_run_id,
-    should_exclude_path,
+    workspace_entries,
     validate_rel_path,
 )
 
@@ -43,23 +44,16 @@ def _clean_wsl_stderr(raw_bytes: bytes) -> str:
     return text.replace("\x00", "").strip()
 
 
-def _tar_directory_bytes(src_dir: Path, *, max_file_bytes: int = MAX_PACKAGED_FILE_BYTES) -> bytes:
+def _tar_directory_bytes(src_dir: Path, *, max_file_bytes: int = MAX_PACKAGED_FILE_BYTES,
+                         max_archive_bytes: int | None = None) -> bytes:
     buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w") as tf:
-        for path in sorted(src_dir.rglob("*")):
+    with tarfile.open(fileobj=buf, mode="w", dereference=True) as tf:
+        for path in workspace_entries(src_dir, max_file_bytes):
             rel = path.relative_to(src_dir)
-            if should_exclude_path(rel.as_posix()):
-                continue
-            if path.is_symlink():
-                continue
-            if path.is_file():
-                try:
-                    if path.stat().st_size > max_file_bytes:
-                        continue
-                except OSError:
-                    continue
             arcname = rel.as_posix()
             info = tf.gettarinfo(str(path), arcname=arcname)
+            if max_archive_bytes is not None and buf.tell() + info.size + 2048 > max_archive_bytes:
+                raise ValueError("Workspace exceeds the verification snapshot size limit.")
             info.uid = 1000
             info.gid = 1000
             info.uname = "sandbox"
@@ -124,6 +118,15 @@ class WSL2DockerSandbox(SandboxBackend):
             err = _clean_wsl_stderr(exc.stderr) if isinstance(exc.stderr, bytes) else ""
             return -1, out, err, True
 
+    def image_id(self) -> str:
+        """Pin a local image for paired runs, without pulling on a cache miss."""
+        rc, out, _, timeout = self._wsl_exec(
+            ["docker", "image", "inspect", "--format", "{{.Id}}", self.image], timeout_sec=12
+        )
+        if timeout or rc or not re.fullmatch(r"sha256:[0-9a-f]{64}", out.strip()):
+            raise RuntimeError("Cannot resolve the configured local Docker image.")
+        return out.strip()
+
     def _run_ws_py(
         self,
         py_code: str,
@@ -152,10 +155,13 @@ class WSL2DockerSandbox(SandboxBackend):
         src = Path(source_repo_dir).resolve()
         if not src.is_dir():
             raise FileNotFoundError(f"Source repo directory not found: {src}")
+        self.prepare_archive(_tar_directory_bytes(src), run_id)
+
+    def prepare_archive(self, tar_bytes: bytes, run_id: str) -> None:
+        """Materialize the same host-created snapshot in independent workspaces."""
         prefix = sanitize_run_id(run_id)[:40]
         unique_id = f"{prefix}-{uuid.uuid4().hex[:8]}"
         ws = f"/var/lib/tracecode_ws/{unique_id}"
-        tar_bytes = _tar_directory_bytes(src)
         # Pre-register immediately so cleanup() removes partial state on failure.
         self._ws_path = ws
         self._run_id = unique_id

@@ -1,0 +1,25 @@
+{
+  "run_id": "rec_02_cron_dst_scheduler__goal",
+  "task_id": "rec_02_cron_dst_scheduler",
+  "mode": "goal",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "cronsched/evaluator.py",
+    "cronsched/fields.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 13,
+  "total_tokens": 93558,
+  "cached_prompt_tokens": 69504,
+  "estimated_cost_cny": 1.466251,
+  "duration_sec": 134.815,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "...                                                                      [100%]\n3 passed in 0.03s",
+  "hidden_output": ".....                                                                    [100%]\n5 passed in 0.05s",
+  "config_fingerprint": "1adac9023e2ae10c6cef"
+}

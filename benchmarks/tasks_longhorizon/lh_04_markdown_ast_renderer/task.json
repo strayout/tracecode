@@ -1,0 +1,11 @@
+{
+  "task_id": "lh_04_markdown_ast_renderer",
+  "title": "Fix fenced-code info-string/closing fence, escaped table pipes, and nested list AST",
+  "description": "In the CommonMark-subset Markdown AST parser and HTML renderer (`mdast/`), fix three defects across lexing, block parsing, and rendering without modifying tests:\n1. Fenced code blocks (`mdast/scanner.py` & `mdast/renderer.py`): Per CommonMark, a backtick code fence opener must reject info strings that contain backtick characters (`` ` ``) — treating such lines as normal paragraphs instead; tilde fences (`~~~`) may contain backticks in their info string. Closing fences must use the exact same fence character and have length `>=` the opening fence length (with only optional trailing whitespace). When rendering HTML, `HTMLRenderer` must extract only the first whitespace-delimited language token from `CodeBlock.info` (with backslash unescaping and HTML attribute escaping) for `class=\"language-<lang>\"`.\n2. Escaped table pipes (`mdast/scanner.py`): `split_table_row()` must not split table cells on backslash-escaped pipes (`\\|`) or pipes inside inline code spans (`` `a|b` ``), and must unescape `\\|` to literal `|` in regular cell text.\n3. Nested list indentation (`mdast/blocks.py`): Indented list items under a parent item (whether bullet or ordered, at arbitrary nesting depth) must be parsed as nested `BulletList`/`OrderedList` child blocks inside the parent `ListItem.children` rather than flattened into sibling items of the top-level list.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_mdast.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["mdast/scanner.py", "mdast/blocks.py", "mdast/renderer.py"],
+  "category": "long_horizon",
+  "difficulty": "hard"
+}

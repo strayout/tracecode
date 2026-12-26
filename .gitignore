@@ -35,6 +35,7 @@ desktop/sidecar_test*
 # Frontend
 node_modules/
 web/dist/
+workbench-web/*.tsbuildinfo
 
 # Course deliverable binaries / temp
 期末作业交付/

@@ -1,0 +1,198 @@
+{
+  "run_id": "rw_05_rfc3339_tz_math__miniswe__t2",
+  "task_id": "rw_05_rfc3339_tz_math",
+  "prompt": "",
+  "mode": "miniswe",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_769c674d2d217ed7aff8d7a760bd7829",
+          "name": "bash",
+          "arguments": {
+            "command": "pwd && find . -maxdepth 3 -type f | sort | sed -n '1,200p' && printf '\\n--- tests ---\\n' && sed -n '1,260p' tests/test_chrono3339.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_769c674d2d217ed7aff8d7a760bd7829",
+          "name": "bash",
+          "ok": true,
+          "output": "[EXIT=0 | 1233ms]\n/workspace\n./.git/COMMIT_EDITMSG\n./.git/HEAD\n./.git/config\n./.git/description\n./.git/hooks/applypatch-msg.sample\n./.git/hooks/commit-msg.sample\n./.git/hooks/fsmonitor-watchman.sample\n./.git/hooks/post-update.sample\n./.git/hooks/pre-applypatch.sample\n./.git/hooks/pre-commit.sample\n./.git/hooks/pre-merge-commit.sample\n./.git/hooks/pre-push.sample\n./.git/hooks/pre-rebase.sample\n./.git/hooks/pre-receive.sample\n./.git/hooks/prepare-commit-msg.sample\n./.git/hooks/push-to-checkout.sample\n./.git/hooks/update.sample\n./.git/index\n./.git/info/exclude\n./.git/logs/HEAD\n./chrono3339/__init__.py\n./chrono3339/errors.py\n./chrono3339/math.py\n./chrono3339/parser.py\n./chrono3339/tz.py\n./tests/test_chrono3339.py\n\n--- tests ---\nfrom datetime import datetime, timedelta, timezone\n\nimport pytest\n\nfrom chrono3339 import (\n    TimestampParseError,\n    add_duration,\n    add_months,\n    add_years,\n    format_rfc3339,\n    parse_rfc3339,\n    to_utc,\n)\n\n\ndef test_parse_utc_and_positive_half_hour_offset():\n    dt_z = parse_rfc3339(\"2024-06-15T12:00:00Z\")\n    assert dt_z.utcoffset() == timedelta(0)\n\n    dt_pos = parse_rfc3339(\"2024-06-15T12:00:00+05:30\")\n    assert dt_pos.utcoffset() == timedelta(hours=5, minutes=30)\n    assert to_utc(dt_pos) == datetime(2024, 6, 15, 6, 30, 0, tzinfo=timezone.utc)\n\n\ndef test_parse_negative_fractional_hour_offset():\n    dt = parse_rfc3339(\"2024-06-15T12:00:00-05:30\")\n    assert dt.utcoffset() == timedelta(hours=-5, minutes=-30)\n    assert to_utc(dt) == datetime(2024, 6, 15, 17, 30, 0, tzinfo=timezone.utc)\n    assert format_rfc3339(dt, use_z=False) == \"2024-06-15T12:00:00-05:30\"\n\n\ndef test_add_months_clamps_end_of_month():\n    jan31_2023 = datetime(2023, 1, 31, 9, 0, tzinfo=timezone.utc)\n    assert add_months(jan31_2023, 1) == datetime(2023, 2, 28, 9, 0, tzinfo=timezone.utc)\n\n    jan31_2024 = datetime(2024, 1, 31, 9, 0, tzinfo=timezone.utc)\n    assert add_months(jan31_2024, 1) == datetime(2024, 2, 29, 9, 0, tzinfo=timezone.utc)\n\n\ndef test_add_years_and_duration():\n    leap = datetime(2024, 2, 29, 10, 0, tzinfo=timezone.utc)\n    assert add_years(leap, 1) == datetime(2025, 2, 28, 10, 0, tzinfo=timezone.utc)\n    assert add_duration(datetime(2024, 1, 31, 0, 0, tzinfo=timezone.utc), \"P1MT2H\") == (\n        datetime(2024, 2, 29, 2, 0, tzinfo=timezone.utc)\n    )\n\n\ndef test_invalid_timestamp():\n    with pytest.raises(TimestampParseError):\n        parse_rfc3339(\"2024-02-30T10:00:00Z\")\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 1233,
+          "artifact_path": null,
+          "permission_source": "allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 445,
+        "completion_tokens": 637,
+        "total_tokens": 1082,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 37343,
+      "llm_ms": 36110,
+      "tool_exec_ms": 1233,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 1201,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 2,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_15c3d0a04d416c906d3d4e6c3220db9d",
+          "name": "bash",
+          "arguments": {
+            "command": "printf '%s\\n' '--- parser.py ---' && sed -n '1,260p' chrono3339/parser.py && printf '%s\\n' '--- math.py ---' && sed -n '1,320p' chrono3339/math.py && printf '%s\\n' '--- init.py ---' && sed -n '1,240p' chrono3339/__init__.py && printf '%s\\n' '--- git status ---' && git status --short"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_15c3d0a04d416c906d3d4e6c3220db9d",
+          "name": "bash",
+          "ok": true,
+          "output": "[EXIT=0 | 1218ms]\n--- parser.py ---\n\"\"\"RFC 3339 timestamp parser and formatter.\"\"\"\n\nfrom __future__ import annotations\n\nfrom datetime import datetime, timedelta, timezone\nimport re\n\nfrom .errors import TimestampParseError\n\n_RFC3339_RE = re.compile(\n    r\"^(?P<year>\\d{4})-(?P<month>\\d{2})-(?P<day>\\d{2})\"\n    r\"[Tt ](?P<hour>\\d{2}):(?P<minute>\\d{2}):(?P<second>\\d{2})\"\n    r\"(?:\\.(?P<frac>\\d+))?\"\n    r\"(?P<tz>[Zz]|[+-]\\d{2}:\\d{2})$\"\n)\n\n\ndef _parse_offset(tz_str: str) -> timezone:\n    if tz_str in (\"Z\", \"z\"):\n        return timezone.utc\n    sign = 1 if tz_str[0] == \"+\" else -1\n    hours = int(tz_str[1:3])\n    minutes = int(tz_str[4:6])\n    if hours > 23 or minutes > 59:\n        raise TimestampParseError(f\"UTC offset out of range: {tz_str!r}\")\n    delta = timedelta(hours=sign * hours, minutes=minutes)\n    return timezone(delta)\n\n\ndef parse_rfc3339(raw: str) -> datetime:\n    \"\"\"Parse an RFC 3339 timestamp into a timezone-aware datetime.\"\"\"\n    if not isinstance(raw, str):\n        raise TimestampParseError(f\"Expected string timestamp, got {type(raw).__name__}\")\n    text = raw.strip()\n    match = _RFC3339_RE.match(text)\n    if not match:\n        raise TimestampParseError(f\"Invalid RFC 3339 timestamp: {raw!r}\")\n\n    year = int(match.group(\"year\"))\n    month = int(match.group(\"month\"))\n    day = int(match.group(\"day\"))\n    hour = int(match.group(\"hour\"))\n    minute = int(match.group(\"minute\"))\n    second = int(match.group(\"second\"))\n    frac = match.group(\"frac\") or \"\"\n    microsecond = int(frac[:6].ljust(6, \"0\")) if frac else 0\n\n    tz = _parse_offset(match.group(\"tz\"))\n    try:\n        return datetime(year, month, day, hour, minute, second, microsecond, tzinfo=tz)\n    except ValueError as exc:\n        raise TimestampParseError(f\"Invalid calendar timestamp {raw!r}: {exc}\") from exc\n\n\ndef format_rfc3339(dt: datetime, use_z: bool = True) -> str:\n    \"\"\"Format a timezone-aware datetime as an RFC 3339 string.\"\"\"\n    if dt.tzinfo is None or dt.utcoffset() is None:\n        raise TimestampParseError(\"format_rfc3339 requires a timezone-aware datetime\")\n    offset = dt.utcoffset()\n    assert offset is not None\n    base = dt.strftime(\"%Y-%m-%dT%H:%M:%S\")\n    if dt.microsecond:\n        base += f\".{dt.microsecond:06d}\".rstrip(\"0\")\n    if offset == timedelta(0) and use_z:\n        return base + \"Z\"\n    total_seconds = int(offset.total_seconds())\n    sign = \"+\" if total_seconds >= 0 else \"-\"\n    total_seconds = abs(total_seconds)\n    hours, rem = divmod(total_seconds, 3600)\n    minutes = rem // 60\n    return f\"{base}{sign}{hours:02d}:{minutes:02d}\"\n--- math.py ---\n\"\"\"ISO 8601 duration parsing and calendar-aware date arithmetic.\"\"\"\n\nfrom __future__ import annotations\n\nimport calendar\nfrom dataclasses import dataclass\nfrom datetime import datetime, timedelta, timezone\nimport re\n\nfrom .errors import DurationError\n\n_DURATION_RE = re.compile(\n    r\"^(?P<sign>[+-])?P\"\n    r\"(?:(?P<years>\\d+)Y)?\"\n    r\"(?:(?P<months>\\d+)M)?\"\n    r\"(?:(?P<weeks>\\d+)W)?\"\n    r\"(?:(?P<days>\\d+)D)?\"\n    r\"(?:T\"\n    r\"(?:(?P<hours>\\d+)H)?\"\n    r\"(?:(?P<minutes>\\d+)M)?\"\n    r\"(?:(?P<seconds>\\d+)S)?\"\n    r\")?$\"\n)\n\n\n@dataclass(frozen=True)\nclass Duration:\n    \"\"\"Parsed ISO 8601 duration with calendar and fixed-time components.\"\"\"\n\n    years: int = 0\n    months: int = 0\n    days: int = 0\n    hours: int = 0\n    minutes: int = 0\n    seconds: int = 0\n\n\ndef parse_duration(raw: str) -> Duration:\n    \"\"\"Parse an ISO 8601 duration such as P1Y2M3DT4H5M6S or -P2M.\"\"\"\n    if not isinstance(raw, str):\n        raise DurationError(f\"Expected duration string, got {type(raw).__name__}\")\n    text = raw.strip()\n    match = _DURATION_RE.match(text)\n    if not match or text in (\"P\", \"+P\", \"-P\", \"PT\", \"+PT\", \"-PT\"):\n        raise DurationError(f\"Invalid ISO 8601 duration: {raw!r}\")\n    sign = -1 if match.group(\"sign\") == \"-\" else 1\n    years = int(match.group(\"years\") or 0) * sign\n\n\n... [truncated 429 chars] ...\n\n      minutes=minutes,\n        seconds=seconds,\n    )\n\n\ndef add_months(dt: datetime, months: int) -> datetime:\n    \"\"\"Add a signed number of calendar months to a datetime.\"\"\"\n    month_index = (dt.month - 1) + months\n    year = dt.year + month_index // 12\n    month = (month_index % 12) + 1\n    return dt.replace(year=year, month=month)\n\n\ndef add_years(dt: datetime, years: int) -> datetime:\n    \"\"\"Add a signed number of calendar years to a datetime.\"\"\"\n    return add_months(dt, years * 12)\n\n\ndef add_duration(dt: datetime, duration: Duration | str) -> datetime:\n    \"\"\"Add an ISO 8601 duration (calendar components first, then time).\"\"\"\n    dur = parse_duration(duration) if isinstance(duration, str) else duration\n    total_months = dur.years * 12 + dur.months\n    result = add_months(dt, total_months) if total_months else dt\n    delta = timedelta(\n        days=dur.days,\n        hours=dur.hours,\n        minutes=dur.minutes,\n        seconds=dur.seconds,\n    )\n    if delta:\n        result = result + delta\n    return result\n\n\ndef diff_days(start: datetime, end: datetime) -> float:\n    \"\"\"Return elapsed days between two timezone-aware datetimes.\"\"\"\n    s_utc = start.astimezone(timezone.utc)\n    e_utc = end.astimezone(timezone.utc)\n    return (e_utc - s_utc).total_seconds() / 86400.0\n\n\ndef _days_in_month(year: int, month: int) -> int:\n    return calendar.monthrange(year, month)[1]\n--- init.py ---\n\"\"\"chrono3339: pure-stdlib RFC 3339 parsing, TZ conversion, and calendar math.\"\"\"\n\nfrom .errors import ChronoError, DurationError, TimestampParseError\nfrom .math import Duration, add_duration, add_months, add_years, diff_days, parse_duration\nfrom .parser import format_rfc3339, parse_rfc3339\nfrom .tz import convert_tz, is_ambiguous, is_imaginary, to_utc\n\n__all__ = [\n    \"ChronoError\",\n    \"Duration\",\n    \"DurationError\",\n    \"TimestampParseError\",\n    \"add_duration\",\n    \"add_months\",\n    \"add_years\",\n    \"convert_tz\",\n    \"diff_days\",\n    \"format_rfc3339\",\n    \"is_ambiguous\",\n    \"is_imaginary\",\n    \"parse_duration\",\n    \"parse_rfc3339\",\n    \"to_utc\",\n]\n--- git status ---\n",
+          "error": null,
+          "truncated": true,
+          "duration_ms": 1218,
+          "artifact_path": null,
+          "permission_source": "allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1353,
+        "completion_tokens": 112,
+        "total_tokens": 1465,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 5141,
+      "llm_ms": 3922,
+      "tool_exec_ms": 1218,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 3635,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 3,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_f764238e986f309025d64c92b7d13bb7",
+          "name": "bash",
+          "arguments": {
+            "command": "python - <<'PY'\nfrom pathlib import Path\n\np = Path('chrono3339/parser.py')\ns = p.read_text()\ns = s.replace(\n    '    delta = timedelta(hours=sign * hours, minutes=minutes)\\n',\n    '    delta = sign * timedelta(hours=hours, minutes=minutes)\\n',\n)\np.write_text(s)\n\np = Path('chrono3339/math.py')\ns = p.read_text()\ns = s.replace(\n    '    month = (month_index % 12) + 1\\n    return dt.replace(year=year, month=month)\\n',\n    '    month = (month_index % 12) + 1\\n    day = min(dt.day, _days_in_month(year, month))\\n    return dt.replace(year=year, month=month, day=day)\\n',\n)\np.write_text(s)\nPY\n\ngit diff --check && git diff -- chrono3339/parser.py chrono3339/math.py && python -m pytest -q"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_f764238e986f309025d64c92b7d13bb7",
+          "name": "bash",
+          "ok": true,
+          "output": "[EXIT=0 | 3453ms]\ndiff --git a/chrono3339/math.py b/chrono3339/math.py\nindex c49012e..685040a 100644\n--- a/chrono3339/math.py\n+++ b/chrono3339/math.py\n@@ -66,7 +66,8 @@ def add_months(dt: datetime, months: int) -> datetime:\n     month_index = (dt.month - 1) + months\n     year = dt.year + month_index // 12\n     month = (month_index % 12) + 1\n-    return dt.replace(year=year, month=month)\n+    day = min(dt.day, _days_in_month(year, month))\n+    return dt.replace(year=year, month=month, day=day)\n \n \n def add_years(dt: datetime, years: int) -> datetime:\ndiff --git a/chrono3339/parser.py b/chrono3339/parser.py\nindex c586fcc..d8ad627 100644\n--- a/chrono3339/parser.py\n+++ b/chrono3339/parser.py\n@@ -23,7 +23,7 @@ def _parse_offset(tz_str: str) -> timezone:\n     minutes = int(tz_str[4:6])\n     if hours > 23 or minutes > 59:\n         raise TimestampParseError(f\"UTC offset out of range: {tz_str!r}\")\n-    delta = timedelta(hours=sign * hours, minutes=minutes)\n+    delta = sign * timedelta(hours=hours, minutes=minutes)\n     return timezone(delta)\n \n \n.....                                                                    [100%]\n5 passed in 0.07s\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3453,
+          "artifact_path": null,
+          "permission_source": "allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 3209,
+        "completion_tokens": 268,
+        "total_tokens": 3477,
+        "cached_prompt_tokens": 1152,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 9296,
+      "llm_ms": 5842,
+      "tool_exec_ms": 3453,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 9634,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 4,
+      "thought": "Fixed both defects with minimal changes:\n\n- Negative RFC 3339 offsets now apply the sign to both hours and minutes, so `-05:30` and `-00:30` parse correctly.\n- `add_months` now clamps the day to the target month’s last valid day; `add_years` inherits this behavior.\n\nVerification: `python -m pytest -q` → **5 passed**.",
+      "tool_calls": [],
+      "tool_results": [],
+      "usage": {
+        "prompt_tokens": 3803,
+        "completion_tokens": 89,
+        "total_tokens": 3892,
+        "cached_prompt_tokens": 2816,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 3656,
+      "llm_ms": 3656,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 10786,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    }
+  ],
+  "final_summary": "Fixed both defects with minimal changes:\n\n- Negative RFC 3339 offsets now apply the sign to both hours and minutes, so `-05:30` and `-00:30` parse correctly.\n- `add_months` now clamps the day to the target month’s last valid day; `add_years` inherits this behavior.\n\nVerification: `python -m pytest -q` → **5 passed**.",
+  "patch_diff": "diff --git a/chrono3339/math.py b/chrono3339/math.py\nindex c49012e..685040a 100644\n--- a/chrono3339/math.py\n+++ b/chrono3339/math.py\n@@ -66,7 +66,8 @@ def add_months(dt: datetime, months: int) -> datetime:\n     month_index = (dt.month - 1) + months\n     year = dt.year + month_index // 12\n     month = (month_index % 12) + 1\n-    return dt.replace(year=year, month=month)\n+    day = min(dt.day, _days_in_month(year, month))\n+    return dt.replace(year=year, month=month, day=day)\n \n \n def add_years(dt: datetime, years: int) -> datetime:\ndiff --git a/chrono3339/parser.py b/chrono3339/parser.py\nindex c586fcc..d8ad627 100644\n--- a/chrono3339/parser.py\n+++ b/chrono3339/parser.py\n@@ -23,7 +23,7 @@ def _parse_offset(tz_str: str) -> timezone:\n     minutes = int(tz_str[4:6])\n     if hours > 23 or minutes > 59:\n         raise TimestampParseError(f\"UTC offset out of range: {tz_str!r}\")\n-    delta = timedelta(hours=sign * hours, minutes=minutes)\n+    delta = sign * timedelta(hours=hours, minutes=minutes)\n     return timezone(delta)\n \n \n",
+  "modified_files": [
+    "chrono3339/math.py",
+    "chrono3339/parser.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 8810,
+    "completion_tokens": 1106,
+    "total_tokens": 9916,
+    "cached_prompt_tokens": 3968,
+    "cache_creation_tokens": 0
+  },
+  "total_llm_ms": 49530,
+  "total_tool_exec_ms": 5904,
+  "total_approval_wait_ms": 0,
+  "compaction_count": 0,
+  "edit_failure_count": 0,
+  "edit_recovery_count": 0,
+  "workspace_type": "benchmark",
+  "source_repo_dir": null,
+  "session_id": null,
+  "parent_run_id": null,
+  "checkpoint_step": 0,
+  "config_fingerprint": "cdf384b48c776f51910e",
+  "cache_break_events": [],
+  "selected_mode_reason": "",
+  "goal_judge_events": [],
+  "started_at": "2026-12-26T00:39:42.251619+00:00",
+  "finished_at": "2026-12-26T00:40:38.434914+00:00",
+  "stop_reason": "model_finished",
+  "error": null
+}

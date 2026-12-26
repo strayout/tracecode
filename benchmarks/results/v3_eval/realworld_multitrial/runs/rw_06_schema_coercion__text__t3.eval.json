@@ -1,0 +1,25 @@
+{
+  "run_id": "rw_06_schema_coercion__text__t3",
+  "task_id": "rw_06_schema_coercion",
+  "mode": "text",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "schemadict/coercion.py",
+    "schemadict/fields.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 5,
+  "total_tokens": 19390,
+  "cached_prompt_tokens": 10368,
+  "estimated_cost_cny": 0.322373,
+  "duration_sec": 51.138,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "....                                                                     [100%]\n4 passed in 0.03s",
+  "hidden_output": "......                                                                   [100%]\n6 passed in 0.04s",
+  "config_fingerprint": "119a443b374b8387cb2e"
+}

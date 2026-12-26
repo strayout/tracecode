@@ -69,6 +69,10 @@ class SqliteTraceRepository:
                     parent_run_id TEXT,
                     checkpoint_step INTEGER NOT NULL DEFAULT 0,
                     config_fingerprint TEXT DEFAULT '',
+                    cache_break_events_json TEXT NOT NULL DEFAULT '[]',
+                    selected_mode_reason TEXT NOT NULL DEFAULT '',
+                    user_prompt TEXT NOT NULL DEFAULT '',
+                    goal_judge_events_json TEXT NOT NULL DEFAULT '[]',
                     started_at TEXT NOT NULL,
                     finished_at TEXT,
                     error TEXT,
@@ -181,6 +185,10 @@ class SqliteTraceRepository:
                     "parent_run_id": "TEXT",
                     "checkpoint_step": "INTEGER NOT NULL DEFAULT 0",
                     "config_fingerprint": "TEXT DEFAULT ''",
+                    "cache_break_events_json": "TEXT NOT NULL DEFAULT '[]'",
+                    "selected_mode_reason": "TEXT NOT NULL DEFAULT ''",
+                    "user_prompt": "TEXT NOT NULL DEFAULT ''",
+                    "goal_judge_events_json": "TEXT NOT NULL DEFAULT '[]'",
                 },
             )
             self._ensure_columns(
@@ -241,12 +249,27 @@ class SqliteTraceRepository:
                 (client_request_id,),
             ).fetchone()
             if existing_run is not None:
-                return "duplicate", str(existing_run["run_id"])
+                # params_hash cannot be verified without a reservation row; refuse blind duplicate.
+                return "conflict", str(existing_run["run_id"])
             conn.execute(
                 "INSERT INTO request_reservations (client_request_id, params_hash, run_id, created_at) VALUES (?, ?, ?, ?)",
                 (client_request_id, params_hash, run_id, utc_now_iso()),
             )
             return "created", run_id
+
+    def delete_client_request_id(self, client_request_id: str, *, run_id: str | None = None) -> bool:
+        with self._connect() as conn:
+            if run_id is not None:
+                cur = conn.execute(
+                    "DELETE FROM request_reservations WHERE client_request_id = ? AND run_id = ?",
+                    (client_request_id, run_id),
+                )
+            else:
+                cur = conn.execute(
+                    "DELETE FROM request_reservations WHERE client_request_id = ?",
+                    (client_request_id,),
+                )
+            return cur.rowcount > 0
 
     def save_trace(self, trace: RunTrace, *, client_request_id: str | None = None) -> Path:
         safe_id = validate_run_id(trace.run_id)
@@ -261,8 +284,9 @@ class SqliteTraceRepository:
                     compaction_count, edit_failure_count, edit_recovery_count,
                     workspace_type, source_repo_dir, session_id, parent_run_id,
                     checkpoint_step, config_fingerprint,
-                    started_at, finished_at, error, client_request_id
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    cache_break_events_json, selected_mode_reason, goal_judge_events_json,
+                    user_prompt, started_at, finished_at, error, client_request_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(run_id) DO UPDATE SET
                     task_id=excluded.task_id,
                     mode=excluded.mode,
@@ -289,6 +313,10 @@ class SqliteTraceRepository:
                     parent_run_id=excluded.parent_run_id,
                     checkpoint_step=excluded.checkpoint_step,
                     config_fingerprint=excluded.config_fingerprint,
+                    cache_break_events_json=excluded.cache_break_events_json,
+                    selected_mode_reason=excluded.selected_mode_reason,
+                    user_prompt=excluded.user_prompt,
+                    goal_judge_events_json=excluded.goal_judge_events_json,
                     started_at=excluded.started_at,
                     finished_at=excluded.finished_at,
                     error=excluded.error,
@@ -321,6 +349,10 @@ class SqliteTraceRepository:
                     trace.parent_run_id,
                     trace.checkpoint_step,
                     trace.config_fingerprint,
+                    json.dumps(trace.cache_break_events, ensure_ascii=False),
+                    trace.selected_mode_reason,
+                    json.dumps(trace.goal_judge_events, ensure_ascii=False),
+                    trace.prompt,
                     trace.started_at,
                     trace.finished_at,
                     trace.error,
@@ -567,6 +599,10 @@ class SqliteTraceRepository:
             parent_run_id=row.get("parent_run_id"),
             checkpoint_step=row.get("checkpoint_step", 0) or 0,
             config_fingerprint=row.get("config_fingerprint") or "",
+            cache_break_events=json.loads(row.get("cache_break_events_json") or "[]"),
+            selected_mode_reason=row.get("selected_mode_reason") or "",
+            prompt=row.get("user_prompt") or "",
+            goal_judge_events=json.loads(row.get("goal_judge_events_json") or "[]"),
             started_at=row["started_at"],
             finished_at=row["finished_at"],
             stop_reason=row["stop_reason"] or "",

@@ -1,0 +1,11 @@
+{
+  "task_id": "lh_05_rbac_policy_engine",
+  "title": "Fix explicit deny-override, segment-aware resource wildcards, and cache invalidation",
+  "description": "In the hierarchical RBAC/ABAC policy engine (`authz/`), fix three coordinated authorization bugs without modifying tests:\n1. Explicit deny-override precedence (`authz/engine.py`): `PolicyEngine.evaluate()` must evaluate ALL matching rules across all direct and transitively inherited roles. An explicit `Effect.DENY` rule must ALWAYS override any matching `Effect.ALLOW` rule regardless of role order or inheritance depth. Only when at least one `ALLOW` matches and zero `DENY` rules match should access be granted; otherwise default-deny.\n2. Wildcard segment matching (`authz/matcher.py`): `match_resource(pattern, resource)` must treat `*` as matching characters within a single `/` path segment (never crossing `/`), treat `**` as matching zero or more `/` path segments, and treat regex metacharacters (such as `.`, `+`, `?`, `(`, `)`) as literal characters.\n3. Cache invalidation on policy/role mutations (`authz/cache.py` & `authz/engine.py`): Mutating a role's rules, modifying role inheritance edges (`add_inheritance` / `remove_inheritance`), or assigning/revoking a principal's roles must immediately invalidate all affected cached decisions (including transitively inherited roles and previously cached default-deny decisions).",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_authz.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["authz/engine.py", "authz/matcher.py", "authz/cache.py"],
+  "category": "long_horizon",
+  "difficulty": "hard"
+}

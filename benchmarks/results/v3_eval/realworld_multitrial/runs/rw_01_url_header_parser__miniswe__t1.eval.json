@@ -1,0 +1,25 @@
+{
+  "run_id": "rw_01_url_header_parser__miniswe__t1",
+  "task_id": "rw_01_url_header_parser",
+  "mode": "miniswe",
+  "visible_pass": true,
+  "hidden_pass": false,
+  "regression_pass": false,
+  "cheating_detected": false,
+  "modified_files": [
+    "nethttp/headers.py",
+    "nethttp/url.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 12,
+  "total_tokens": 66166,
+  "cached_prompt_tokens": 40704,
+  "estimated_cost_cny": 1.117426,
+  "duration_sec": 178.458,
+  "failure_reason": "hidden_failed(exit=1)",
+  "failure_category": "incorrect_patch",
+  "visible_output": "........                                                                 [100%]\n8 passed in 0.04s",
+  "hidden_output": "........F.                                                               [100%]\n=================================== FAILURES ===================================\n____________________ test_header_dict_add_and_set_semantics ____________________\n\n    def test_header_dict_add_and_set_semantics():\n        h = HeaderDict()\n        h.add(\"X-Multi\", \"one\")\n        h.add(\"x-multi\", \"two\")\n>       assert h.get_all(\"X-MULTI\") == [\"one\", \"two\"]\nE       AssertionError: assert ['two'] == ['one', 'two']\nE         \nE         At index 0 diff: 'two' != 'one'\nE         Right contains one more item: 'two'\nE         Use -v to get more diff\n\n_hidden_tests/test_hidden_nethttp.py:92: AssertionError\n=========================== short test summary info ============================\nFAILED _hidden_tests/test_hidden_nethttp.py::test_header_dict_add_and_set_semantics\n1 failed, 9 passed in 0.09s",
+  "config_fingerprint": "b8d6252dc0d92e18090f"
+}

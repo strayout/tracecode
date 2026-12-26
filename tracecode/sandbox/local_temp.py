@@ -12,11 +12,12 @@ from pathlib import Path
 
 from tracecode.sandbox.base import (
     EXCLUDED_DIRS,
-    MAX_PACKAGED_FILE_BYTES,
+    EXCLUDED_DIRS_LOWER,
+    exclude_workspace_entry,
+    should_exclude_path,
     CommandResult,
     SandboxBackend,
     sanitize_run_id,
-    should_exclude_path,
     validate_rel_path,
 )
 
@@ -38,26 +39,11 @@ def _force_rmtree(path: Path) -> None:
 
 
 def _ignore_excluded(directory: str, names: list[str]) -> set[str]:
-    ignored: set[str] = set()
-    for n in names:
-        p = Path(directory) / n
-        if p.is_symlink():
-            ignored.add(n)
-            continue
-        if n in EXCLUDED_DIRS or should_exclude_path(n):
-            ignored.add(n)
-            continue
-        if p.is_file():
-            try:
-                if p.stat().st_size > MAX_PACKAGED_FILE_BYTES:
-                    ignored.add(n)
-            except OSError:
-                ignored.add(n)
-    return ignored
+    return {name for name in names if exclude_workspace_entry(Path(directory) / name)}
 
 
 class LocalTempSandbox(SandboxBackend):
-    """Explicit fallback sandbox using an isolated temp directory and subprocess timeout."""
+    """Trusted projects only. A temporary copy does not isolate OS access."""
 
     isolation_mode = "local_temp_fallback"
 
@@ -101,7 +87,8 @@ class LocalTempSandbox(SandboxBackend):
                 ["add", "-A"],
                 ["commit", "-q", "--allow-empty", "-m", "base"],
             ):
-                subprocess.run(["git", "-C", str(ws), *args], check=True, capture_output=True)
+                subprocess.run(["git", "-C", str(ws), *args], check=True, capture_output=True,
+                               env=self._build_env())
         except Exception:
             self.cleanup()
             raise
@@ -113,7 +100,15 @@ class LocalTempSandbox(SandboxBackend):
         shutil.copytree(src, dst, ignore=_ignore_excluded, symlinks=False)
 
     def _build_env(self) -> dict[str, str]:
-        env = dict(os.environ)
+        # Do not forward the relay, DB or arbitrary provider credentials to project code.
+        keep = {"PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR",
+                "LANG", "LC_ALL", "LC_CTYPE", "SYSTEMDRIVE"}
+        env = {k: v for k, v in os.environ.items() if k.upper() in keep}
+        env["GIT_CONFIG_NOSYSTEM"] = "1"
+        env["GIT_CONFIG_GLOBAL"] = os.devnull
+        env["GIT_TERMINAL_PROMPT"] = "0"
+        env["PYTHONNOUSERSITE"] = "1"
+        env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         env["PYTEST_ADDOPTS"] = "-p no:cacheprovider"
         scripts_dir = str(Path(sys.executable).resolve().parent)
@@ -206,14 +201,21 @@ class LocalTempSandbox(SandboxBackend):
             return []
         out: list[str] = []
         for root, dirs, files in os.walk(base):
-            dirs[:] = [d for d in sorted(dirs) if d not in EXCLUDED_NAMES]
+            dirs[:] = [
+                d
+                for d in sorted(dirs)
+                if d.lower() not in EXCLUDED_DIRS_LOWER
+                and not should_exclude_path((Path(root) / d).relative_to(ws).as_posix())
+            ]
             for f in sorted(files):
                 rel = (Path(root) / f).relative_to(ws).as_posix()
+                if should_exclude_path(rel):
+                    continue
                 out.append(rel)
         return sorted(out)
 
     def _run_git(self, args: list[str], *, allow_exit_1: bool = False) -> bytes:
-        env = dict(os.environ)
+        env = self._build_env()
         env["GIT_PAGER"] = "cat"
         proc = subprocess.run(
             ["git", "-C", str(self.workspace_dir), *args],
@@ -289,6 +291,7 @@ class LocalTempSandbox(SandboxBackend):
             ["git", "-C", ws, "apply", "--binary", "--whitespace=nowarn", "--check", "-"],
             input=patch_bytes,
             capture_output=True,
+            env=self._build_env(),
         )
         if chk.returncode != 0:
             return CommandResult(
@@ -301,6 +304,7 @@ class LocalTempSandbox(SandboxBackend):
             ["git", "-C", ws, "apply", "--binary", "--whitespace=nowarn", "-"],
             input=patch_bytes,
             capture_output=True,
+            env=self._build_env(),
         )
         return CommandResult(
             exit_code=ap.returncode,

@@ -1,0 +1,25 @@
+{
+  "run_id": "rw_06_schema_coercion__miniswe__t3",
+  "task_id": "rw_06_schema_coercion",
+  "mode": "miniswe",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "schemadict/coercion.py",
+    "schemadict/fields.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 5,
+  "total_tokens": 14449,
+  "cached_prompt_tokens": 6016,
+  "estimated_cost_cny": 0.246254,
+  "duration_sec": 46.521,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "....                                                                     [100%]\n4 passed in 0.03s",
+  "hidden_output": "......                                                                   [100%]\n6 passed in 0.03s",
+  "config_fingerprint": "892160d9f6b08303c9bb"
+}

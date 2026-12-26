@@ -1,15 +1,15 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "TraceCode",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "identifier": "com.tracecode.desktop",
   "build": {
-    "frontendDist": "../../web/dist"
+    "frontendDist": "../../workbench-web/dist"
   },
   "app": {
     "windows": [
       {
-        "title": "TraceCode v2 — 可观测编程 Agent 工作台",
+        "title": "TraceCode · Workbench",
         "width": 1440,
         "height": 900,
         "minWidth": 1100,
@@ -18,7 +18,7 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:8799 http://localhost:8799;"
     }
   },
   "bundle": {

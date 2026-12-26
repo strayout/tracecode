@@ -1,0 +1,11 @@
+{
+  "task_id": "rec_03_csv_dialect_sniffer",
+  "title": "Fix RFC-4180 streaming CSV quote escapes, embedded newlines, and UTF-8 BOM stripping",
+  "description": "In the streaming RFC-4180 CSV parser and dialect sniffer (`csvstream/`), fix three defects without modifying tests:\n1. Quote-aware streaming parser (`csvstream/reader.py`): `StreamingCSVReader.feed(chunk)` and `flush()` must parse character-by-character as a true streaming state machine rather than splitting on newlines before parsing quotes. Embedded `\\n` and `\\r\\n` inside quoted fields must be preserved inside the field value, and escaped doubled quotes (`\"\"`) inside quoted fields must produce a single literal `\"` — including when `feed()` is called with arbitrary chunk boundaries (e.g. 1–3 bytes at a time, splitting `\"\"` or `\\r\\n` across chunks).\n2. UTF-8 BOM stripping (`csvstream/reader.py` & `csvstream/dialect.py`): A leading UTF-8 BOM (`\\ufeff`) at the very beginning of the input stream must be stripped before parsing the first character, so both unquoted `\\ufeffname,age` and quoted `\\ufeff\"name\",age` produce clean header/field value `'name'` without a BOM prefix.\n3. Quote-aware dialect sniffing (`csvstream/dialect.py`): `sniff_dialect()` must strip any leading BOM and ignore delimiters and newlines inside quoted fields when scoring candidate delimiters.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_csvstream.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["csvstream/reader.py", "csvstream/dialect.py"],
+  "category": "recovery_tricky_edit",
+  "difficulty": "medium"
+}

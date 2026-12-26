@@ -1,0 +1,33 @@
+{
+  "generated_at": "2026-12-26T00:02:31.048140+00:00",
+  "source_patch_run_id": "demo_openharmony_rag",
+  "is_git_repo": true,
+  "base_commit": "b7deb093ea25a381b2234718ddd39940ba5edd08",
+  "files_verified": [
+    "src/hybrid.py",
+    "src/cache.py"
+  ],
+  "preview_applicable": true,
+  "git_dirty_after_apply": [
+    "M src/cache.py",
+    " M src/hybrid.py",
+    "?? .tracecode_backups/"
+  ],
+  "pre_sha256": {
+    "src/hybrid.py": "c2c46c5609f01d20e3d45edb99a7c49ad98a0124cc206385e70cdeb970861cf9",
+    "src/cache.py": "72277314a7efb7b176c6fd52b633b2de0e680d2ccf5499658a5598f065b4a885"
+  },
+  "post_apply_sha256": {
+    "src/hybrid.py": "6a6fdd5a93a851d2114673f95c4bfbc5d6395aca5f295f2f67ba048b70201254",
+    "src/cache.py": "f05b859d7c00caf2c9428ec44aef5a66b0ac260a8e9fd5af7b5c5332580c4996"
+  },
+  "conflict_refused": true,
+  "conflict_error": "RuntimeError: Rollback conflict: 'src/cache.py' changed or its existence differs from the expected state.",
+  "post_rollback_sha256": {
+    "src/hybrid.py": "c2c46c5609f01d20e3d45edb99a7c49ad98a0124cc206385e70cdeb970861cf9",
+    "src/cache.py": "72277314a7efb7b176c6fd52b633b2de0e680d2ccf5499658a5598f065b4a885"
+  },
+  "rollback_byte_exact": true,
+  "double_rollback_refused": true,
+  "tracked_diff_after_rollback": ""
+}

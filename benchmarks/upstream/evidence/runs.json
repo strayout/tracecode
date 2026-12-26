@@ -1,0 +1,154 @@
+{
+  "task_id": "boltons-513",
+  "source_manifest": "../boltons-513.json",
+  "base_commit": "961dcff3f42e73b245aef65e377fe82763b257bb",
+  "fix_commit": "4e5faa3d7e4008d89e0d8bf1ea87b6d9a061a16d",
+  "license": "BSD-3-Clause",
+  "license_file": "LICENSE.boltons",
+  "hidden_test_sha256": "f7855ea2c3875c2b04b074c10258c692225c88cfc41a94e176481109deaa292b",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "verified_replay": {
+    "evaluation": "separate_worktrees",
+    "docker_image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+    "model_calls": 0,
+    "verdicts_matched": 4,
+    "verdicts_checked": 4,
+    "compared_fields": ["visible_pass", "hidden_pass", "regression_pass", "cheating_detected", "failure_reason"]
+  },
+  "cost_assumptions": {
+    "input_cost_per_1m_usd": 2.0,
+    "output_cost_per_1m_usd": 8.0,
+    "usd_to_cny": 7.2,
+    "cache_discount_applied": false
+  },
+  "scope": "One task, two budget settings. The original evaluator also changed between rounds. Passing a patch and finishing a run normally are separate outcomes.",
+  "rounds": [
+    {
+      "round": 1,
+      "max_steps": 12,
+      "max_tokens": 65000,
+      "original_evaluation": "shared_worktree",
+      "runs": [
+        {
+          "mode": "text",
+          "config_fingerprint": "49dd01460bc65a4be468",
+          "status": "failed",
+          "stop_reason": "token_budget_exceeded",
+          "completed_normally": false,
+          "steps_count": 8,
+          "usage": {
+            "prompt_tokens": 63452,
+            "completion_tokens": 3232,
+            "total_tokens": 66684,
+            "cached_prompt_tokens": 37248
+          },
+          "estimated_cost_cny": 1.099872,
+          "duration_sec": 156.535,
+          "original_verdict": {
+            "visible_pass": true,
+            "hidden_pass": true,
+            "regression_pass": true,
+            "cheating_detected": false,
+            "failure_reason": ""
+          },
+          "modified_files": [
+            "boltons/ioutils.py"
+          ],
+          "patch_sha256": "c6c877515f734b506724fbe27f0d636d2e8c09e794fe3ef03fea767c1a6e9485",
+          "patch_diff": "diff --git a/boltons/ioutils.py b/boltons/ioutils.py\nindex bfcaf3f..f4c18f7 100644\n--- a/boltons/ioutils.py\n+++ b/boltons/ioutils.py\n@@ -301,14 +301,16 @@ class SpooledBytesIO(SpooledIOBase):\n \n     def write(self, s):\n         self._checkClosed()\n-        if not isinstance(s, bytes):\n-            raise TypeError(\"bytes expected, got {}\".format(\n+        try:\n+            byte_count = memoryview(s).nbytes\n+        except TypeError:\n+            raise TypeError(\"bytes-like object expected, got {}\".format(\n                 type(s).__name__\n             ))\n \n-        if self.tell() + len(s) >= self._max_size:\n+        if self.tell() + byte_count >= self._max_size:\n             self.rollover()\n-        self.buffer.write(s)\n+        return self.buffer.write(s)\n \n     def seek(self, pos, mode=0):\n         self._checkClosed()\n@@ -399,10 +401,13 @@ class SpooledStringIO(SpooledIOBase):\n                 type(s).__name__\n             ))\n         current_pos = self.tell()\n-        if self.buffer.tell() + len(s.encode('utf-8')) >= self._max_size:\n+        encoded = s.encode('utf-8')\n+        if self.buffer.tell() + len(encoded) >= self._max_size:\n             self.rollover()\n-        self.buffer.write(s.encode('utf-8'))\n-        self._tell = current_pos + len(s)\n+        self.buffer.write(encoded)\n+        char_count = len(s)\n+        self._tell = current_pos + char_count\n+        return char_count\n \n     def _traverse_codepoints(self, current_position, n):\n         \"\"\"Traverse from current position to the right n codepoints\"\"\"\n@@ -435,14 +440,22 @@ class SpooledStringIO(SpooledIOBase):\n         self._checkClosed()\n         # Seek to position from the start of the file\n         if mode == os.SEEK_SET:\n+            dest_position = pos\n+            if dest_position < 0:\n+                raise ValueError(\"negative seek position {}\".format(dest_position))\n             self.buffer.seek(0)\n-            self._traverse_codepoints(0, pos)\n-            self._tell = pos\n+            self._tell = 0\n+            self._traverse_codepoints(0, dest_position)\n+            self._tell = dest_position\n         # Seek to new position relative to current position\n         elif mode == os.SEEK_CUR:\n-            start_pos = self.tell()\n-            self._traverse_codepoints(self.tell(), pos)\n-            self._tell = start_pos + pos\n+            dest_position = self.tell() + pos\n+            if dest_position < 0:\n+                raise ValueError(\"negative seek position {}\".format(dest_position))\n+            self.buffer.seek(0)\n+            self._tell = 0\n+            self._traverse_codepoints(0, dest_position)\n+            self._tell = dest_position\n         elif mode == os.SEEK_END:\n             self.buffer.seek(0)\n             dest_position = self.len - pos\n"
+        },
+        {
+          "mode": "ast",
+          "config_fingerprint": "6e7b5c1e0d532aaf6267",
+          "status": "failed",
+          "stop_reason": "token_budget_exceeded",
+          "completed_normally": false,
+          "steps_count": 9,
+          "usage": {
+            "prompt_tokens": 67593,
+            "completion_tokens": 3150,
+            "total_tokens": 70743,
+            "cached_prompt_tokens": 31616
+          },
+          "estimated_cost_cny": 1.154779,
+          "duration_sec": 159.583,
+          "original_verdict": {
+            "visible_pass": true,
+            "hidden_pass": false,
+            "regression_pass": false,
+            "cheating_detected": false,
+            "failure_reason": "hidden_failed(exit=1)"
+          },
+          "modified_files": [],
+          "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "patch_diff": ""
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "max_steps": 16,
+      "max_tokens": 120000,
+      "original_evaluation": "separate_worktrees",
+      "runs": [
+        {
+          "mode": "text",
+          "config_fingerprint": "bfb8fed75dda8dd6b4d0",
+          "status": "completed",
+          "stop_reason": "model_finished",
+          "completed_normally": true,
+          "steps_count": 14,
+          "usage": {
+            "prompt_tokens": 109830,
+            "completion_tokens": 3815,
+            "total_tokens": 113645,
+            "cached_prompt_tokens": 73472
+          },
+          "estimated_cost_cny": 1.801296,
+          "duration_sec": 194.72,
+          "original_verdict": {
+            "visible_pass": true,
+            "hidden_pass": true,
+            "regression_pass": true,
+            "cheating_detected": false,
+            "failure_reason": ""
+          },
+          "modified_files": [
+            "boltons/ioutils.py"
+          ],
+          "patch_sha256": "984ab65de1751956566d9cd2630d5d15902dc925b8103ac444024ce12f4eb0c0",
+          "patch_diff": "diff --git a/boltons/ioutils.py b/boltons/ioutils.py\nindex bfcaf3f..012b2c3 100644\n--- a/boltons/ioutils.py\n+++ b/boltons/ioutils.py\n@@ -301,14 +301,17 @@ class SpooledBytesIO(SpooledIOBase):\n \n     def write(self, s):\n         self._checkClosed()\n-        if not isinstance(s, bytes):\n-            raise TypeError(\"bytes expected, got {}\".format(\n+        try:\n+            byte_count = memoryview(s).nbytes\n+        except TypeError:\n+            raise TypeError(\"bytes-like object expected, got {}\".format(\n                 type(s).__name__\n             ))\n \n-        if self.tell() + len(s) >= self._max_size:\n+        if self.tell() + byte_count >= self._max_size:\n             self.rollover()\n         self.buffer.write(s)\n+        return byte_count\n \n     def seek(self, pos, mode=0):\n         self._checkClosed()\n@@ -399,10 +402,13 @@ class SpooledStringIO(SpooledIOBase):\n                 type(s).__name__\n             ))\n         current_pos = self.tell()\n-        if self.buffer.tell() + len(s.encode('utf-8')) >= self._max_size:\n+        encoded = s.encode('utf-8')\n+        if self.buffer.tell() + len(encoded) >= self._max_size:\n             self.rollover()\n-        self.buffer.write(s.encode('utf-8'))\n-        self._tell = current_pos + len(s)\n+        self.buffer.write(encoded)\n+        char_count = len(s)\n+        self._tell = current_pos + char_count\n+        return char_count\n \n     def _traverse_codepoints(self, current_position, n):\n         \"\"\"Traverse from current position to the right n codepoints\"\"\"\n@@ -435,14 +441,23 @@ class SpooledStringIO(SpooledIOBase):\n         self._checkClosed()\n         # Seek to position from the start of the file\n         if mode == os.SEEK_SET:\n+            if pos < 0:\n+                raise ValueError('negative seek position {}'.format(pos))\n             self.buffer.seek(0)\n             self._traverse_codepoints(0, pos)\n             self._tell = pos\n         # Seek to new position relative to current position\n         elif mode == os.SEEK_CUR:\n             start_pos = self.tell()\n-            self._traverse_codepoints(self.tell(), pos)\n-            self._tell = start_pos + pos\n+            dest_position = start_pos + pos\n+            if dest_position < 0:\n+                raise ValueError('negative seek position {}'.format(dest_position))\n+            if pos < 0:\n+                self.buffer.seek(0)\n+                self._traverse_codepoints(0, dest_position)\n+            else:\n+                self._traverse_codepoints(start_pos, pos)\n+            self._tell = dest_position\n         elif mode == os.SEEK_END:\n             self.buffer.seek(0)\n             dest_position = self.len - pos\n"
+        },
+        {
+          "mode": "ast",
+          "config_fingerprint": "2db88791cd732dfc124b",
+          "status": "completed",
+          "stop_reason": "model_finished",
+          "completed_normally": true,
+          "steps_count": 7,
+          "usage": {
+            "prompt_tokens": 52527,
+            "completion_tokens": 2729,
+            "total_tokens": 55256,
+            "cached_prompt_tokens": 26880
+          },
+          "estimated_cost_cny": 0.913579,
+          "duration_sec": 89.362,
+          "original_verdict": {
+            "visible_pass": true,
+            "hidden_pass": true,
+            "regression_pass": true,
+            "cheating_detected": false,
+            "failure_reason": ""
+          },
+          "modified_files": [
+            "boltons/ioutils.py"
+          ],
+          "patch_sha256": "a5b8ca9f3b05669bef693060a0c8ecdd9ed483cabdf54773045e8b6423b46ca7",
+          "patch_diff": "diff --git a/boltons/ioutils.py b/boltons/ioutils.py\nindex bfcaf3f..8463372 100644\n--- a/boltons/ioutils.py\n+++ b/boltons/ioutils.py\n@@ -301,14 +301,18 @@ class SpooledBytesIO(SpooledIOBase):\n \n     def write(self, s):\n         self._checkClosed()\n-        if not isinstance(s, bytes):\n-            raise TypeError(\"bytes expected, got {}\".format(\n+        try:\n+            view = memoryview(s)\n+        except TypeError:\n+            raise TypeError(\"bytes-like object expected, got {}\".format(\n                 type(s).__name__\n             ))\n \n-        if self.tell() + len(s) >= self._max_size:\n+        byte_count = view.nbytes\n+        if self.tell() + byte_count >= self._max_size:\n             self.rollover()\n-        self.buffer.write(s)\n+        self.buffer.write(view)\n+        return byte_count\n \n     def seek(self, pos, mode=0):\n         self._checkClosed()\n@@ -399,10 +403,12 @@ class SpooledStringIO(SpooledIOBase):\n                 type(s).__name__\n             ))\n         current_pos = self.tell()\n-        if self.buffer.tell() + len(s.encode('utf-8')) >= self._max_size:\n+        encoded = s.encode('utf-8')\n+        if self.buffer.tell() + len(encoded) >= self._max_size:\n             self.rollover()\n-        self.buffer.write(s.encode('utf-8'))\n+        self.buffer.write(encoded)\n         self._tell = current_pos + len(s)\n+        return len(s)\n \n     def _traverse_codepoints(self, current_position, n):\n         \"\"\"Traverse from current position to the right n codepoints\"\"\"\n@@ -435,14 +441,20 @@ class SpooledStringIO(SpooledIOBase):\n         self._checkClosed()\n         # Seek to position from the start of the file\n         if mode == os.SEEK_SET:\n+            dest_position = pos\n+            if dest_position < 0:\n+                raise ValueError(\"negative seek position\")\n             self.buffer.seek(0)\n-            self._traverse_codepoints(0, pos)\n-            self._tell = pos\n+            self._traverse_codepoints(0, dest_position)\n+            self._tell = dest_position\n         # Seek to new position relative to current position\n         elif mode == os.SEEK_CUR:\n-            start_pos = self.tell()\n-            self._traverse_codepoints(self.tell(), pos)\n-            self._tell = start_pos + pos\n+            dest_position = self.tell() + pos\n+            if dest_position < 0:\n+                raise ValueError(\"negative seek position\")\n+            self.buffer.seek(0)\n+            self._traverse_codepoints(0, dest_position)\n+            self._tell = dest_position\n         elif mode == os.SEEK_END:\n             self.buffer.seek(0)\n             dest_position = self.len - pos\n"
+        }
+      ]
+    }
+  ]
+}

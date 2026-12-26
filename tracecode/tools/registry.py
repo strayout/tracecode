@@ -141,6 +141,10 @@ class ToolRegistry:
                 )
                 if comp_ev is not None:
                     artifact_path = comp_ev.artifact_path
+                    # Preserve [EXIT=...] / [TIMEOUT ...] status line above <persisted-output> (M-V3-3).
+                    first_line = raw_output.splitlines()[0] if raw_output else ""
+                    if first_line.startswith(("[EXIT=", "[TIMEOUT ")):
+                        offloaded = f"{first_line}\n{offloaded}"
                 # Hard safety net on pathological single-line previews.
                 output, truncated = truncate_output(offloaded, eff_limit)
             else:

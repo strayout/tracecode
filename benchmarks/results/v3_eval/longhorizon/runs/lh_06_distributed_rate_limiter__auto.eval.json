@@ -1,0 +1,26 @@
+{
+  "run_id": "lh_06_distributed_rate_limiter__auto",
+  "task_id": "lh_06_distributed_rate_limiter",
+  "mode": "auto",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "ratelimit/hierarchy.py",
+    "ratelimit/sliding_window.py",
+    "ratelimit/token_bucket.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 7,
+  "total_tokens": 51709,
+  "cached_prompt_tokens": 28672,
+  "estimated_cost_cny": 0.855893,
+  "duration_sec": 94.433,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "...                                                                      [100%]\n3 passed in 0.06s",
+  "hidden_output": "....                                                                     [100%]\n4 passed in 0.10s",
+  "config_fingerprint": "abc4b8a23a513d8f4fe8"
+}

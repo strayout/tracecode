@@ -1,0 +1,11 @@
+{
+  "task_id": "rec_01_yaml_anchor_merge",
+  "title": "Fix YAML anchor binding on block mappings, merge key precedence, and alias deep copy",
+  "description": "In the indentation-sensitive YAML subset parser (`miniyaml/`), fix three defects without modifying tests:\n1. Anchor binding on block values (`miniyaml/parser.py`): When a mapping key carries an anchor followed by an indented block mapping or sequence (e.g. `defaults: &base\\n  host: localhost`), the parser must bind `&base` to the parsed block value so subsequent aliases (`*base`) and merge keys (`<<: *base`) resolve to it.\n2. Merge key precedence and chained merges (`miniyaml/resolver.py`): Explicit keys in a mapping must ALWAYS override keys brought in via `<<:`. For sequence merges `<<: [*a, *b]`, earlier mappings in the list (`*a`) must take precedence over later ones (`*b`). Chained merges (an anchor that itself uses `<<:`) must resolve transitively.\n3. Alias isolation (`miniyaml/resolver.py`): Expanding aliases (`*a`) and merge keys must produce independent deep copies so mutating one resolved mapping or sequence never mutates another reference to the same anchor.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_miniyaml.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["miniyaml/parser.py", "miniyaml/resolver.py"],
+  "category": "recovery_tricky_edit",
+  "difficulty": "hard"
+}

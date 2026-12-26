@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,7 @@ def main() -> int:
     entry = ROOT / "scripts" / "start_server.py"
     dist_dir = ROOT / "desktop" / "pyi_dist"
     build_dir = ROOT / "desktop" / "pyi_build"
+    mcp_cfg = ROOT / "tracecode_mcp.json"
 
     cmd = [
         sys.executable,
@@ -35,6 +37,8 @@ def main() -> int:
         str(build_dir),
         "--paths",
         str(ROOT),
+        "--add-data",
+        f"{mcp_cfg}{os.pathsep}.",
         "--hidden-import",
         "uvicorn.logging",
         "--hidden-import",
@@ -61,6 +65,8 @@ def main() -> int:
         "sqlalchemy.dialects.mysql.pymysql",
         "--hidden-import",
         "redis",
+        "--hidden-import",
+        "tracecode.mcp.repo_intel_server",
         "--collect-submodules",
         "tracecode",
         str(entry),

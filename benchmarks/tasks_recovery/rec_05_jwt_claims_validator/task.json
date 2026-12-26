@@ -1,0 +1,11 @@
+{
+  "task_id": "rec_05_jwt_claims_validator",
+  "title": "Fix JWT base64url padding, alg=none rejection, hmac.compare_digest, leeway math, and list aud",
+  "description": "In the HMAC-SHA256 JWT library (`jwtkit/`), fix four security and RFC 7519 compliance defects without modifying tests:\n1. Base64url padding (`jwtkit/encoding.py`): `b64url_encode()` must omit trailing `=` padding per RFC 7515, and `b64url_decode()` must restore required `=` padding before decoding standard unpadded JWT segments.\n2. Algorithm enforcement and constant-time MAC verification (`jwtkit/crypto.py` & `jwtkit/validator.py`): `verify_hs256()` must compare digests using `hmac.compare_digest`. `decode_and_verify()` must unconditionally reject `alg=none` (any casing) and any algorithm not explicitly listed in `allowed_algorithms` (default `('HS256',)`).\n3. Clock skew (`leeway`) for `exp` and `nbf` (`jwtkit/validator.py`): `leeway` seconds must expand acceptance tolerance in BOTH directions — reject `exp` only when `now >= exp + leeway`, and reject `nbf` only when `now + leeway < nbf`.\n4. Audience (`aud`) matching (`jwtkit/validator.py`): Support `aud` as either a single string or a list of strings, and `audience` parameter as either a string or an iterable of acceptable audience strings (passing when there is a non-empty match).",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_jwtkit.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["jwtkit/encoding.py", "jwtkit/crypto.py", "jwtkit/validator.py"],
+  "category": "recovery_tricky_edit",
+  "difficulty": "medium"
+}

@@ -36,6 +36,10 @@ def main() -> int:
 
     settings = load_settings()
     backend_name = args.backend or settings.sandbox_backend
+    settings = settings.model_copy(update={
+        "sandbox_backend": backend_name,
+        "model": "mock-bench" if args.mock else settings.model,
+    })
     out_dir = Path(args.output_dir)
     tasks = discover_tasks(args.tasks_dir, selected=args.tasks)
     if not tasks:
@@ -98,6 +102,7 @@ def main() -> int:
             max_steps=args.max_steps,
             max_tokens=args.max_tokens,
             force=args.force,
+            sandbox_backend=backend_name,
         )
 
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
@@ -116,7 +121,7 @@ def main() -> int:
                     f"(vis={'T' if ev.visible_pass else 'F'}/hid={'T' if ev.hidden_pass else 'F'}) | "
                     f"cheat={'T' if ev.cheating_detected else 'F'} | "
                     f"steps={ev.steps_count:>2} | tok={ev.total_tokens:>6} | "
-                    f"cost=¥{ev.estimated_cost_cny:.4f} | t={ev.duration_sec:.1f}s | stop={tr.stop_reason}",
+                    f"cost=CNY {ev.estimated_cost_cny:.4f} | t={ev.duration_sec:.1f}s | status={tr.status.value} stop={tr.stop_reason}",
                     flush=True,
                 )
 
@@ -127,7 +132,7 @@ def main() -> int:
         print(
             f"  SUMMARY {mode:<7}: reg={m['regression_pass_count']}/{m['tasks_total']} "
             f"({m['regression_pass_rate']*100:.1f}%) | avg_steps={m['avg_steps']:.2f} | "
-            f"avg_tok={m['avg_tokens']:.1f} | total_cost=¥{m['total_cost_cny']:.4f}"
+            f"avg_tok={m['avg_tokens']:.1f} | total_cost=CNY {m['total_cost_cny']:.4f}"
         )
     return 0
 

@@ -50,7 +50,13 @@ def scan_dir(target: Path, secrets: list[tuple[str, str]]) -> list[str]:
 
 def main() -> int:
     secrets = collect_secrets()
-    targets = [ROOT / "web" / "dist" / "index.html", ROOT / "期末作业交付"]
+    targets = [
+        ROOT / "web" / "dist" / "index.html",
+        ROOT / "workbench-web" / "dist" / "index.html",
+        ROOT / "docs",
+        ROOT / "benchmarks" / "results" / "v3_eval",
+        ROOT / "期末作业交付",
+    ]
     all_hits: list[str] = []
     for t in targets:
         all_hits.extend(scan_dir(t, secrets))
@@ -59,7 +65,7 @@ def main() -> int:
         for h in all_hits:
             print("  -", h)
         return 1
-    print(f"ZERO_SECRET_AUDIT_PASSED (checked {len(secrets)} secret values across web/dist & 期末作业交付)")
+    print(f"ZERO_SECRET_AUDIT_PASSED (checked {len(secrets)} secret values across web/dist, workbench-web/dist, docs, v3_eval & 期末作业交付)")
     return 0
 
 

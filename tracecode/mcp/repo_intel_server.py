@@ -40,12 +40,28 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 
+SKIP_DIRS_LOWER = frozenset(
+    {".git", "__pycache__", ".pytest_cache", ".venv", "venv", "node_modules", "dist", "build", "target", ".tracecode_backups"}
+)
+
+
 def _iter_py_files(root: Path):
-    for r, dirs, files in os.walk(root):
-        dirs[:] = [d for d in sorted(dirs) if d not in SKIP_DIRS]
+    for r, dirs, files in os.walk(root, followlinks=False):
+        r_path = Path(r)
+        kept: list[str] = []
+        for d in sorted(dirs):
+            if d.lower() in SKIP_DIRS_LOWER:
+                continue
+            cand = r_path / d
+            if cand.is_symlink():
+                continue
+            kept.append(d)
+        dirs[:] = kept
         for f in sorted(files):
             if f.endswith(".py"):
-                yield Path(r) / f
+                fp = r_path / f
+                if not fp.is_symlink():
+                    yield fp
 
 
 def _validate_repo_dir(raw_dir: str) -> Path:
@@ -56,10 +72,11 @@ def _validate_repo_dir(raw_dir: str) -> Path:
     if not root.is_dir():
         raise FileNotFoundError(f"Directory not found: {root}")
     allowed_env = os.environ.get("TRACECODE_MCP_ALLOWED_ROOTS", "").strip()
-    if allowed_env:
-        allowed_roots = [Path(x).resolve() for x in allowed_env.split(os.pathsep) if x.strip()]
-        if not any(root == ar or root.is_relative_to(ar) for ar in allowed_roots):
-            raise PermissionError(f"Repository root outside TRACECODE_MCP_ALLOWED_ROOTS: {root}")
+    if not allowed_env:
+        raise PermissionError("TRACECODE_MCP_ALLOWED_ROOTS is not configured; refusing host directory inspection.")
+    allowed_roots = [Path(x).resolve() for x in allowed_env.split(os.pathsep) if x.strip()]
+    if not any(root == ar or root.is_relative_to(ar) for ar in allowed_roots):
+        raise PermissionError(f"Repository root outside TRACECODE_MCP_ALLOWED_ROOTS: {root}")
     return root
 
 

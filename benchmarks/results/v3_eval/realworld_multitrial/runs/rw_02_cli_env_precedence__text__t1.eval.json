@@ -1,0 +1,24 @@
+{
+  "run_id": "rw_02_cli_env_precedence__text__t1",
+  "task_id": "rw_02_cli_env_precedence",
+  "mode": "text",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "cfgcli/parser.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 5,
+  "total_tokens": 20013,
+  "cached_prompt_tokens": 10752,
+  "estimated_cost_cny": 0.331258,
+  "duration_sec": 53.29,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": ".....                                                                    [100%]\n5 passed in 0.05s",
+  "hidden_output": "......                                                                   [100%]\n6 passed in 0.08s",
+  "config_fingerprint": "fc2b45bde21e122004f0"
+}

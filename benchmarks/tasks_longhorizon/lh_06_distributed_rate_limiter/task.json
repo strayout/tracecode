@@ -1,0 +1,11 @@
+{
+  "task_id": "lh_06_distributed_rate_limiter",
+  "title": "Fix token-bucket refill drift, sliding-window boundary/cost, and parent-quota rollback",
+  "description": "In the hierarchical rate limiter (`ratelimit/`), fix three coordinated bugs without modifying tests:\n1. Token-bucket refill precision (`ratelimit/token_bucket.py`): `TokenBucketLimiter` must accumulate fractional refills accurately without integer truncation or IEEE-754 float drift across frequent sub-second ticks (e.g., 10 ticks of 100ms at 5 tokens/sec must refill exactly 5.0 tokens, clamped at `capacity`), and must calculate accurate `retry_after_ms` when a request of `cost` cannot be satisfied.\n2. Sliding-window boundary and weighted cost (`ratelimit/sliding_window.py`): `SlidingWindowLimiter` uses half-open window `(now_ms - window_ms, now_ms]` — entries at `ts <= now_ms - window_ms` must be evicted as expired (so a 1 req / 1000ms limit allows requests at `t=0` and `t=1000`). Weighted requests with `cost > 1` must track and enforce their full `cost` weight and compute accurate `retry_after_ms` until sufficient capacity expires.\n3. Parent-quota rollback on child rejection (`ratelimit/hierarchy.py`): When `HierarchicalQuotaLimiter.allow(path, cost)` evaluates quotas across parent-to-child tiers (e.g. org -> team -> user) and a child tier rejects the request, all quotas already consumed from ancestor tiers must be rolled back atomically so rejected requests never leak parent quota.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_ratelimit.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["ratelimit/token_bucket.py", "ratelimit/sliding_window.py", "ratelimit/hierarchy.py"],
+  "category": "long_horizon",
+  "difficulty": "hard"
+}

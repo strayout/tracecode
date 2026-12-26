@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections import deque
 from pathlib import Path
 from typing import Any, Literal
 
@@ -62,11 +63,20 @@ class StdioMcpConnection:
 
         self._proc: subprocess.Popen[str] | None = None
         self._reader_thread: threading.Thread | None = None
+        self._stderr_thread: threading.Thread | None = None
+        self._stderr_lines: deque[str] = deque(maxlen=50)
         self._write_lock = threading.Lock()
         self._pending_lock = threading.Lock()
         self._pending: dict[int, queue.Queue[dict[str, Any]]] = {}
         self._next_id = 1
         self._closed = False
+
+    def is_alive(self) -> bool:
+        proc = self._proc
+        return (not self._closed) and (proc is not None) and (proc.poll() is None)
+
+    def recent_stderr(self) -> str:
+        return "\n".join(self._stderr_lines).strip()
 
     def connect(self) -> None:
         base_env = dict(os.environ)
@@ -77,6 +87,18 @@ class StdioMcpConnection:
         if self.command in {"${PYTHON}", "python_current"} or cmd in {"${PYTHON}", "python_current", ""}:
             cmd = sys.executable
         args = [expand_mcp_vars(str(a), merged_env) for a in self.args]
+
+        # M15: Inside PyInstaller frozen sidecar, sys.executable is the sidecar binary itself,
+        # not a Python interpreter. Rewrite built-in repo_intel_server.py invocation to subcommand.
+        if getattr(sys, "frozen", False):
+            try:
+                is_self_exe = Path(cmd).resolve() == Path(sys.executable).resolve()
+            except OSError:
+                is_self_exe = cmd == sys.executable
+            if is_self_exe and any(
+                str(a).replace("\\", "/").endswith("repo_intel_server.py") for a in args
+            ):
+                args = ["--run-mcp-server", "repo_intel"]
 
         self._proc = subprocess.Popen(
             [cmd, *args],
@@ -96,6 +118,24 @@ class StdioMcpConnection:
             name=f"mcp-reader-{self.server_name}",
         )
         self._reader_thread.start()
+        self._stderr_thread = threading.Thread(
+            target=self._stderr_loop,
+            daemon=True,
+            name=f"mcp-stderr-{self.server_name}",
+        )
+        self._stderr_thread.start()
+
+    def _stderr_loop(self) -> None:
+        proc = self._proc
+        if proc is None or proc.stderr is None:
+            return
+        try:
+            for line in proc.stderr:
+                txt = line.rstrip()
+                if txt:
+                    self._stderr_lines.append(txt[:500])
+        except Exception:
+            pass
 
     def _read_loop(self) -> None:
         proc = self._proc
@@ -126,7 +166,7 @@ class StdioMcpConnection:
                 self._pending.clear()
 
     def _send_request(self, method: str, params: dict[str, Any] | None = None, *, timeout: float | None = None) -> Any:
-        if self._proc is None or self._proc.stdin is None or self._closed:
+        if not self.is_alive() or self._proc is None or self._proc.stdin is None:
             raise RuntimeError(f"MCP server '{self.server_name}' is not connected.")
         with self._pending_lock:
             req_id = self._next_id
@@ -236,6 +276,14 @@ DEFAULT_MCP_HOST_POLICY: dict[tuple[str, str], Literal["allow", "ask", "deny"]] 
     ("repo_intel", "read_module_stats"): "allow",
 }
 
+DEFAULT_MCP_READ_ONLY_TOOLS: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("repo_intel", "project_outline"),
+        ("repo_intel", "search_symbols"),
+        ("repo_intel", "read_module_stats"),
+    }
+)
+
 
 class McpManager:
     """Manages stdio MCP server connections with best-effort degradation and host-side policy."""
@@ -245,6 +293,7 @@ class McpManager:
         *,
         config_paths: list[Path] | None = None,
         host_policy: dict[tuple[str, str], Literal["allow", "ask", "deny"]] | None = None,
+        read_only_tools: set[tuple[str, str]] | frozenset[tuple[str, str]] | None = None,
         request_timeout_sec: float = 10.0,
     ) -> None:
         self._config_paths = list(config_paths) if config_paths is not None else []
@@ -252,6 +301,10 @@ class McpManager:
             (normalize_mcp_name(s), normalize_mcp_name(t)): v
             for (s, t), v in {**DEFAULT_MCP_HOST_POLICY, **(host_policy or {})}.items()
         }
+        ro_src = DEFAULT_MCP_READ_ONLY_TOOLS if read_only_tools is None else read_only_tools
+        self.read_only_tools: frozenset[tuple[str, str]] = frozenset(
+            (normalize_mcp_name(s), normalize_mcp_name(t)) for (s, t) in ro_src
+        )
         self.request_timeout_sec = request_timeout_sec
         self._connections: dict[str, StdioMcpConnection] = {}
         self._tools: list[dict[str, Any]] = []
@@ -260,10 +313,19 @@ class McpManager:
 
     def load_configs(self) -> dict[str, dict[str, Any]]:
         merged: dict[str, dict[str, Any]] = {}
-        paths = self._config_paths or [
-            Path(__file__).resolve().parent.parent.parent / "tracecode_mcp.json",
-            Path.cwd() / ".mcp.json",
-        ]
+        default_paths: list[Path] = []
+        if getattr(sys, "frozen", False):
+            meipass = getattr(sys, "_MEIPASS", None)
+            if meipass:
+                default_paths.append(Path(meipass) / "tracecode_mcp.json")
+            default_paths.append(Path(sys.executable).resolve().parent / "tracecode_mcp.json")
+        default_paths.extend(
+            [
+                Path(__file__).resolve().parent.parent.parent / "tracecode_mcp.json",
+                Path.cwd() / ".mcp.json",
+            ]
+        )
+        paths = self._config_paths or default_paths
         for p in paths:
             if not p.is_file():
                 continue
@@ -344,9 +406,9 @@ class McpManager:
                 continue
             seen.add(prefixed)
 
-            # Authorization comes strictly from host policy — never trust server annotations.
+            # Authorization and read-only classification come strictly from separate host allowlists.
             verdict = self.host_policy.get((safe_server, safe_tool), "ask")
-            is_host_allowed_ro = verdict == "allow"
+            is_host_ro = (safe_server, safe_tool) in self.read_only_tools
 
             def _make_handler(server: str, tool_name: str):
                 def _handler(args: dict[str, Any]) -> str:
@@ -360,7 +422,7 @@ class McpManager:
                     parameters=schema,
                     handler=_make_handler(s_raw, t_raw),
                     sensitive=(verdict != "allow"),
-                    read_only=is_host_allowed_ro,
+                    read_only=is_host_ro,
                     concurrency_safe=False,
                 )
             )
@@ -370,12 +432,28 @@ class McpManager:
     def call_tool(self, server_name: str, tool_name: str, args: dict[str, Any]) -> str:
         with self._lock:
             conn = self._connections.get(server_name)
-        if conn is None:
+        if conn is None or not conn.is_alive():
+            if conn is not None:
+                err_hint = conn.recent_stderr()
+                with self._lock:
+                    self._connections.pop(server_name, None)
+                    self._tools = [t for t in self._tools if t.get("serverName") != server_name]
+                    self._degraded[server_name] = (
+                        f"MCP server exited unexpectedly{f': {err_hint[:200]}' if err_hint else ''}"
+                    )
             raise RuntimeError(f"MCP server '{server_name}' is not connected.")
         return conn.call_tool(tool_name, args)
 
     def get_status(self) -> dict[str, Any]:
         with self._lock:
+            for name, conn in list(self._connections.items()):
+                if not conn.is_alive():
+                    err_hint = conn.recent_stderr()
+                    self._connections.pop(name, None)
+                    self._tools = [t for t in self._tools if t.get("serverName") != name]
+                    self._degraded[name] = (
+                        f"MCP server exited unexpectedly{f': {err_hint[:200]}' if err_hint else ''}"
+                    )
             connected = [
                 {
                     "name": name,

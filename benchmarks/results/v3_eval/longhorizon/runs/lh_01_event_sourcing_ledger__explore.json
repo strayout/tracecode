@@ -1,0 +1,1163 @@
+{
+  "run_id": "lh_01_event_sourcing_ledger__explore",
+  "task_id": "lh_01_event_sourcing_ledger",
+  "prompt": "",
+  "mode": "explore",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "failed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_aa173f0c916d375def0ca593cd2eca7f",
+          "name": "explore_codebase",
+          "arguments": {
+            "focus_paths": "ledger",
+            "query": "Investigate the reported ledger defects: EventStore.events_after boundary/order, LedgerProjection.rebuild_account replay order with snapshots, CommandHandler deposit/withdraw/transfer idempotency including atomic double-entry transfer legs, and trial balance/audit reconciliation. Identify relevant files, symbols, call chains, and likely minimal fixes without editing tests."
+          }
+        },
+        {
+          "id": "call_4d7e3bce4608e3b9e56c11f682bb2ca5",
+          "name": "list_files",
+          "arguments": {
+            "path": "ledger"
+          }
+        },
+        {
+          "id": "call_91ea09a39a9c3e3b1f7d47dbb558716f",
+          "name": "search_text",
+          "arguments": {
+            "path": "ledger",
+            "query": "events_after"
+          }
+        },
+        {
+          "id": "call_91a7c89a4f488c72e04d5846cfee485a",
+          "name": "search_text",
+          "arguments": {
+            "path": "ledger",
+            "query": "idempotency_key"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_aa173f0c916d375def0ca593cd2eca7f",
+          "name": "explore_codebase",
+          "ok": true,
+          "output": "[Explore Subagent Report | status=failed | steps=4 | tokens=22769]\nQuery: Investigate the reported ledger defects: EventStore.events_after boundary/order, LedgerProjection.rebuild_account replay order with snapshots, CommandHandler deposit/withdraw/transfer idempotency including atomic double-entry transfer legs, and trial balance/audit reconciliation. Identify relevant files, symbols, call chains, and likely minimal fixes without editing tests.\nFocus paths: ledger\nFiles inspected: ledger, ledger/store.py, ledger/projection.py, ledger/commands.py, ledger/audit.py, ledger/__init__.py, ledger/snapshots.py, ledger/models.py, ledger/service.py, tests/test_ledger.py, tests\nFindings:\n(Subagent stopped early: token_budget_exceeded)\nTokens spent: 22769 (prompt=21628, completion=1141)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 49686,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_4d7e3bce4608e3b9e56c11f682bb2ca5",
+          "name": "list_files",
+          "ok": true,
+          "output": "ledger/__init__.py\nledger/audit.py\nledger/commands.py\nledger/models.py\nledger/projection.py\nledger/service.py\nledger/snapshots.py\nledger/store.py",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 485,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_91ea09a39a9c3e3b1f7d47dbb558716f",
+          "name": "search_text",
+          "ok": true,
+          "output": "ledger/projection.py:71: events = self._store.events_after(account_id, after_seq)\nledger/store.py:87: def events_after(self, stream_id: str, after_sequence: int) -> list[LedgerEvent]:",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 4063,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_91a7c89a4f488c72e04d5846cfee485a",
+          "name": "search_text",
+          "ok": true,
+          "output": "ledger/commands.py:59: idempotency_key: str | None = None,\nledger/commands.py:61: if idempotency_key is not None:\nledger/commands.py:62: existing = self._store.lookup_idempotency(idempotency_key)\nledger/commands.py:76: idempotency_key=idempotency_key,\nledger/commands.py:92: idempotency_key: str | None = None,\nledger/commands.py:106: idempotency_key=idempotency_key,\nledger/commands.py:118: idempotency_key: str | None = None,\nledger/commands.py:136: idempotency_key=idempotency_key,\nledger/commands.py:149: idempotency_key: str | None = None,\nledger/commands.py:169: corr = correlation_id or idempotency_key or f\"xfer-{source_id}-{target_id}\"\nledger/commands.py:176: idempotency_key=idempotency_key,\nledger/commands.py:187: idempotency_key=idempotency_key,\nledger/commands.py:201: idempotency_key: str | None = None,\nledger/commands.py:206: if idempotency_key is not None:\nledger/commands.py:207: existing = self._store.lookup_idempotency(idempotency_key)\nledger/commands.py:219: idempotency_key=idempotency_key,\nledger/commands.py:229: idempotency_key: str | None = None,\nledger/commands.py:231: if idempotency_key is not None:\nledger/commands.py:232: existing = self._store.lookup_idempotency(idempotency_key)\nledger/commands.py:246: idempotency_key=idempotency_key,\nledger/models.py:70: idempotency_key: str | None = None\nledger/service.py:48: idempotency_key: str | None = None,\nledger/service.py:58: idempotency_key=idempotency_key,\nledger/service.py:70: idempotency_key: str | None = None,\nledger/service.py:78: idempotency_key=idempotency_key,\nledger/service.py:91: idempotency_key: str | None = None,\nledger/service.py:99: idempotency_key=idempotency_key,\nledger/service.py:113: idempotency_key: str | None = None,\nledger/service.py:123: idempotency_key=idempotency_key,\nledger/store.py:44: idempotency_key: str | None = None,\nledger/store.py:50: \"\"\"Append an event or return an already-recorded event for the same idempotency_key.\nledger/store.py:54: if idempotency_key is not None and idempotency_key in self._idempotency_index:\nledger/store.py:55: return self._idempotency_index[idempotency_key], True\nledger/store.py:73: idempotency_key=idempotency_key,\nledger/store.py:80: if idempotency_key is not None:\nledger/store.py:81: self._idempotency_index[idempotency_key] = event",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3985,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1189,
+        "completion_tokens": 115,
+        "total_tokens": 1304,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 59172,
+      "llm_ms": 5422,
+      "tool_exec_ms": 53749,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 4470,
+      "context_chars": 2560,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_aa173f0c916d375def0ca593cd2eca7f",
+          "tool": "explore_codebase",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_4d7e3bce4608e3b9e56c11f682bb2ca5",
+          "tool": "list_files",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_91ea09a39a9c3e3b1f7d47dbb558716f",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_91a7c89a4f488c72e04d5846cfee485a",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 2,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_75c9e5af7782398ff71b80f56c81f82f",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 220,
+            "path": "ledger/store.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_eebdb074ec17501814380c395366d962",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 220,
+            "path": "ledger/projection.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_05413920d9038f028a149a36bc2a9cd0",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 320,
+            "path": "ledger/commands.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_9d4a559e42e5a89299f5cad270580426",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 260,
+            "path": "ledger/audit.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_75c9e5af7782398ff71b80f56c81f82f",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ledger/store.py (lines 1-101 of 101)\n1: \"\"\"Append-only event store with stream sequencing and idempotency indexing.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import itertools\n6: from typing import Any\n7: \n8: from ledger.models import EventType, LedgerEvent\n9: \n10: \n11: class ConcurrencyError(RuntimeError):\n12:     \"\"\"Raised when optimistic expected_sequence does not match current stream head.\"\"\"\n13: \n14: \n15: class EventStore:\n16:     \"\"\"In-memory append-only event log partitioned by stream_id.\"\"\"\n17: \n18:     def __init__(self) -> None:\n19:         self._streams: dict[str, list[LedgerEvent]] = {}\n20:         self._global_log: list[LedgerEvent] = []\n21:         self._idempotency_index: dict[str, LedgerEvent] = {}\n22:         self._id_counter = itertools.count(1)\n23: \n24:     def stream_ids(self) -> list[str]:\n25:         return sorted(self._streams.keys())\n26: \n27:     def current_sequence(self, stream_id: str) -> int:\n28:         events = self._streams.get(stream_id)\n29:         if not events:\n30:             return 0\n31:         return events[-1].sequence\n32: \n33:     def lookup_idempotency(self, key: str) -> LedgerEvent | None:\n34:         return self._idempotency_index.get(key)\n35: \n36:     def append(\n37:         self,\n38:         stream_id: str,\n39:         event_type: EventType,\n40:         *,\n41:         amount_cents: int = 0,\n42:         currency: str = \"USD\",\n43:         timestamp: str = \"2026-01-01T00:00:00Z\",\n44:         idempotency_key: str | None = None,\n45:         correlation_id: str | None = None,\n46:         counterparty_id: str | None = None,\n47:         metadata: dict[str, Any] | None = None,\n48:         expected_sequence: int | None = None,\n49:     ) -> tuple[LedgerEvent, bool]:\n50:         \"\"\"Append an event or return an already-recorded event for the same idempotency_key.\n51: \n52:         Returns `(event, is_duplicate)`.\n53:         \"\"\"\n54:         if idempotency_key is not None and idempotency_key in self._idempotency_index:\n55:             return self._idempotency_index[idempotency_key], True\n56: \n57:         stream = self._streams.setdefault(stream_id, [])\n58:         cur_seq = stream[-1].sequence if stream else 0\n59:         if expected_sequence is not None and cur_seq != expected_sequence:\n60:             raise ConcurrencyError(\n61:                 f\"Stream {stream_id} expected sequence {expected_sequence}, actual {cur_seq}\"\n62:             )\n63: \n64:         next_seq = cur_seq + 1\n65:         event = LedgerEvent(\n66:             event_id=f\"evt-{next(self._id_counter):07d}\",\n67:             stream_id=stream_id,\n68:             sequence=next_seq,\n69:             event_type=event_type,\n70:             amount_cents=amount_cents,\n71:             currency=currency,\n72:             timestamp=timestamp,\n73:             idempotency_key=idempotency_key,\n74:             correlation_id=correlation_id,\n75:             counterparty_id=counterparty_id,\n76:             metadata=dict(metadata or {}),\n77:         )\n78:         stream.append(event)\n79:         self._global_log.append(event)\n80:         if idempotency_key is not None:\n81:             self._idempotency_index[idempotency_key] = event\n82:         return event, False\n83: \n84:     def load_stream(self, stream_id: str) -> list[LedgerEvent]:\n85:         return list(self._streams.get(stream_id, []))\n86: \n87:     def events_after(self, stream_id: str, after_sequence: int) -> list[LedgerEvent]:\n88:         \"\"\"Return events for a stream following `after_sequence`.\"\"\"\n89:         stream = self._streams.get(stream_id, [])\n90:         tail = [ev for ev in stream if ev.sequence >= after_sequence]\n91:         tail.sort(key=lambda ev: (ev.timestamp, ev.sequence))\n92:         return tail\n93: \n94:     def all_events(self) -> list[LedgerEvent]:\n95:         return list(self._global_log)\n96: \n97:     def events_by_correlation(self, correlation_id: str) -> list[LedgerEvent]:\n98:         return [ev for ev in self._global_log if ev.correlation_id == correlation_id]\n99: \n100:     def total_event_count(self) -> int:\n101:         return len(self._global_log)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 4187,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_eebdb074ec17501814380c395366d962",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ledger/projection.py (lines 1-136 of 136)\n1: \"\"\"Read-side state projections and trial-balance computations.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from ledger.models import AccountState, AccountType, EventType, LedgerEvent, TrialBalance\n6: from ledger.snapshots import SnapshotStore\n7: from ledger.store import EventStore\n8: \n9: \n10: class LedgerProjection:\n11:     \"\"\"Reconstructs account states and aggregate balances from events and snapshots.\"\"\"\n12: \n13:     def __init__(self, store: EventStore, snapshots: SnapshotStore) -> None:\n14:         self._store = store\n15:         self._snapshots = snapshots\n16: \n17:     @staticmethod\n18:     def apply_event(state: AccountState | None, event: LedgerEvent) -> AccountState:\n19:         if event.event_type == EventType.ACCOUNT_OPENED:\n20:             owner = str(event.metadata.get(\"owner\", \"unknown\"))\n21:             raw_type = str(event.metadata.get(\"account_type\", AccountType.ASSET.value))\n22:             allow_overdraft = bool(event.metadata.get(\"allow_overdraft\", False))\n23:             acct = AccountState(\n24:                 account_id=event.stream_id,\n25:                 owner=owner,\n26:                 account_type=AccountType(raw_type),\n27:                 currency=event.currency,\n28:                 balance_cents=event.amount_cents,\n29:                 last_sequence=event.sequence,\n30:                 is_closed=False,\n31:                 allow_overdraft=allow_overdraft,\n32:                 event_count=1,\n33:                 total_credits_cents=event.amount_cents if event.amount_cents > 0 else 0,\n34:                 total_debits_cents=0,\n35:             )\n36:             return acct\n37: \n38:         if state is None:\n39:             raise ValueError(\n40:                 f\"Cannot apply {event.event_type.value} to uninitialized stream {event.stream_id}\"\n41:             )\n42: \n43:         next_state = state.clone()\n44:         delta = event.signed_delta()\n45:         next_state.balance_cents += delta\n46:         next_state.last_sequence = event.sequence\n47:         next_state.event_count += 1\n48:         if delta > 0:\n49:             next_state.total_credits_cents += delta\n50:         elif delta < 0:\n51:             next_state.total_debits_cents += abs(delta)\n52: \n53:         if event.event_type == EventType.ACCOUNT_CLOSED:\n54:             next_state.is_closed = True\n55:         return next_state\n56: \n57:     def rebuild_account(self, account_id: str, *, use_snapshot: bool = True) -> AccountState | None:\n58:         \"\"\"Rebuild an account's current state from the latest snapshot plus tail events.\"\"\"\n59:         state: AccountState | None = None\n60:         after_seq = 0\n61: \n62:         if use_snapshot:\n63:             snap = self._snapshots.latest(account_id)\n64:             if snap is not None:\n65:                 state = snap.state.clone()\n66:                 after_seq = snap.last_sequence\n67: \n68:         if state is None:\n69:             events = self._store.load_stream(account_id)\n70:         else:\n71:             events = self._store.events_after(account_id, after_seq)\n72: \n73:         ordered = sorted(events, key=lambda ev: ev.timestamp)\n74:         for ev in ordered:\n75:             state = self.apply_event(state, ev)\n76:         return state\n77: \n78:     def rebuild_as_of(self, account_id: str, target_sequence: int) -> AccountState | None:\n79:         \"\"\"Rebuild an account strictly up to `target_sequence`.\"\"\"\n80:         snap = self._snapshots.at_or_before(account_id, target_sequence)\n81:         state: AccountState | None = snap.state.clone() if snap is not None else None\n82:         start_seq = snap.last_sequence if snap is not None else 0\n83: \n84:         events = [\n85:             ev\n86:             for ev in self._store.load_stream(account_id)\n87:             if start_seq < ev.sequence <= target_sequence\n88:         ]\n89:         events.sort(key=lambda ev: ev.sequence)\n90:         for ev in events:\n91:             state = self.apply_event(state, ev)\n92:         return state\n93: \n94:     def all_accounts(self, *, use_snapshot: bool = True) -> dict[str, AccountState]:\n95:         result: dict[str, AccountState] = {}\n96:         for sid in self._store.stream_ids():\n97:             st = self.rebuild_account(sid, use_snapshot=use_snapshot)\n98:             if st is not None:\n99:                 result[sid] = st\n100:         return result\n101: \n102:     def trial_balance(self, currency: str = \"USD\", *, use_snapshot: bool = True) -> TrialBalance:\n103:         accounts = self.all_accounts(use_snapshot=use_snapshot)\n104:         balances: dict[str, int] = {}\n105:         for acct_id, st in sorted(accounts.items()):\n106:             if st.currency == currency:\n107:                 balances[acct_id] = st.balance_cents\n108: \n109:         transfer_debits = 0\n110:         transfer_credits = 0\n111:         external_inflow = 0\n112:         for ev in self._store.all_events():\n113:             if ev.currency != currency:\n114:                 continue\n115:             if ev.event_type == EventType.ACCOUNT_OPENED:\n116:                 external_inflow += ev.amount_cents\n117:             elif ev.event_type == EventType.DEPOSITED:\n118:                 external_inflow += ev.amount_cents\n119:             elif ev.event_type in (EventType.WITHDRAWN, EventType.FEE_ASSESSED):\n120:                 external_inflow -= ev.amount_cents\n121:             elif ev.event_type == EventType.TRANSFER_DEBIT:\n122:                 transfer_debits += ev.amount_cents\n123:             elif ev.event_type == EventType.TRANSFER_CREDIT:\n124:                 transfer_credits += ev.amount_cents\n125: \n126:         total_bal = sum(balances.values())\n127:         balanced = (transfer_debits == transfer_credits) and (total_bal == external_inflow)\n128:         return TrialBalance(\n129:             currency=currency,\n130:             account_balances=balances,\n131:             total_balance_cents=total_bal,\n132:             transfer_debit_total_cents=transfer_debits,\n133:             transfer_credit_total_cents=transfer_credits,\n134:             external_net_inflow_cents=external_inflow,\n135:             balanced=balanced,\n136:         )",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 4187,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_05413920d9038f028a149a36bc2a9cd0",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ledger/commands.py (lines 1-248 of 248)\n1: \"\"\"Write-side CQRS command handlers with validation and idempotency.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from ledger.models import AccountState, AccountType, EventType, LedgerEvent\n6: from ledger.projection import LedgerProjection\n7: from ledger.store import EventStore\n8: \n9: \n10: class LedgerError(Exception):\n11:     \"\"\"Base error for domain validation failures.\"\"\"\n12: \n13: \n14: class AccountExistsError(LedgerError):\n15:     \"\"\"Raised when opening an account ID that already exists.\"\"\"\n16: \n17: \n18: class AccountNotFoundError(LedgerError):\n19:     \"\"\"Raised when targeting a non-existent account.\"\"\"\n20: \n21: \n22: class AccountClosedError(LedgerError):\n23:     \"\"\"Raised when mutating a closed account.\"\"\"\n24: \n25: \n26: class InsufficientFundsError(LedgerError):\n27:     \"\"\"Raised when debiting an account past its allowed floor.\"\"\"\n28: \n29: \n30: class CurrencyMismatchError(LedgerError):\n31:     \"\"\"Raised when an operation uses a different currency than the account.\"\"\"\n32: \n33: \n34: class CommandHandler:\n35:     \"\"\"Validates write commands against projections and appends events.\"\"\"\n36: \n37:     def __init__(self, store: EventStore, projection: LedgerProjection) -> None:\n38:         self._store = store\n39:         self._projection = projection\n40: \n41:     def _require_open_account(self, account_id: str) -> AccountState:\n42:         state = self._projection.rebuild_account(account_id)\n43:         if state is None:\n44:             raise AccountNotFoundError(f\"Account not found: {account_id}\")\n45:         if state.is_closed:\n46:             raise AccountClosedError(f\"Account is closed: {account_id}\")\n47:         return state\n48: \n49:     def open_account(\n50:         self,\n51:         account_id: str,\n52:         owner: str,\n53:         *,\n54:         account_type: AccountType = AccountType.ASSET,\n55:         currency: str = \"USD\",\n56:         initial_cents: int = 0,\n57:         allow_overdraft: bool = False,\n58:         timestamp: str = \"2026-01-01T00:00:00Z\",\n59:         idempotency_key: str | None = None,\n60:     ) -> LedgerEvent:\n61:         if idempotency_key is not None:\n62:             existing = self._store.lookup_idempotency(idempotency_key)\n63:             if existing is not None:\n64:                 return existing\n65:         if initial_cents < 0 and not allow_overdraft:\n66:             raise ValueError(\"Initial balance cannot be negative without overdraft enabled\")\n67:         if self._projection.rebuild_account(account_id) is not None:\n68:             raise AccountExistsError(f\"Account already exists: {account_id}\")\n69: \n70:         ev, _ = self._store.append(\n71:             account_id,\n72:             EventType.ACCOUNT_OPENED,\n73:             amount_cents=initial_cents,\n74:             currency=currency,\n75:             timestamp=timestamp,\n76:             idempotency_key=idempotency_key,\n77:             metadata={\n78:                 \"owner\": owner,\n79:                 \"account_type\": account_type.value,\n80:                 \"allow_overdraft\": allow_overdraft,\n81:             },\n82:         )\n83:         return ev\n84: \n85:     def deposit(\n86:         self,\n87:         account_id: str,\n88:         amount_cents: int,\n89:         *,\n90:         currency: str = \"USD\",\n91:         timestamp: str = \"2026-01-01T00:00:00Z\",\n92:         idempotency_key: str | None = None,\n93:         memo: str = \"\",\n94:     ) -> LedgerEvent:\n95:         if amount_cents <= 0:\n96:             raise ValueError(\"Deposit amount must be positive\")\n97:         acct = self._require_open_account(account_id)\n98:         if acct.currency != currency:\n99:             raise CurrencyMismatchError(f\"{account_id} expects {acct.currency}, got {currency}\")\n100:         ev, _ = self._store.append(\n101:             account_id,\n102:             EventType.DEPOSITED,\n103:             amount_cents=amount_cents,\n104:             currency=currency,\n105:             timestamp=timestamp,\n106:             idempotency_key=idempotency_key,\n107:             metadata={\"memo\": memo},\n108:         )\n109:         return ev\n110: \n111:     def withdraw(\n112:         self,\n113:         account_id: str,\n114:         amount_cents: int,\n115:         *,\n116:         currency: str = \"USD\",\n117:         timestamp: str = \"2026-01-01T00:00:00Z\",\n118:         idempotency_key: str | None = None,\n119:         memo: str = \"\",\n120:     ) -> LedgerEvent:\n121:         if amount_cents <= 0:\n122:             raise ValueError(\"Withdrawal amount must be positive\")\n123:         acct = self._require_open_account(account_id)\n124:         if acct.currency != currency:\n125:             raise CurrencyMismatchError(f\"{account_id} expects {acct.currency}, got {currency}\")\n126:         if not acct.allow_overdraft and acct.balance_cents < amount_cents:\n127:             raise InsufficientFundsError(\n128:                 f\"Account {account_id} has {acct.balance_cents} cents, cannot withdraw {amount_cents}\"\n129:             )\n130:         ev, _ = self._store.append(\n131:             account_id,\n132:             EventType.WITHDRAWN,\n133:             amount_cents=amount_cents,\n134:             currency=currency,\n135:             timestamp=timestamp,\n136:             idempotency_key=idempotency_key,\n137:             metadata={\"memo\": memo},\n138:         )\n139:         return ev\n140: \n141:     def transfer(\n142:         self,\n143:         source_id: str,\n144:         target_id: str,\n145:         amount_cents: int,\n146:         *,\n147:         currency: str = \"USD\",\n148:         timestamp: str = \"2026-01-01T00:00:00Z\",\n149:         idempotency_key: str | None = None,\n150:         correlation_id: str | None = None,\n151:         memo: str = \"\",\n152:     ) -> tuple[LedgerEvent, LedgerEvent]:\n153:         if source_id == target_id:\n154:             raise ValueError(\"Cannot transfer between identical accounts\")\n155:         if amount_cents <= 0:\n156:             raise ValueError(\"Transfer amount must be positive\")\n157: \n158:         src = self._require_open_account(source_id)\n159:         dst = self._require_open_account(target_id)\n160:         if src.currency != currency or dst.currency != currency:\n161:             raise CurrencyMismatchError(\n162:                 f\"Currency mismatch for transfer {source_id} ({src.currency}) -> {target_id} ({dst.currency})\"\n163:             )\n164:         if not src.allow_overdraft and src.balance_cents < amount_cents:\n165:             raise InsufficientFundsError(\n166:                 f\"Account {source_id} balance {src.balance_cents} < transfer {amount_cents}\"\n167:             )\n168: \n169:         corr = correlation_id or idempotency_key or f\"xfer-{source_id}-{target_id}\"\n170:         debit_ev, _ = self._store.append(\n171:             source_id,\n172:             EventType.TRANSFER_DEBIT,\n173:             amount_cents=amount_cents,\n174:             currency=currency,\n175:             timestamp=timestamp,\n176:             idempotency_key=idempotency_key,\n177:             correlation_id=corr,\n178:             counterparty_id=target_id,\n179:             metadata={\"memo\": memo, \"leg\": \"debit\"},\n180:         )\n181:         credit_ev, _ = self._store.append(\n182:             target_id,\n183:             EventType.TRANSFER_CREDIT,\n184:             amount_cents=amount_cents,\n185:             currency=currency,\n186:             timestamp=timestamp,\n187:             idempotency_key=idempotency_key,\n188:             correlation_id=corr,\n189:             counterparty_id=source_id,\n190:             metadata={\"memo\": memo, \"leg\": \"credit\"},\n191:         )\n192:         return debit_ev, credit_ev\n193: \n194:     def assess_fee(\n195:         self,\n196:         account_id: str,\n197:         amount_cents: int,\n198:         *,\n199:         currency: str = \"USD\",\n200:         timestamp: str = \"2026-01-01T00:00:00Z\",\n201:         idempotency_key: str | None = None,\n202:         reason: str = \"maintenance\",\n203:     ) -> LedgerEvent:\n204:         if amount_cents <= 0:\n205:             raise ValueError(\"Fee amount must be positive\")\n206:         if idempotency_key is not None:\n207:             existing = self._store.lookup_idempotency(idempotency_key)\n208:             if existing is not None:\n209:                 return existing\n210:         acct = self._require_open_account(account_id)\n211:         if acct.currency != currency:\n212:             raise CurrencyMismatchError(f\"{account_id} expects {acct.currency}, got {currency}\")\n213:         ev, _ = self._store.append(\n214:             account_id,\n215:             EventType.FEE_ASSESSED,\n216:             amount_cents=amount_cents,\n217:             currency=currency,\n218:             timestamp=timestamp,\n219:             idempotency_key=idempotency_key,\n220:             metadata={\"memo\": reason},\n221:         )\n222:         return ev\n223: \n224:     def close_account(\n225:         self,\n226:         account_id: str,\n227:         *,\n228:         timestamp: str = \"2026-01-01T00:00:00Z\",\n229:         idempotency_key: str | None = None,\n230:     ) -> LedgerEvent:\n231:         if idempotency_key is not None:\n232:             existing = self._store.lookup_idempotency(idempotency_key)\n233:             if existing is not None:\n234:                 return existing\n235:         acct = self._require_open_account(account_id)\n236:         if acct.balance_cents != 0:\n237:             raise LedgerError(\n238:                 f\"Cannot close account {account_id} with non-zero balance {acct.balance_cents}\"\n239:             )\n240:         ev, _ = self._store.append(\n241:             account_id,\n242:             EventType.ACCOUNT_CLOSED,\n243:             amount_cents=0,\n244:             currency=acct.currency,\n245:             timestamp=timestamp,\n246:             idempotency_key=idempotency_key,\n247:         )\n248:         return ev",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 4156,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_9d4a559e42e5a89299f5cad270580426",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ledger/audit.py (lines 1-88 of 88)\n1: \"\"\"Verbose audit trail and reconciliation report formatters.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from ledger.models import AuditLine, EventType, Money, TrialBalance\n6: from ledger.projection import LedgerProjection\n7: from ledger.store import EventStore\n8: \n9: \n10: class AuditReportFormatter:\n11:     \"\"\"Produces detailed textual statements and trial balance reports.\"\"\"\n12: \n13:     def __init__(self, store: EventStore, projection: LedgerProjection) -> None:\n14:         self._store = store\n15:         self._projection = projection\n16: \n17:     def build_account_lines(self, account_id: str) -> list[AuditLine]:\n18:         events = sorted(self._store.load_stream(account_id), key=lambda ev: ev.sequence)\n19:         lines: list[AuditLine] = []\n20:         running = 0\n21:         for ev in events:\n22:             if ev.event_type == EventType.ACCOUNT_OPENED:\n23:                 delta = ev.amount_cents\n24:             else:\n25:                 delta = ev.signed_delta()\n26:             running += delta\n27:             lines.append(\n28:                 AuditLine(\n29:                     sequence=ev.sequence,\n30:                     timestamp=ev.timestamp,\n31:                     event_type=ev.event_type.value,\n32:                     delta_cents=delta,\n33:                     running_balance_cents=running,\n34:                     counterparty_id=ev.counterparty_id,\n35:                     correlation_id=ev.correlation_id,\n36:                     memo=str(ev.metadata.get(\"memo\", \"\")),\n37:                 )\n38:             )\n39:         return lines\n40: \n41:     def format_account_statement(self, account_id: str) -> str:\n42:         state = self._projection.rebuild_account(account_id)\n43:         if state is None:\n44:             return f\"[ACCOUNT {account_id}: NOT FOUND]\"\n45: \n46:         audit_lines = self.build_account_lines(account_id)\n47:         out: list[str] = [\n48:             f\"=== ACCOUNT STATEMENT: {account_id} ({state.owner}) ===\",\n49:             f\"Type: {state.account_type.value} | Currency: {state.currency} | Status: {'CLOSED' if state.is_closed else 'OPEN'}\",\n50:             f\"Current Balance: {Money(state.balance_cents, state.currency).formatted()} | Seq: {state.last_sequence} | Events: {state.event_count}\",\n51:             \"-\" * 96,\n52:             f\"{'SEQ':>4} | {'TIMESTAMP':<20} | {'TYPE':<16} | {'DELTA':>14} | {'RUNNING':>14} | COUNTERPARTY / MEMO\",\n53:             \"-\" * 96,\n54:         ]\n55:         for ln in audit_lines:\n56:             delta_s = Money(ln.delta_cents, state.currency).formatted()\n57:             run_s = Money(ln.running_balance_cents, state.currency).formatted()\n58:             note = ln.counterparty_id or \"-\"\n59:             if ln.memo:\n60:                 note = f\"{note} ({ln.memo})\"\n61:             out.append(\n62:                 f\"{ln.sequence:>4} | {ln.timestamp:<20} | {ln.event_type:<16} | {delta_s:>14} | {run_s:>14} | {note}\"\n63:             )\n64:         out.append(\"-\" * 96)\n65:         return \"\\n\".join(out)\n66: \n67:     def format_trial_balance(self, tb: TrialBalance) -> str:\n68:         lines: list[str] = [\n69:             f\"=== TRIAL BALANCE REPORT ({tb.currency}) ===\",\n70:             f\"Balanced: {'YES' if tb.balanced else 'NO'}\",\n71:             f\"Total Account Balances : {Money(tb.total_balance_cents, tb.currency).formatted()}\",\n72:             f\"External Net Inflow    : {Money(tb.external_net_inflow_cents, tb.currency).formatted()}\",\n73:             f\"Transfer Debits Total  : {Money(tb.transfer_debit_total_cents, tb.currency).formatted()}\",\n74:             f\"Transfer Credits Total : {Money(tb.transfer_credit_total_cents, tb.currency).formatted()}\",\n75:             \"-\" * 64,\n76:         ]\n77:         for acct_id, bal in sorted(tb.account_balances.items()):\n78:             lines.append(f\"  {acct_id:<24} {Money(bal, tb.currency).formatted():>18}\")\n79:         lines.append(\"-\" * 64)\n80:         return \"\\n\".join(lines)\n81: \n82:     def format_full_audit_dump(self, currency: str = \"USD\") -> str:\n83:         sections: list[str] = []\n84:         tb = self._projection.trial_balance(currency=currency)\n85:         sections.append(self.format_trial_balance(tb))\n86:         for sid in self._store.stream_ids():\n87:             sections.append(self.format_account_statement(sid))\n88:         return \"\\n\\n\".join(sections)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 4172,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 2209,
+        "completion_tokens": 83,
+        "total_tokens": 2292,
+        "cached_prompt_tokens": 1024,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 8546,
+      "llm_ms": 4358,
+      "tool_exec_ms": 4187,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 12515,
+      "context_chars": 6970,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_75c9e5af7782398ff71b80f56c81f82f",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_eebdb074ec17501814380c395366d962",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_05413920d9038f028a149a36bc2a9cd0",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_9d4a559e42e5a89299f5cad270580426",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 3,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_d38dbf738ca1d020d0336b426aeca565",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 240,
+            "path": "ledger/snapshots.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_bd9004563d91e2a764eeb609f70966c8",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 280,
+            "path": "ledger/models.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_f18a993598220d4074d76025f8780728",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 420,
+            "path": "tests/test_ledger.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_d38dbf738ca1d020d0336b426aeca565",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ledger/snapshots.py (lines 1-88 of 88)\n1: \"\"\"Snapshot storage and integrity verification for ledger aggregates.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import hashlib\n6: import json\n7: \n8: from ledger.models import AccountState, Snapshot\n9: \n10: \n11: def compute_state_checksum(state: AccountState) -> str:\n12:     payload = {\n13:         \"account_id\": state.account_id,\n14:         \"owner\": state.owner,\n15:         \"account_type\": state.account_type.value,\n16:         \"currency\": state.currency,\n17:         \"balance_cents\": state.balance_cents,\n18:         \"last_sequence\": state.last_sequence,\n19:         \"is_closed\": state.is_closed,\n20:         \"allow_overdraft\": state.allow_overdraft,\n21:         \"event_count\": state.event_count,\n22:         \"total_debits_cents\": state.total_debits_cents,\n23:         \"total_credits_cents\": state.total_credits_cents,\n24:     }\n25:     raw = json.dumps(payload, sort_keys=True).encode(\"utf-8\")\n26:     return hashlib.sha256(raw).hexdigest()[:16]\n27: \n28: \n29: class SnapshotStore:\n30:     \"\"\"Stores historical checkpoints per account stream.\"\"\"\n31: \n32:     def __init__(self, max_per_account: int = 5) -> None:\n33:         self._max_per_account = max(1, max_per_account)\n34:         self._history: dict[str, list[Snapshot]] = {}\n35: \n36:     def save(self, state: AccountState, created_at: str = \"2026-01-01T00:00:00Z\") -> Snapshot:\n37:         cloned = state.clone()\n38:         snap = Snapshot(\n39:             account_id=cloned.account_id,\n40:             last_sequence=cloned.last_sequence,\n41:             state=cloned,\n42:             created_at=created_at,\n43:             checksum=compute_state_checksum(cloned),\n44:         )\n45:         bucket = self._history.setdefault(cloned.account_id, [])\n46:         bucket.append(snap)\n47:         bucket.sort(key=lambda s: s.last_sequence)\n48:         if len(bucket) > self._max_per_account:\n49:             del bucket[: len(bucket) - self._max_per_account]\n50:         return snap\n51: \n52:     def latest(self, account_id: str) -> Snapshot | None:\n53:         bucket = self._history.get(account_id)\n54:         if not bucket:\n55:             return None\n56:         snap = bucket[-1]\n57:         if compute_state_checksum(snap.state) != snap.checksum:\n58:             raise ValueError(f\"Corrupted snapshot checksum for account {account_id}\")\n59:         return Snapshot(\n60:             account_id=snap.account_id,\n61:             last_sequence=snap.last_sequence,\n62:             state=snap.state.clone(),\n63:             created_at=snap.created_at,\n64:             checksum=snap.checksum,\n65:         )\n66: \n67:     def at_or_before(self, account_id: str, sequence: int) -> Snapshot | None:\n68:         bucket = self._history.get(account_id, [])\n69:         candidates = [s for s in bucket if s.last_sequence <= sequence]\n70:         if not candidates:\n71:             return None\n72:         chosen = candidates[-1]\n73:         return Snapshot(\n74:             account_id=chosen.account_id,\n75:             last_sequence=chosen.last_sequence,\n76:             state=chosen.state.clone(),\n77:             created_at=chosen.created_at,\n78:             checksum=chosen.checksum,\n79:         )\n80: \n81:     def list_snapshots(self, account_id: str) -> list[Snapshot]:\n82:         return list(self._history.get(account_id, []))\n83: \n84:     def clear(self, account_id: str | None = None) -> None:\n85:         if account_id is None:\n86:             self._history.clear()\n87:         else:\n88:             self._history.pop(account_id, None)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 485,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_bd9004563d91e2a764eeb609f70966c8",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ledger/models.py (lines 1-154 of 154)\n1: \"\"\"Core domain models for the event-sourced accounting ledger.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from dataclasses import dataclass, field\n6: from enum import Enum\n7: from typing import Any\n8: \n9: \n10: class AccountType(str, Enum):\n11:     ASSET = \"asset\"\n12:     LIABILITY = \"liability\"\n13:     EQUITY = \"equity\"\n14:     REVENUE = \"revenue\"\n15:     EXPENSE = \"expense\"\n16: \n17: \n18: class EventType(str, Enum):\n19:     ACCOUNT_OPENED = \"account_opened\"\n20:     DEPOSITED = \"deposited\"\n21:     WITHDRAWN = \"withdrawn\"\n22:     TRANSFER_DEBIT = \"transfer_debit\"\n23:     TRANSFER_CREDIT = \"transfer_credit\"\n24:     ACCOUNT_CLOSED = \"account_closed\"\n25:     FEE_ASSESSED = \"fee_assessed\"\n26: \n27: \n28: @dataclass(frozen=True)\n29: class Money:\n30:     \"\"\"Exact minor-unit monetary value (e.g. cents).\"\"\"\n31: \n32:     amount_cents: int\n33:     currency: str = \"USD\"\n34: \n35:     def __post_init__(self) -> None:\n36:         if not isinstance(self.amount_cents, int):\n37:             raise TypeError(\"amount_cents must be an integer\")\n38:         if not self.currency or len(self.currency) != 3:\n39:             raise ValueError(f\"Invalid ISO currency code: {self.currency!r}\")\n40: \n41:     def __add__(self, other: Money) -> Money:\n42:         self._check_currency(other)\n43:         return Money(self.amount_cents + other.amount_cents, self.currency)\n44: \n45:     def __sub__(self, other: Money) -> Money:\n46:         self._check_currency(other)\n47:         return Money(self.amount_cents - other.amount_cents, self.currency)\n48: \n49:     def _check_currency(self, other: Money) -> None:\n50:         if self.currency != other.currency:\n51:             raise ValueError(f\"Currency mismatch: {self.currency} vs {other.currency}\")\n52: \n53:     def formatted(self) -> str:\n54:         sign = \"-\" if self.amount_cents < 0 else \"\"\n55:         abs_val = abs(self.amount_cents)\n56:         return f\"{sign}{self.currency} {abs_val // 100}.{abs_val % 100:02d}\"\n57: \n58: \n59: @dataclass(frozen=True)\n60: class LedgerEvent:\n61:     \"\"\"Immutable domain event stored in an account stream.\"\"\"\n62: \n63:     event_id: str\n64:     stream_id: str\n65:     sequence: int\n66:     event_type: EventType\n67:     amount_cents: int\n68:     currency: str\n69:     timestamp: str\n70:     idempotency_key: str | None = None\n71:     correlation_id: str | None = None\n72:     counterparty_id: str | None = None\n73:     metadata: dict[str, Any] = field(default_factory=dict)\n74: \n75:     def signed_delta(self) -> int:\n76:         if self.event_type in (EventType.DEPOSITED, EventType.TRANSFER_CREDIT):\n77:             return self.amount_cents\n78:         if self.event_type in (\n79:             EventType.WITHDRAWN,\n80:             EventType.TRANSFER_DEBIT,\n81:             EventType.FEE_ASSESSED,\n82:         ):\n83:             return -self.amount_cents\n84:         return 0\n85: \n86: \n87: @dataclass\n88: class AccountState:\n89:     \"\"\"Materialized projection of a single account.\"\"\"\n90: \n91:     account_id: str\n92:     owner: str\n93:     account_type: AccountType\n94:     currency: str\n95:     balance_cents: int = 0\n96:     last_sequence: int = 0\n97:     is_closed: bool = False\n98:     allow_overdraft: bool = False\n99:     event_count: int = 0\n100:     total_debits_cents: int = 0\n101:     total_credits_cents: int = 0\n102: \n103:     def clone(self) -> AccountState:\n104:         return AccountState(\n105:             account_id=self.account_id,\n106:             owner=self.owner,\n107:             account_type=self.account_type,\n108:             currency=self.currency,\n109:             balance_cents=self.balance_cents,\n110:             last_sequence=self.last_sequence,\n111:             is_closed=self.is_closed,\n112:             allow_overdraft=self.allow_overdraft,\n113:             event_count=self.event_count,\n114:             total_debits_cents=self.total_debits_cents,\n115:             total_credits_cents=self.total_credits_cents,\n116:         )\n117: \n118: \n119: @dataclass(frozen=True)\n120: class Snapshot:\n121:     \"\"\"Point-in-time checkpoint for fast projection rebuilds.\"\"\"\n122: \n123:     account_id: str\n124:     last_sequence: int\n125:     state: AccountState\n126:     created_at: str\n127:     checksum: str\n128: \n129: \n130: @dataclass(frozen=True)\n131: class AuditLine:\n132:     \"\"\"Single formatted line in an account audit statement.\"\"\"\n133: \n134:     sequence: int\n135:     timestamp: str\n136:     event_type: str\n137:     delta_cents: int\n138:     running_balance_cents: int\n139:     counterparty_id: str | None\n140:     correlation_id: str | None\n141:     memo: str\n142: \n143: \n144: @dataclass(frozen=True)\n145: class TrialBalance:\n146:     \"\"\"Aggregate summary verifying conservation across transfers.\"\"\"\n147: \n148:     currency: str\n149:     account_balances: dict[str, int]\n150:     total_balance_cents: int\n151:     transfer_debit_total_cents: int\n152:     transfer_credit_total_cents: int\n153:     external_net_inflow_cents: int\n154:     balanced: bool",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 500,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_f18a993598220d4074d76025f8780728",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: tests/test_ledger.py (lines 1-65 of 65)\n1: \"\"\"Visible tests for the event-sourced ledger.\"\"\"\n2: \n3: from ledger import AccountType, LedgerService\n4: \n5: \n6: def test_snapshot_replay_does_not_double_apply_boundary():\n7:     svc = LedgerService(snapshot_interval=3)\n8:     svc.open_account(\"acct-1\", \"Alice\", initial_cents=10_000, timestamp=\"2026-03-01T10:00:00Z\")\n9:     svc.deposit(\"acct-1\", 5_000, timestamp=\"2026-03-01T10:01:00Z\", memo=\"payroll\")\n10:     # Sequence 3 triggers automatic snapshot (balance should be 13,000)\n11:     svc.withdraw(\"acct-1\", 2_000, timestamp=\"2026-03-01T10:02:00Z\", memo=\"rent\")\n12:     svc.deposit(\"acct-1\", 1_500, timestamp=\"2026-03-01T10:03:00Z\", memo=\"rebate\")\n13: \n14:     snap_state = svc.get_account(\"acct-1\", use_snapshot=True)\n15:     full_state = svc.get_account(\"acct-1\", use_snapshot=False)\n16:     assert snap_state is not None and full_state is not None\n17:     assert full_state.balance_cents == 14_500\n18:     assert snap_state.balance_cents == 14_500\n19:     assert snap_state.event_count == 4\n20: \n21: \n22: def test_transfer_with_idempotency_key_credits_both_legs_and_is_retry_safe():\n23:     svc = LedgerService(snapshot_interval=10)\n24:     svc.open_account(\"checking\", \"Bob\", initial_cents=10_000)\n25:     svc.open_account(\"savings\", \"Bob\", initial_cents=2_000)\n26: \n27:     d1, c1 = svc.transfer(\"checking\", \"savings\", 8_000, idempotency_key=\"tx-save-001\", memo=\"monthly\")\n28:     assert d1.stream_id == \"checking\"\n29:     assert c1.stream_id == \"savings\"\n30:     assert d1.event_id != c1.event_id\n31: \n32:     # Retrying the same transfer must return original events even though checking now has only 2,000 cents\n33:     d2, c2 = svc.transfer(\"checking\", \"savings\", 8_000, idempotency_key=\"tx-save-001\", memo=\"monthly\")\n34:     assert d2.event_id == d1.event_id\n35:     assert c2.event_id == c1.event_id\n36: \n37:     assert svc.get_account(\"checking\").balance_cents == 2_000\n38:     assert svc.get_account(\"savings\").balance_cents == 10_000\n39:     tb = svc.reconcile(\"USD\")\n40:     assert tb.balanced is True\n41:     assert tb.total_balance_cents == 12_000\n42: \n43: \n44: def test_verbose_audit_dump_and_multi_account_reconciliation():\n45:     svc = LedgerService(snapshot_interval=5)\n46:     for idx in range(1, 5):\n47:         svc.open_account(f\"op-{idx}\", f\"Desk-{idx}\", account_type=AccountType.ASSET, initial_cents=50_000)\n48: \n49:     for step in range(45):\n50:         src = f\"op-{(step % 4) + 1}\"\n51:         dst = f\"op-{((step + 1) % 4) + 1}\"\n52:         svc.transfer(\n53:             src,\n54:             dst,\n55:             100 + (step % 7) * 50,\n56:             timestamp=f\"2026-03-02T12:{step // 60:02d}:{step % 60:02d}Z\",\n57:             idempotency_key=f\"batch-xfer-{step:04d}\",\n58:             memo=f\"settlement-batch-{step:04d}\",\n59:         )\n60: \n61:     dump = svc.audit_report(\"USD\")\n62:     print(dump)\n63:     tb = svc.reconcile(\"USD\")\n64:     assert tb.balanced is True\n65:     assert tb.total_balance_cents == 200_000",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 468,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 8299,
+        "completion_tokens": 654,
+        "total_tokens": 8953,
+        "cached_prompt_tokens": 2176,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 39562,
+      "llm_ms": 39062,
+      "tool_exec_ms": 500,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 953,
+      "context_chars": 31594,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 32178,
+          "chars_after": 31594,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_01_event_sourcing_ledger__explore_977b2ba5\\micro_call_aa173f0c916d375def0ca593cd2eca7f_21f024c5.txt",
+          "summary_tokens": 0
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_d38dbf738ca1d020d0336b426aeca565",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_bd9004563d91e2a764eeb609f70966c8",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_f18a993598220d4074d76025f8780728",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 4,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_9489b85f9e7d722de5c56486c53ed193",
+          "name": "read_artifact",
+          "arguments": {
+            "artifact_id": "micro_call_75c9e5af7782398ff71b80f56c81f82f_96abd33e",
+            "end_line": 140,
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_9489b85f9e7d722de5c56486c53ed193",
+          "name": "read_artifact",
+          "ok": true,
+          "output": "Artifact: micro_call_75c9e5af7782398ff71b80f56c81f82f_96abd33e (lines 1-102 of 102)\n1: File: ledger/store.py (lines 1-101 of 101)\n2: 1: \"\"\"Append-only event store with stream sequencing and idempotency indexing.\"\"\"\n3: 2: \n4: 3: from __future__ import annotations\n5: 4: \n6: 5: import itertools\n7: 6: from typing import Any\n8: 7: \n9: 8: from ledger.models import EventType, LedgerEvent\n10: 9: \n11: 10: \n12: 11: class ConcurrencyError(RuntimeError):\n13: 12:     \"\"\"Raised when optimistic expected_sequence does not match current stream head.\"\"\"\n14: 13: \n15: 14: \n16: 15: class EventStore:\n17: 16:     \"\"\"In-memory append-only event log partitioned by stream_id.\"\"\"\n18: 17: \n19: 18:     def __init__(self) -> None:\n20: 19:         self._streams: dict[str, list[LedgerEvent]] = {}\n21: 20:         self._global_log: list[LedgerEvent] = []\n22: 21:         self._idempotency_index: dict[str, LedgerEvent] = {}\n23: 22:         self._id_counter = itertools.count(1)\n24: 23: \n25: 24:     def stream_ids(self) -> list[str]:\n26: 25:         return sorted(self._streams.keys())\n27: 26: \n28: 27:     def current_sequence(self, stream_id: str) -> int:\n29: 28:         events = self._streams.get(stream_id)\n30: 29:         if not events:\n31: 30:             return 0\n32: 31:         return events[-1].sequence\n33: 32: \n34: 33:     def lookup_idempotency(self, key: str) -> LedgerEvent | None:\n35: 34:         return self._idempotency_index.get(key)\n36: 35: \n37: 36:     def append(\n38: 37:         self,\n39: 38:         stream_id: str,\n40: 39:         event_type: EventType,\n41: 40:         *,\n42: 41:         amount_cents: int = 0,\n43: 42:         currency: str = \"USD\",\n44: 43:         timestamp: str = \"2026-01-01T00:00:00Z\",\n45: 44:         idempotency_key: str | None = None,\n46: 45:         correlation_id: str | None = None,\n47: 46:         counterparty_id: str | None = None,\n48: 47:         metadata: dict[str, Any] | None = None,\n49: 48:         expected_sequence: int | None = None,\n50: 49:     ) -> tuple[LedgerEvent, bool]:\n51: 50:         \"\"\"Append an event or return an already-recorded event for the same idempotency_key.\n52: 51: \n53: 52:         Returns `(event, is_duplicate)`.\n54: 53:         \"\"\"\n55: 54:         if idempotency_key is not None and idempotency_key in self._idempotency_index:\n56: 55:             return self._idempotency_index[idempotency_key], True\n57: 56: \n58: 57:         stream = self._streams.setdefault(stream_id, [])\n59: 58:         cur_seq = stream[-1].sequence if stream else 0\n60: 59:         if expected_sequence is not None and cur_seq != expected_sequence:\n61: 60:             raise ConcurrencyError(\n62: 61:                 f\"Stream {stream_id} expected sequence {expected_sequence}, actual {cur_seq}\"\n63: 62:             )\n64: 63: \n65: 64:         next_seq = cur_seq + 1\n66: 65:         event = LedgerEvent(\n67: 66:             event_id=f\"evt-{next(self._id_counter):07d}\",\n68: 67:             stream_id=stream_id,\n69: 68:             sequence=next_seq,\n70: 69:             event_type=event_type,\n71: 70:             amount_cents=amount_cents,\n72: 71:             currency=currency,\n73: 72:             timestamp=timestamp,\n74: 73:             idempotency_key=idempotency_key,\n75: 74:             correlation_id=correlation_id,\n76: 75:             counterparty_id=counterparty_id,\n77: 76:             metadata=dict(metadata or {}),\n78: 77:         )\n79: 78:         stream.append(event)\n80: 79:         self._global_log.append(event)\n81: 80:         if idempotency_key is not None:\n82: 81:             self._idempotency_index[idempotency_key] = event\n83: 82:         return event, False\n84: 83: \n85: 84:     def load_stream(self, stream_id: str) -> list[LedgerEvent]:\n86: 85:         return list(self._streams.get(stream_id, []))\n87: 86: \n88: 87:     def events_after(self, stream_id: str, after_sequence: int) -> list[LedgerEvent]:\n89: 88:         \"\"\"Return events for a stream following `after_sequence`.\"\"\"\n90: 89:         stream = self._streams.get(stream_id, [])\n91: 90:         tail = [ev for ev in stream if ev.sequence >= after_sequence]\n92: 91:         tail.sort(key=lambda ev: (ev.timestamp, ev.sequence))\n93: 92:         return tail\n94: 93: \n95: 94:     def all_events(self) -> list[LedgerEvent]:\n96: 95:         return list(self._global_log)\n97: 96: \n98: 97:     def events_by_correlation(self, correlation_id: str) -> list[LedgerEvent]:\n99: 98:         return [ev for ev in self._global_log if ev.correlation_id == correlation_id]\n100: 99: \n101: 100:     def total_event_count(self) -> int:\n102: 101:         return len(self._global_log)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 0,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 10074,
+        "completion_tokens": 71,
+        "total_tokens": 10145,
+        "cached_prompt_tokens": 6400,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 11235,
+      "llm_ms": 4281,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 37699,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 43710,
+          "chars_after": 37699,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_01_event_sourcing_ledger__explore_977b2ba5\\micro_call_75c9e5af7782398ff71b80f56c81f82f_96abd33e.txt",
+          "summary_tokens": 0
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_9489b85f9e7d722de5c56486c53ed193",
+          "tool": "read_artifact",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 5,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_d9c9f5c9912e7d8df4b74e79b6975910",
+          "name": "read_artifact",
+          "arguments": {
+            "artifact_id": "micro_call_eebdb074ec17501814380c395366d962_20b36fb3",
+            "end_line": 180,
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_49769e5df00a75951d49f56386b89f65",
+          "name": "read_artifact",
+          "arguments": {
+            "artifact_id": "micro_call_05413920d9038f028a149a36bc2a9cd0_a72a0c43",
+            "end_line": 280,
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_036272b1fef6cb1aa4aee7a9a252f025",
+          "name": "read_artifact",
+          "arguments": {
+            "artifact_id": "micro_call_9d4a559e42e5a89299f5cad270580426_0e73d07f",
+            "end_line": 140,
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_d9c9f5c9912e7d8df4b74e79b6975910",
+          "name": "read_artifact",
+          "ok": true,
+          "output": "Artifact: micro_call_eebdb074ec17501814380c395366d962_20b36fb3 (lines 1-137 of 137)\n1: File: ledger/projection.py (lines 1-136 of 136)\n2: 1: \"\"\"Read-side state projections and trial-balance computations.\"\"\"\n3: 2: \n4: 3: from __future__ import annotations\n5: 4: \n6: 5: from ledger.models import AccountState, AccountType, EventType, LedgerEvent, TrialBalance\n7: 6: from ledger.snapshots import SnapshotStore\n8: 7: from ledger.store import EventStore\n9: 8: \n10: 9: \n11: 10: class LedgerProjection:\n12: 11:     \"\"\"Reconstructs account states and aggregate balances from events and snapshots.\"\"\"\n13: 12: \n14: 13:     def __init__(self, store: EventStore, snapshots: SnapshotStore) -> None:\n15: 14:         self._store = store\n16: 15:         self._snapshots = snapshots\n17: 16: \n18: 17:     @staticmethod\n19: 18:     def apply_event(state: AccountState | None, event: LedgerEvent) -> AccountState:\n20: 19:         if event.event_type == EventType.ACCOUNT_OPENED:\n21: 20:             owner = str(event.metadata.get(\"owner\", \"unknown\"))\n22: 21:             raw_type = str(event.metadata.get(\"account_type\", AccountType.ASSET.value))\n23: 22:             allow_overdraft = bool(event.metadata.get(\"allow_overdraft\", False))\n24: 23:             acct = AccountState(\n25: 24:                 account_id=event.stream_id,\n26: 25:                 owner=owner,\n27: 26:                 account_type=AccountType(raw_type),\n28: 27:                 currency=event.currency,\n29: 28:                 balance_cents=event.amount_cents,\n30: 29:                 last_sequence=event.sequence,\n31: 30:                 is_closed=False,\n32: 31:                 allow_overdraft=allow_overdraft,\n33: 32:                 event_count=1,\n34: 33:                 total_credits_cents=event.amount_cents if event.amount_cents > 0 else 0,\n35: 34:                 total_debits_cents=0,\n36: 35:             )\n37: 36:             return acct\n38: 37: \n39: 38:         if state is None:\n40: 39:             raise ValueError(\n41: 40:                 f\"Cannot apply {event.event_type.value} to uninitialized stream {event.stream_id}\"\n42: 41:             )\n43: 42: \n44: 43:         next_state = state.clone()\n45: 44:         delta = event.signed_delta()\n46: 45:         next_state.balance_cents += delta\n47: 46:         next_state.last_sequence = event.sequence\n48: 47:         next_state.event_count += 1\n49: 48:         if delta > 0:\n50: 49:             next_state.total_credits_cents += delta\n51: 50:         elif delta < 0:\n52: 51:             next_state.total_debits_cents += abs(delta)\n53: 52: \n54: 53:         if event.event_type == EventType.ACCOUNT_CLOSED:\n55: 54:             next_state.is_closed = True\n56: 55:         return next_state\n57: 56: \n58: 57:     def rebuild_account(self, account_id: str, *, use_snapshot: bool = True) -> AccountState | None:\n59: 58:         \"\"\"Rebuild an account's current state from the latest snapshot plus tail events.\"\"\"\n60: 59:         state: AccountState | None = None\n61: 60:         after_seq = 0\n62: 61: \n63: 62:         if use_snapshot:\n64: 63:             snap = self._snapshots.latest(account_id)\n65: 64:             if snap is not None:\n66: 65:                 state = snap.state.clone()\n67: 66:                 after_seq = snap.last_sequence\n68: 67: \n69: 68:         if state is None:\n70: 69:             events = self._store.load_stream(account_id)\n71: 70:         else:\n72: 71:             events = self._store.events_after(account_id, after_seq)\n73: 72: \n74: 73:         ordered = sorted(events, key=lambda ev: ev.timestamp)\n75: 74:         for ev in ordered:\n76: 75:             state = self.apply_event(state, ev)\n77: 76:         return state\n78: 77: \n79: 78:     def rebuild_as_of(self, account_id: str, target_sequence: int) -> AccountState | None:\n80: 79:         \"\"\"Rebuild an account strictly up to `target_sequence`.\"\"\"\n81: 80:         snap = self._snapshots.at_or_before(account_id, target_sequence)\n82: 81:         state: AccountState | None = snap.state.clone() if snap is not None else None\n83: 82:         start_seq = snap.last_sequence if snap is not None else 0\n84: 83: \n85: 84:         events = [\n86: 85:             ev\n87: 86:             for ev in self._store.load_stream(account_id)\n88: 87:             if start_seq < ev.sequence <= target_sequence\n89: 88:         ]\n90: 89:         events.sort(key=lambda ev: ev.sequence)\n91: 90:         for ev in events:\n92: 91:             state = self.apply_event(state, ev)\n93: 92:         return state\n94: 93: \n95: 94:     def all_accounts(self, *, use_snapshot: bool = True) -> dict[str, AccountState]:\n96: 95:         result: dict[str, AccountState] = {}\n97: 96:         for sid in self._store.stream_ids():\n98: 97:             st = self.rebuild_account(sid, use_snapshot=use_snapshot)\n99: 98:             if st is not None:\n100: 99:                 result[sid] = st\n101: 100:         return result\n102: 101: \n103: 102:     def trial_balance(self, currency: str = \"USD\", *, use_snapshot: bool = True) -> TrialBalance:\n104: 103:         accounts = self.all_accounts(use_snapshot=use_snapshot)\n105: 104:         balances: dict[str, int] = {}\n106: 105:         for acct_id, st in sorted(accounts.items()):\n107: 106:             if st.currency == currency:\n108: 107:                 balances[acct_id] = st.balance_cents\n109: 108: \n110: 109:         transfer_debits = 0\n111: 110:         transfer_credits = 0\n112: 111:         external_inflow = 0\n113: 112:         for ev in self._store.all_events():\n114: 113:             if ev.currency != currency:\n115: 114:                 continue\n116: 115:             if ev.event_type == EventType.ACCOUNT_OPENED:\n117: 116:                 external_inflow += ev.amount_cents\n118: 117:             elif ev.event_type == EventType.DEPOSITED:\n119: 118:                 external_inflow += ev.amount_cents\n120: 119:             elif ev.event_type in (EventType.WITHDRAWN, EventType.FEE_ASSESSED):\n121: 120:                 external_inflow -= ev.amount_cents\n122: 121:             elif ev.event_type == EventType.TRANSFER_DEBIT:\n123: 122:                 transfer_debits += ev.amount_cents\n124: 123:             elif ev.event_type == EventType.TRANSFER_CREDIT:\n125: 124:                 transfer_credits += ev.amount_cents\n126: 125: \n127: 126:         total_bal = sum(balances.values())\n128: 127:         balanced = (transfer_debits == transfer_credits) and (total_bal == external_inflow)\n129: 128:         return TrialBalance(\n130: 129:             currency=currency,\n131: 130:             account_balances=balances,\n132: 131:             total_balance_cents=total_bal,\n133: 132:             transfer_debit_total_cents=transfer_debits,\n134: 133:             transfer_credit_total_cents=transfer_credits,\n135: 134:             external_net_inflow_cents=external_inflow,\n136: 135:             balanced=balanced,\n137: 136:         )",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 0,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_49769e5df00a75951d49f56386b89f65",
+          "name": "read_artifact",
+          "ok": true,
+          "output": "Artifact: micro_call_05413920d9038f028a149a36bc2a9cd0_a72a0c43 (lines 1-249 of 249)\n1: File: ledger/commands.py (lines 1-248 of 248)\n2: 1: \"\"\"Write-side CQRS command handlers with validation and idempotency.\"\"\"\n3: 2: \n4: 3: from __future__ import annotations\n5: 4: \n6: 5: from ledger.models import AccountState, AccountType, EventType, LedgerEvent\n7: 6: from ledger.projection import LedgerProjection\n8: 7: from ledger.store import EventStore\n9: 8: \n10: 9: \n11: 10: class LedgerError(Exception):\n12: 11:     \"\"\"Base error for domain validation failures.\"\"\"\n13: 12: \n14: 13: \n15: 14: class AccountExistsError(LedgerError):\n16: 15:     \"\"\"Raised when opening an account ID that already exists.\"\"\"\n17: 16: \n18: 17: \n19: 18: class AccountNotFoundError(LedgerError):\n20: 19:     \"\"\"Raised when targeting a non-existent account.\"\"\"\n21: 20: \n22: 21: \n23: 22: class AccountClosedError(LedgerError):\n24: 23:     \"\"\"Raised when mutating a closed account.\"\"\"\n25: 24: \n26: 25: \n27: 26: class InsufficientFundsError(LedgerError):\n28: 27:     \"\"\"Raised when debiting an account past its allowed floor.\"\"\"\n29: 28: \n30: 29: \n31: 30: class CurrencyMismatchError(LedgerError):\n32: 31:     \"\"\"Raised when an operation uses a different currency than the account.\"\"\"\n33: 32: \n34: 33: \n35: 34: class CommandHandler:\n36: 35:     \"\"\"Validates write commands against projections and appends events.\"\"\"\n37: 36: \n38: 37:     def __init__(self, store: EventStore, projection: LedgerProjection) -> None:\n39: 38:         self._store = store\n40: 39:         self._projection = projection\n41: 40: \n42: 41:     def _require_open_account(self, account_id: str) -> AccountState:\n43: 42:         state = self._projection.rebuild_account(account_id)\n44: 43:         if state is None:\n45: 44:             raise AccountNotFoundError(f\"Account not found: {account_id}\")\n46: 45:         if state.is_closed:\n47: 46:             raise AccountClosedError(f\"Account is closed: {account_id}\")\n48: 47:         return state\n49: 48: \n50: 49:     def open_account(\n51: 50:         self,\n52: 51:         account_id: str,\n53: 52:         owner: str,\n54: 53:         *,\n55: 54:         account_type: AccountType = AccountType.ASSET,\n56: 55:         currency: str = \"USD\",\n57: 56:         initial_cents: int = 0,\n58: 57:         allow_overdraft: bool = False,\n59: 58:         timestamp: str = \"2026-01-01T00:00:00Z\",\n60: 59:         idempotency_key: str | None = None,\n61: 60:     ) -> LedgerEvent:\n62: 61:         if idempotency_key is not None:\n63: 62:             existing = self._store.lookup_idempotency(idempotency_key)\n64: 63:             if existing is not None:\n65: 64:                 return existing\n66: 65:         if initial_cents < 0 and not allow_overdraft:\n67: 66:             raise ValueError(\"Initial balance cannot be negative without overdraft enabled\")\n68: 67:         if self._projection.rebuild_account(account_id) is not None:\n69: 68:             raise AccountExistsError(f\"Account already exists: {account_id}\")\n70: 69: \n71: 70:         ev, _ = self._store.append(\n72: 71:             account_id,\n73: 72:             EventType.ACCOUNT_OPENED,\n74: 73:             amount_cents=initial_cents,\n75: 74:             currency=currency,\n76: 75:             timestamp=timestamp,\n77: 76:             idempotency_key=idempotency_key,\n78: 77:             metadata={\n79: 78:                 \"owner\": owner,\n80: 79:                 \"account_type\": account_type.value,\n81: 80:                 \"allow_overdraft\": allow_overdraft,\n82: 81:             },\n83: 82:         )\n84: 83:         return ev\n85: 84: \n86: 85:     def deposit(\n87: 86:         self,\n88: 87:         account_id: str,\n89: 88:         amount_cents: int,\n90: 89:         *,\n91: 90:         currency: str = \"USD\",\n92: 91:         timestamp: str = \"2026-01-01T00:00:00Z\",\n93: 92:         idempotency_key: str | None = None,\n94: 93:         memo: str = \"\",\n95: 94:     ) -> LedgerEvent:\n96: 95:         if amount_cents <= 0:\n97: 96:             raise ValueError(\"Deposit amount must be positive\")\n98: 97:         acct = self._require_open_account(account_id)\n99: 98:         if acct.currency != currency:\n100: 99:             raise CurrencyMismatchError(f\"{account_id} expects {acct.currency}, got {currency}\")\n101: 100:         ev, _ = self._store.append(\n102: 101:             account_id,\n103: 102:             EventType.DEPOSITED,\n104: 103:             amount_cents=amount_cents,\n105: 104:             currency=currency,\n106: 105:             timestamp=timestamp,\n107: 106:             idempotency_key=idempotency_key,\n108: 107:             metadata={\"memo\": memo},\n109: 108:         )\n110: 109:         return ev\n111: 110: \n112: 111:     def withdraw(\n113: 112:         self,\n114: 113:         account_id: str,\n115: 114:         amount_cents: int,\n116: 115:         *,\n117: 116:         currency: str = \"USD\",\n118: 117:         timestamp: str = \"2026-01-01T00:00:00Z\",\n119: 118:         idempotency_key: str | None = None,\n120: 119:         memo: str = \"\",\n121: 120:     ) -> LedgerEvent:\n122: 121:         if amount_cents <= 0:\n123: 122:             raise ValueError(\"Withdrawal amount must be positive\")\n124: 123:         acct = self._require_open_account(account_id)\n125: 124:         if acct.currency != currency:\n126: 125:             raise CurrencyMismatchError(f\"{account_id} expects {acct.currency}, got {currency}\")\n127: 126:         if not acct.allow_overdraft and acct.balance_cents < amount_cents:\n128: 127:             raise InsufficientFundsError(\n129: 128:                 f\"Account {account_id} has {acct.balance_cents} cents, cannot withdraw {amount_cents}\"\n130: 129:             )\n131: 130:         ev, _ = self._store.append(\n132: 131:             account_id,\n133: 132:             EventType.WITHDRAWN,\n134: 133:             amount_cents=amount_cents,\n135: 134:             currency=currency,\n136: 135:             timestamp=timestamp,\n137: 136:             idempotency_key=idempotency_key,\n138: 137:             metadata={\"memo\": memo},\n139: 138:         )\n140: 139:         return ev\n141: 140: \n142: 141:     def transfer(\n143: 142:         self,\n144: 143:         source_id: str,\n145: 144:         target_id: str,\n146: 145:         amount_cents: int,\n147: 146:         *,\n148: 147:         currency: str = \"USD\",\n149: 148:         timestamp: str = \"2026-01-01T00:00:00Z\",\n150: 149:         idempotency_key: str | None = None,\n151: 150:         correlation_id: str | None = None,\n152: 151:         memo: str = \"\",\n153: 152:     ) -> tuple[LedgerEvent, LedgerEvent]:\n154: 153:         if source_id == target_id:\n155: 154:             raise ValueError(\"Cannot transfer between identical accounts\")\n156: 155:         if amount_cents <= 0:\n157: 156:             raise ValueError(\"Transfer amount must be positive\")\n158: 157: \n159: 158:         src = self._require_open_account(source_id)\n160: 159:         dst = self._require_open_account(target_id)\n161: 160:         if src.currency != currency or dst.currency != currency:\n162: 161:             raise CurrencyMismatchError(\n163: 162:                 f\"Currency mismatch for transfer {source_id} ({src.currency}) -> {target_id} ({dst.currency})\"\n164: 163:             )\n165: 164:         if not src.allow_overdraft and src.balance_cents < amount_cents:\n166: 165:             raise InsufficientFundsError(\n167: 166:                 f\"Account {source_id} balance {src.balance_cents} < transfer {amount_cents}\"\n168: 167:             )\n169: 168: \n170: 169:         corr = correlation_id or idempotency_key or f\"xfer-{source_id}-{target_id}\"\n171: 170:         debit_ev, _ = self._store.append(\n172: 171:             source_id,\n173: 172:             EventType.TRANSFER_DEBIT,\n174: 173:             amount_cents=amount_cents,\n175: 174:             currency=currency,\n176: 175:             timestamp=timestamp,\n177: 176:             idempotency_key=idempotency_key,\n178: 177:             correlation_id=corr,\n179: 178:             counterparty_id=target_id,\n180: 179:             metadata={\"memo\": memo, \"leg\": \"debit\"},\n181: 180:         )\n182: 181:         credit_ev, _ = self._store.append(\n183: 182:             target_id,\n184: 183:             EventType.TRANSFER_CREDIT,\n185: 184:             amount_cents=amount_cents,\n186: 185:             currency=currency,\n187: 186:             timestamp=timestamp,\n188: 187:             idempotency_key=idempotency_key,\n189: 188:             correlation_id=corr,\n190: 189:             counterparty_id=source_id,\n191: 190:             metadata={\"memo\": memo, \"leg\": \"credit\"},\n192: 191:         )\n193: 192:         return debit_ev, credit_ev\n194: 193: \n195: 194:     def assess_fee(\n196: 195:         self,\n197: 196:         account_id: str,\n198: 197:         amount_cents: int,\n199: 198:         *,\n200: 199:         currency: str = \"USD\",\n201: 200:         timestamp: str = \"2026-01-01T00:00:00Z\",\n202: 201:         idempotency_key: str | None = None,\n203: 202:         reason: str = \"maintenance\",\n204: 203:     ) -> LedgerEvent:\n205: 204:         if amount_cents <= 0:\n206: 205:             raise ValueError(\"Fee amount must be positive\")\n207: 206:         if idempotency_key is not None:\n208: 207:             existing = self._store.lookup_idempotency(idempotency_key)\n209: 208:             if existing is not None:\n210: 209:                 return existing\n211: 210:         acct = self._require_open_account(account_id)\n212: 211:         if acct.currency != currency:\n213: 212:             raise CurrencyMismatchError(f\"{account_id} expects {acct.currency}, got {currency}\")\n214: 213:         ev, _ = self._store.append(\n215: 214:             account_id,\n216: 215:             EventType.FEE_ASSESSED,\n217: 216:             amount_cents=amount_cents,\n218: 217:             currency=currency,\n219: 218:             timestamp=timestamp,\n220: 219:             idempotency_key=idempotency_key,\n221: 220:             metadata={\"memo\": reason},\n222: 221:         )\n223: 222:         return ev\n224: 223: \n225: 224:     def close_account(\n226: 225:         self,\n227: 226:         account_id: str,\n228: 227:         *,\n229: 228:         timestamp: str = \"2026-01-01T00:00:00Z\",\n230: 229:         idempotency_key: str | None = None,\n231: 230:     ) -> LedgerEvent:\n232: 231:         if idempotency_key is not None:\n233: 232:             existing = self._store.lookup_idempotency(idempotency_key)\n234: 233:             if existing is not None:\n235: 234:                 return existing\n236: 235:         acct = self._require_open_account(account_id)\n237: 236:         if acct.balance_cents != 0:\n238: 237:             raise LedgerError(\n239: 238:                 f\"Cannot close account {account_id} with non-zero balance {acct.balance_cents}\"\n240: 239:             )\n241: 240:         ev, _ = self._store.append(\n242: 241:             account_id,\n243: 242:             EventType.ACCOUNT_CLOSED,\n244: 243:             amount_cents=0,\n245: 244:             currency=acct.currency,\n246: 245:             timestamp=timestamp,\n247: 246:             idempotency_key=idempotency_key,\n248: 247:         )\n249: 248:         return ev",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 0,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_036272b1fef6cb1aa4aee7a9a252f025",
+          "name": "read_artifact",
+          "ok": true,
+          "output": "Artifact: micro_call_9d4a559e42e5a89299f5cad270580426_0e73d07f (lines 1-89 of 89)\n1: File: ledger/audit.py (lines 1-88 of 88)\n2: 1: \"\"\"Verbose audit trail and reconciliation report formatters.\"\"\"\n3: 2: \n4: 3: from __future__ import annotations\n5: 4: \n6: 5: from ledger.models import AuditLine, EventType, Money, TrialBalance\n7: 6: from ledger.projection import LedgerProjection\n8: 7: from ledger.store import EventStore\n9: 8: \n10: 9: \n11: 10: class AuditReportFormatter:\n12: 11:     \"\"\"Produces detailed textual statements and trial balance reports.\"\"\"\n13: 12: \n14: 13:     def __init__(self, store: EventStore, projection: LedgerProjection) -> None:\n15: 14:         self._store = store\n16: 15:         self._projection = projection\n17: 16: \n18: 17:     def build_account_lines(self, account_id: str) -> list[AuditLine]:\n19: 18:         events = sorted(self._store.load_stream(account_id), key=lambda ev: ev.sequence)\n20: 19:         lines: list[AuditLine] = []\n21: 20:         running = 0\n22: 21:         for ev in events:\n23: 22:             if ev.event_type == EventType.ACCOUNT_OPENED:\n24: 23:                 delta = ev.amount_cents\n25: 24:             else:\n26: 25:                 delta = ev.signed_delta()\n27: 26:             running += delta\n28: 27:             lines.append(\n29: 28:                 AuditLine(\n30: 29:                     sequence=ev.sequence,\n31: 30:                     timestamp=ev.timestamp,\n32: 31:                     event_type=ev.event_type.value,\n33: 32:                     delta_cents=delta,\n34: 33:                     running_balance_cents=running,\n35: 34:                     counterparty_id=ev.counterparty_id,\n36: 35:                     correlation_id=ev.correlation_id,\n37: 36:                     memo=str(ev.metadata.get(\"memo\", \"\")),\n38: 37:                 )\n39: 38:             )\n40: 39:         return lines\n41: 40: \n42: 41:     def format_account_statement(self, account_id: str) -> str:\n43: 42:         state = self._projection.rebuild_account(account_id)\n44: 43:         if state is None:\n45: 44:             return f\"[ACCOUNT {account_id}: NOT FOUND]\"\n46: 45: \n47: 46:         audit_lines = self.build_account_lines(account_id)\n48: 47:         out: list[str] = [\n49: 48:             f\"=== ACCOUNT STATEMENT: {account_id} ({state.owner}) ===\",\n50: 49:             f\"Type: {state.account_type.value} | Currency: {state.currency} | Status: {'CLOSED' if state.is_closed else 'OPEN'}\",\n51: 50:             f\"Current Balance: {Money(state.balance_cents, state.currency).formatted()} | Seq: {state.last_sequence} | Events: {state.event_count}\",\n52: 51:             \"-\" * 96,\n53: 52:             f\"{'SEQ':>4} | {'TIMESTAMP':<20} | {'TYPE':<16} | {'DELTA':>14} | {'RUNNING':>14} | COUNTERPARTY / MEMO\",\n54: 53:             \"-\" * 96,\n55: 54:         ]\n56: 55:         for ln in audit_lines:\n57: 56:             delta_s = Money(ln.delta_cents, state.currency).formatted()\n58: 57:             run_s = Money(ln.running_balance_cents, state.currency).formatted()\n59: 58:             note = ln.counterparty_id or \"-\"\n60: 59:             if ln.memo:\n61: 60:                 note = f\"{note} ({ln.memo})\"\n62: 61:             out.append(\n63: 62:                 f\"{ln.sequence:>4} | {ln.timestamp:<20} | {ln.event_type:<16} | {delta_s:>14} | {run_s:>14} | {note}\"\n64: 63:             )\n65: 64:         out.append(\"-\" * 96)\n66: 65:         return \"\\n\".join(out)\n67: 66: \n68: 67:     def format_trial_balance(self, tb: TrialBalance) -> str:\n69: 68:         lines: list[str] = [\n70: 69:             f\"=== TRIAL BALANCE REPORT ({tb.currency}) ===\",\n71: 70:             f\"Balanced: {'YES' if tb.balanced else 'NO'}\",\n72: 71:             f\"Total Account Balances : {Money(tb.total_balance_cents, tb.currency).formatted()}\",\n73: 72:             f\"External Net Inflow    : {Money(tb.external_net_inflow_cents, tb.currency).formatted()}\",\n74: 73:             f\"Transfer Debits Total  : {Money(tb.transfer_debit_total_cents, tb.currency).formatted()}\",\n75: 74:             f\"Transfer Credits Total : {Money(tb.transfer_credit_total_cents, tb.currency).formatted()}\",\n76: 75:             \"-\" * 64,\n77: 76:         ]\n78: 77:         for acct_id, bal in sorted(tb.account_balances.items()):\n79: 78:             lines.append(f\"  {acct_id:<24} {Money(bal, tb.currency).formatted():>18}\")\n80: 79:         lines.append(\"-\" * 64)\n81: 80:         return \"\\n\".join(lines)\n82: 81: \n83: 82:     def format_full_audit_dump(self, currency: str = \"USD\") -> str:\n84: 83:         sections: list[str] = []\n85: 84:         tb = self._projection.trial_balance(currency=currency)\n86: 85:         sections.append(self.format_trial_balance(tb))\n87: 86:         for sid in self._store.stream_ids():\n88: 87:             sections.append(self.format_account_statement(sid))\n89: 88:         return \"\\n\\n\".join(sections)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 0,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6707,
+        "completion_tokens": 158,
+        "total_tokens": 6865,
+        "cached_prompt_tokens": 4864,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 5750,
+      "llm_ms": 5750,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 0,
+      "context_chars": 22670,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 42510,
+          "chars_after": 22670,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_01_event_sourcing_ledger__explore_977b2ba5\\micro_call_9d4a559e42e5a89299f5cad270580426_0e73d07f.txt",
+          "summary_tokens": 0
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_d9c9f5c9912e7d8df4b74e79b6975910",
+          "tool": "read_artifact",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_49769e5df00a75951d49f56386b89f65",
+          "tool": "read_artifact",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_036272b1fef6cb1aa4aee7a9a252f025",
+          "tool": "read_artifact",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 6,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_a102eae2cd70863a35cbb040f181eac8",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 120,
+            "path": "ledger/store.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_324a1c09af1292e14ba400c743a5576d",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 150,
+            "path": "ledger/projection.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_425caba02f657532f1b60f2b450818b1",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 260,
+            "path": "ledger/commands.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_a102eae2cd70863a35cbb040f181eac8",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ledger/store.py (lines 1-101 of 101)\n1: \"\"\"Append-only event store with stream sequencing and idempotency indexing.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import itertools\n6: from typing import Any\n7: \n8: from ledger.models import EventType, LedgerEvent\n9: \n10: \n11: class ConcurrencyError(RuntimeError):\n12:     \"\"\"Raised when optimistic expected_sequence does not match current stream head.\"\"\"\n13: \n14: \n15: class EventStore:\n16:     \"\"\"In-memory append-only event log partitioned by stream_id.\"\"\"\n17: \n18:     def __init__(self) -> None:\n19:         self._streams: dict[str, list[LedgerEvent]] = {}\n20:         self._global_log: list[LedgerEvent] = []\n21:         self._idempotency_index: dict[str, LedgerEvent] = {}\n22:         self._id_counter = itertools.count(1)\n23: \n24:     def stream_ids(self) -> list[str]:\n25:         return sorted(self._streams.keys())\n26: \n27:     def current_sequence(self, stream_id: str) -> int:\n28:         events = self._streams.get(stream_id)\n29:         if not events:\n30:             return 0\n31:         return events[-1].sequence\n32: \n33:     def lookup_idempotency(self, key: str) -> LedgerEvent | None:\n34:         return self._idempotency_index.get(key)\n35: \n36:     def append(\n37:         self,\n38:         stream_id: str,\n39:         event_type: EventType,\n40:         *,\n41:         amount_cents: int = 0,\n42:         currency: str = \"USD\",\n43:         timestamp: str = \"2026-01-01T00:00:00Z\",\n44:         idempotency_key: str | None = None,\n45:         correlation_id: str | None = None,\n46:         counterparty_id: str | None = None,\n47:         metadata: dict[str, Any] | None = None,\n48:         expected_sequence: int | None = None,\n49:     ) -> tuple[LedgerEvent, bool]:\n50:         \"\"\"Append an event or return an already-recorded event for the same idempotency_key.\n51: \n52:         Returns `(event, is_duplicate)`.\n53:         \"\"\"\n54:         if idempotency_key is not None and idempotency_key in self._idempotency_index:\n55:             return self._idempotency_index[idempotency_key], True\n56: \n57:         stream = self._streams.setdefault(stream_id, [])\n58:         cur_seq = stream[-1].sequence if stream else 0\n59:         if expected_sequence is not None and cur_seq != expected_sequence:\n60:             raise ConcurrencyError(\n61:                 f\"Stream {stream_id} expected sequence {expected_sequence}, actual {cur_seq}\"\n62:             )\n63: \n64:         next_seq = cur_seq + 1\n65:         event = LedgerEvent(\n66:             event_id=f\"evt-{next(self._id_counter):07d}\",\n67:             stream_id=stream_id,\n68:             sequence=next_seq,\n69:             event_type=event_type,\n70:             amount_cents=amount_cents,\n71:             currency=currency,\n72:             timestamp=timestamp,\n73:             idempotency_key=idempotency_key,\n74:             correlation_id=correlation_id,\n75:             counterparty_id=counterparty_id,\n76:             metadata=dict(metadata or {}),\n77:         )\n78:         stream.append(event)\n79:         self._global_log.append(event)\n80:         if idempotency_key is not None:\n81:             self._idempotency_index[idempotency_key] = event\n82:         return event, False\n83: \n84:     def load_stream(self, stream_id: str) -> list[LedgerEvent]:\n85:         return list(self._streams.get(stream_id, []))\n86: \n87:     def events_after(self, stream_id: str, after_sequence: int) -> list[LedgerEvent]:\n88:         \"\"\"Return events for a stream following `after_sequence`.\"\"\"\n89:         stream = self._streams.get(stream_id, [])\n90:         tail = [ev for ev in stream if ev.sequence >= after_sequence]\n91:         tail.sort(key=lambda ev: (ev.timestamp, ev.sequence))\n92:         return tail\n93: \n94:     def all_events(self) -> list[LedgerEvent]:\n95:         return list(self._global_log)\n96: \n97:     def events_by_correlation(self, correlation_id: str) -> list[LedgerEvent]:\n98:         return [ev for ev in self._global_log if ev.correlation_id == correlation_id]\n99: \n100:     def total_event_count(self) -> int:\n101:         return len(self._global_log)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 484,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_324a1c09af1292e14ba400c743a5576d",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ledger/projection.py (lines 1-136 of 136)\n1: \"\"\"Read-side state projections and trial-balance computations.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from ledger.models import AccountState, AccountType, EventType, LedgerEvent, TrialBalance\n6: from ledger.snapshots import SnapshotStore\n7: from ledger.store import EventStore\n8: \n9: \n10: class LedgerProjection:\n11:     \"\"\"Reconstructs account states and aggregate balances from events and snapshots.\"\"\"\n12: \n13:     def __init__(self, store: EventStore, snapshots: SnapshotStore) -> None:\n14:         self._store = store\n15:         self._snapshots = snapshots\n16: \n17:     @staticmethod\n18:     def apply_event(state: AccountState | None, event: LedgerEvent) -> AccountState:\n19:         if event.event_type == EventType.ACCOUNT_OPENED:\n20:             owner = str(event.metadata.get(\"owner\", \"unknown\"))\n21:             raw_type = str(event.metadata.get(\"account_type\", AccountType.ASSET.value))\n22:             allow_overdraft = bool(event.metadata.get(\"allow_overdraft\", False))\n23:             acct = AccountState(\n24:                 account_id=event.stream_id,\n25:                 owner=owner,\n26:                 account_type=AccountType(raw_type),\n27:                 currency=event.currency,\n28:                 balance_cents=event.amount_cents,\n29:                 last_sequence=event.sequence,\n30:                 is_closed=False,\n31:                 allow_overdraft=allow_overdraft,\n32:                 event_count=1,\n33:                 total_credits_cents=event.amount_cents if event.amount_cents > 0 else 0,\n34:                 total_debits_cents=0,\n35:             )\n36:             return acct\n37: \n38:         if state is None:\n39:             raise ValueError(\n40:                 f\"Cannot apply {event.event_type.value} to uninitialized stream {event.stream_id}\"\n41:             )\n42: \n43:         next_state = state.clone()\n44:         delta = event.signed_delta()\n45:         next_state.balance_cents += delta\n46:         next_state.last_sequence = event.sequence\n47:         next_state.event_count += 1\n48:         if delta > 0:\n49:             next_state.total_credits_cents += delta\n50:         elif delta < 0:\n51:             next_state.total_debits_cents += abs(delta)\n52: \n53:         if event.event_type == EventType.ACCOUNT_CLOSED:\n54:             next_state.is_closed = True\n55:         return next_state\n56: \n57:     def rebuild_account(self, account_id: str, *, use_snapshot: bool = True) -> AccountState | None:\n58:         \"\"\"Rebuild an account's current state from the latest snapshot plus tail events.\"\"\"\n59:         state: AccountState | None = None\n60:         after_seq = 0\n61: \n62:         if use_snapshot:\n63:             snap = self._snapshots.latest(account_id)\n64:             if snap is not None:\n65:                 state = snap.state.clone()\n66:                 after_seq = snap.last_sequence\n67: \n68:         if state is None:\n69:             events = self._store.load_stream(account_id)\n70:         else:\n71:             events = self._store.events_after(account_id, after_seq)\n72: \n73:         ordered = sorted(events, key=lambda ev: ev.timestamp)\n74:         for ev in ordered:\n75:             state = self.apply_event(state, ev)\n76:         return state\n77: \n78:     def rebuild_as_of(self, account_id: str, target_sequence: int) -> AccountState | None:\n79:         \"\"\"Rebuild an account strictly up to `target_sequence`.\"\"\"\n80:         snap = self._snapshots.at_or_before(account_id, target_sequence)\n81:         state: AccountState | None = snap.state.clone() if snap is not None else None\n82:         start_seq = snap.last_sequence if snap is not None else 0\n83: \n84:         events = [\n85:             ev\n86:             for ev in self._store.load_stream(account_id)\n87:             if start_seq < ev.sequence <= target_sequence\n88:         ]\n89:         events.sort(key=lambda ev: ev.sequence)\n90:         for ev in events:\n91:             state = self.apply_event(state, ev)\n92:         return state\n93: \n94:     def all_accounts(self, *, use_snapshot: bool = True) -> dict[str, AccountState]:\n95:         result: dict[str, AccountState] = {}\n96:         for sid in self._store.stream_ids():\n97:             st = self.rebuild_account(sid, use_snapshot=use_snapshot)\n98:             if st is not None:\n99:                 result[sid] = st\n100:         return result\n101: \n102:     def trial_balance(self, currency: str = \"USD\", *, use_snapshot: bool = True) -> TrialBalance:\n103:         accounts = self.all_accounts(use_snapshot=use_snapshot)\n104:         balances: dict[str, int] = {}\n105:         for acct_id, st in sorted(accounts.items()):\n106:             if st.currency == currency:\n107:                 balances[acct_id] = st.balance_cents\n108: \n109:         transfer_debits = 0\n110:         transfer_credits = 0\n111:         external_inflow = 0\n112:         for ev in self._store.all_events():\n113:             if ev.currency != currency:\n114:                 continue\n115:             if ev.event_type == EventType.ACCOUNT_OPENED:\n116:                 external_inflow += ev.amount_cents\n117:             elif ev.event_type == EventType.DEPOSITED:\n118:                 external_inflow += ev.amount_cents\n119:             elif ev.event_type in (EventType.WITHDRAWN, EventType.FEE_ASSESSED):\n120:                 external_inflow -= ev.amount_cents\n121:             elif ev.event_type == EventType.TRANSFER_DEBIT:\n122:                 transfer_debits += ev.amount_cents\n123:             elif ev.event_type == EventType.TRANSFER_CREDIT:\n124:                 transfer_credits += ev.amount_cents\n125: \n126:         total_bal = sum(balances.values())\n127:         balanced = (transfer_debits == transfer_credits) and (total_bal == external_inflow)\n128:         return TrialBalance(\n129:             currency=currency,\n130:             account_balances=balances,\n131:             total_balance_cents=total_bal,\n132:             transfer_debit_total_cents=transfer_debits,\n133:             transfer_credit_total_cents=transfer_credits,\n134:             external_net_inflow_cents=external_inflow,\n135:             balanced=balanced,\n136:         )",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 468,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_425caba02f657532f1b60f2b450818b1",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ledger/commands.py (lines 1-248 of 248)\n1: \"\"\"Write-side CQRS command handlers with validation and idempotency.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from ledger.models import AccountState, AccountType, EventType, LedgerEvent\n6: from ledger.projection import LedgerProjection\n7: from ledger.store import EventStore\n8: \n9: \n10: class LedgerError(Exception):\n11:     \"\"\"Base error for domain validation failures.\"\"\"\n12: \n13: \n14: class AccountExistsError(LedgerError):\n15:     \"\"\"Raised when opening an account ID that already exists.\"\"\"\n16: \n17: \n18: class AccountNotFoundError(LedgerError):\n19:     \"\"\"Raised when targeting a non-existent account.\"\"\"\n20: \n21: \n22: class AccountClosedError(LedgerError):\n23:     \"\"\"Raised when mutating a closed account.\"\"\"\n24: \n25: \n26: class InsufficientFundsError(LedgerError):\n27:     \"\"\"Raised when debiting an account past its allowed floor.\"\"\"\n28: \n29: \n30: class CurrencyMismatchError(LedgerError):\n31:     \"\"\"Raised when an operation uses a different currency than the account.\"\"\"\n32: \n33: \n34: class CommandHandler:\n35:     \"\"\"Validates write commands against projections and appends events.\"\"\"\n36: \n37:     def __init__(self, store: EventStore, projection: LedgerProjection) -> None:\n38:         self._store = store\n39:         self._projection = projection\n40: \n41:     def _require_open_account(self, account_id: str) -> AccountState:\n42:         state = self._projection.rebuild_account(account_id)\n43:         if state is None:\n44:             raise AccountNotFoundError(f\"Account not found: {account_id}\")\n45:         if state.is_closed:\n46:             raise AccountClosedError(f\"Account is closed: {account_id}\")\n47:         return state\n48: \n49:     def open_account(\n50:         self,\n51:         account_id: str,\n52:         owner: str,\n53:         *,\n54:         account_type: AccountType = AccountType.ASSET,\n55:         currency: str = \"USD\",\n56:         initial_cents: int = 0,\n57:         allow_overdraft: bool = False,\n58:         timestamp: str = \"2026-01-01T00:00:00Z\",\n59:         idempotency_key: str | None = None,\n60:     ) -> LedgerEvent:\n61:         if idempotency_key is not None:\n62:             existing = self._store.lookup_idempotency(idempotency_key)\n63:             if existing is not None:\n64:                 return existing\n65:         if initial_cents < 0 and not allow_overdraft:\n66:             raise ValueError(\"Initial balance cannot be negative without overdraft enabled\")\n67:         if self._projection.rebuild_account(account_id) is not None:\n68:             raise AccountExistsError(f\"Account already exists: {account_id}\")\n69: \n70:         ev, _ = self._store.append(\n71:             account_id,\n72:             EventType.ACCOUNT_OPENED,\n73:             amount_cents=initial_cents,\n74:             currency=currency,\n75:             timestamp=timestamp,\n76:             idempotency_key=idempotency_key,\n77:             metadata={\n78:                 \"owner\": owner,\n79:                 \"account_type\": account_type.value,\n80:                 \"allow_overdraft\": allow_overdraft,\n81:             },\n82:         )\n83:         return ev\n84: \n85:     def deposit(\n86:         self,\n87:         account_id: str,\n88:         amount_cents: int,\n89:         *,\n90:         currency: str = \"USD\",\n91:         timestamp: str = \"2026-01-01T00:00:00Z\",\n92:         idempotency_key: str | None = None,\n93:         memo: str = \"\",\n94:     ) -> LedgerEvent:\n95:         if amount_cents <= 0:\n96:             raise ValueError(\"Deposit amount must be positive\")\n97:         acct = self._require_open_account(account_id)\n98:         if acct.currency != currency:\n99:             raise CurrencyMismatchError(f\"{account_id} expects {acct.currency}, got {currency}\")\n100:         ev, _ = self._store.append(\n101:             account_id,\n102:             EventType.DEPOSITED,\n103:             amount_cents=amount_cents,\n104:             currency=currency,\n105:             timestamp=timestamp,\n106:             idempotency_key=idempotency_key,\n107:             metadata={\"memo\": memo},\n108:         )\n109:         return ev\n110: \n111:     def withdraw(\n112:         self,\n113:         account_id: str,\n114:         amount_cents: int,\n115:         *,\n116:         currency: str = \"USD\",\n117:         timestamp: str = \"2026-01-01T00:00:00Z\",\n118:         idempotency_key: str | None = None,\n119:         memo: str = \"\",\n120:     ) -> LedgerEvent:\n121:         if amount_cents <= 0:\n122:             raise ValueError(\"Withdrawal amount must be positive\")\n123:         acct = self._require_open_account(account_id)\n124:         if acct.currency != currency:\n125:             raise CurrencyMismatchError(f\"{account_id} expects {acct.currency}, got {currency}\")\n126:         if not acct.allow_overdraft and acct.balance_cents < amount_cents:\n127:             raise InsufficientFundsError(\n128:                 f\"Account {account_id} has {acct.balance_cents} cents, cannot withdraw {amount_cents}\"\n129:             )\n130:         ev, _ = self._store.append(\n131:             account_id,\n132:             EventType.WITHDRAWN,\n133:             amount_cents=amount_cents,\n134:             currency=currency,\n135:             timestamp=timestamp,\n136:             idempotency_key=idempotency_key,\n137:             metadata={\"memo\": memo},\n138:         )\n139:         return ev\n140: \n141:     def transfer(\n142:         self,\n143:         source_id: str,\n144:         target_id: str,\n145:         amount_cents: int,\n146:         *,\n147:         currency: str = \"USD\",\n148:         timestamp: str = \"2026-01-01T00:00:00Z\",\n149:         idempotency_key: str | None = None,\n150:         correlation_id: str | None = None,\n151:         memo: str = \"\",\n152:     ) -> tuple[LedgerEvent, LedgerEvent]:\n153:         if source_id == target_id:\n154:             raise ValueError(\"Cannot transfer between identical accounts\")\n155:         if amount_cents <= 0:\n156:             raise ValueError(\"Transfer amount must be positive\")\n157: \n158:         src = self._require_open_account(source_id)\n159:         dst = self._require_open_account(target_id)\n160:         if src.currency != currency or dst.currency != currency:\n161:             raise CurrencyMismatchError(\n162:                 f\"Currency mismatch for transfer {source_id} ({src.currency}) -> {target_id} ({dst.currency})\"\n163:             )\n164:         if not src.allow_overdraft and src.balance_cents < amount_cents:\n165:             raise InsufficientFundsError(\n166:                 f\"Account {source_id} balance {src.balance_cents} < transfer {amount_cents}\"\n167:             )\n168: \n169:         corr = correlation_id or idempotency_key or f\"xfer-{source_id}-{target_id}\"\n170:         debit_ev, _ = self._store.append(\n171:             source_id,\n172:             EventType.TRANSFER_DEBIT,\n173:             amount_cents=amount_cents,\n174:             currency=currency,\n175:             timestamp=timestamp,\n176:             idempotency_key=idempotency_key,\n177:             correlation_id=corr,\n178:             counterparty_id=target_id,\n179:             metadata={\"memo\": memo, \"leg\": \"debit\"},\n180:         )\n181:         credit_ev, _ = self._store.append(\n182:             target_id,\n183:             EventType.TRANSFER_CREDIT,\n184:             amount_cents=amount_cents,\n185:             currency=currency,\n186:             timestamp=timestamp,\n187:             idempotency_key=idempotency_key,\n188:             correlation_id=corr,\n189:             counterparty_id=source_id,\n190:             metadata={\"memo\": memo, \"leg\": \"credit\"},\n191:         )\n192:         return debit_ev, credit_ev\n193: \n194:     def assess_fee(\n195:         self,\n196:         account_id: str,\n197:         amount_cents: int,\n198:         *,\n199:         currency: str = \"USD\",\n200:         timestamp: str = \"2026-01-01T00:00:00Z\",\n201:         idempotency_key: str | None = None,\n202:         reason: str = \"maintenance\",\n203:     ) -> LedgerEvent:\n204:         if amount_cents <= 0:\n205:             raise ValueError(\"Fee amount must be positive\")\n206:         if idempotency_key is not None:\n207:             existing = self._store.lookup_idempotency(idempotency_key)\n208:             if existing is not None:\n209:                 return existing\n210:         acct = self._require_open_account(account_id)\n211:         if acct.currency != currency:\n212:             raise CurrencyMismatchError(f\"{account_id} expects {acct.currency}, got {currency}\")\n213:         ev, _ = self._store.append(\n214:             account_id,\n215:             EventType.FEE_ASSESSED,\n216:             amount_cents=amount_cents,\n217:             currency=currency,\n218:             timestamp=timestamp,\n219:             idempotency_key=idempotency_key,\n220:             metadata={\"memo\": reason},\n221:         )\n222:         return ev\n223: \n224:     def close_account(\n225:         self,\n226:         account_id: str,\n227:         *,\n228:         timestamp: str = \"2026-01-01T00:00:00Z\",\n229:         idempotency_key: str | None = None,\n230:     ) -> LedgerEvent:\n231:         if idempotency_key is not None:\n232:             existing = self._store.lookup_idempotency(idempotency_key)\n233:             if existing is not None:\n234:                 return existing\n235:         acct = self._require_open_account(account_id)\n236:         if acct.balance_cents != 0:\n237:             raise LedgerError(\n238:                 f\"Cannot close account {account_id} with non-zero balance {acct.balance_cents}\"\n239:             )\n240:         ev, _ = self._store.append(\n241:             account_id,\n242:             EventType.ACCOUNT_CLOSED,\n243:             amount_cents=0,\n244:             currency=acct.currency,\n245:             timestamp=timestamp,\n246:             idempotency_key=idempotency_key,\n247:         )\n248:         return ev",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 500,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 11908,
+        "completion_tokens": 63,
+        "total_tokens": 11971,
+        "cached_prompt_tokens": 5120,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 16717,
+      "llm_ms": 4015,
+      "tool_exec_ms": 514,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 938,
+      "context_chars": 41373,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 46048,
+          "chars_after": 42677,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_01_event_sourcing_ledger__explore_977b2ba5\\micro_call_d38dbf738ca1d020d0336b426aeca565_66aa7fbe.txt",
+          "summary_tokens": 0
+        },
+        {
+          "level": "L3_summary",
+          "chars_before": 42677,
+          "chars_after": 41373,
+          "artifact_path": "D:\\tracecode\\data\\transcripts\\lh_01_event_sourcing_ledger__explore_977b2ba5_step6_b86fd4.jsonl",
+          "summary_tokens": 5656
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_a102eae2cd70863a35cbb040f181eac8",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_324a1c09af1292e14ba400c743a5576d",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_425caba02f657532f1b60f2b450818b1",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 7,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_992adc358a6fdfe9e3b3606fe5cb4929",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    def events_after(self, stream_id: str, after_sequence: int) -> list[LedgerEvent]:\n        \"\"\"Return events for a stream strictly following `after_sequence`.\"\"\"\n        stream = self._streams.get(stream_id, [])\n        tail = [ev for ev in stream if ev.sequence > after_sequence]\n        tail.sort(key=lambda ev: ev.sequence)\n        return tail\n",
+            "old_text": "    def events_after(self, stream_id: str, after_sequence: int) -> list[LedgerEvent]:\n        \"\"\"Return events for a stream following `after_sequence`.\"\"\"\n        stream = self._streams.get(stream_id, [])\n        tail = [ev for ev in stream if ev.sequence >= after_sequence]\n        tail.sort(key=lambda ev: (ev.timestamp, ev.sequence))\n        return tail\n",
+            "path": "ledger/store.py"
+          }
+        },
+        {
+          "id": "call_dd0b976a781d521bfe2b0d2617adddca",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        ordered = sorted(events, key=lambda ev: ev.sequence)\n        for ev in ordered:\n            state = self.apply_event(state, ev)\n",
+            "old_text": "        ordered = sorted(events, key=lambda ev: ev.timestamp)\n        for ev in ordered:\n            state = self.apply_event(state, ev)\n",
+            "path": "ledger/projection.py"
+          }
+        },
+        {
+          "id": "call_b2aff24c59b73c59ab4cf591204b10d8",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    ) -> LedgerEvent:\n        if idempotency_key is not None:\n            existing = self._store.lookup_idempotency(idempotency_key)\n            if existing is not None:\n                return existing\n        if amount_cents <= 0:\n            raise ValueError(\"Deposit amount must be positive\")\n        acct = self._require_open_account(account_id)\n",
+            "old_text": "    ) -> LedgerEvent:\n        if amount_cents <= 0:\n            raise ValueError(\"Deposit amount must be positive\")\n        acct = self._require_open_account(account_id)\n",
+            "path": "ledger/commands.py"
+          }
+        },
+        {
+          "id": "call_bb8f2f1fd8dd6037aa2b9eb1d36bacdc",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    ) -> LedgerEvent:\n        if idempotency_key is not None:\n            existing = self._store.lookup_idempotency(idempotency_key)\n            if existing is not None:\n                return existing\n        if amount_cents <= 0:\n            raise ValueError(\"Withdrawal amount must be positive\")\n        acct = self._require_open_account(account_id)\n",
+            "old_text": "    ) -> LedgerEvent:\n        if amount_cents <= 0:\n            raise ValueError(\"Withdrawal amount must be positive\")\n        acct = self._require_open_account(account_id)\n",
+            "path": "ledger/commands.py"
+          }
+        },
+        {
+          "id": "call_6d1188c1f0b30ec46bcdcaf2f6373a80",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    ) -> tuple[LedgerEvent, LedgerEvent]:\n        debit_key = f\"{idempotency_key}:debit\" if idempotency_key is not None else None\n        credit_key = f\"{idempotency_key}:credit\" if idempotency_key is not None else None\n        if idempotency_key is not None:\n            existing_debit = self._store.lookup_idempotency(debit_key)\n            existing_credit = self._store.lookup_idempotency(credit_key)\n            if existing_debit is not None and existing_credit is not None:\n                return existing_debit, existing_credit\n\n        if source_id == target_id:\n            raise ValueError(\"Cannot transfer between identical accounts\")\n        if amount_cents <= 0:\n            raise ValueError(\"Transfer amount must be positive\")\n\n        src = self._require_open_account(source_id)\n        dst = self._require_open_account(target_id)\n        if src.currency != currency or dst.currency != currency:\n            raise CurrencyMismatchError(\n                f\"Currency mismatch for transfer {source_id} ({src.currency}) -> {target_id} ({dst.currency})\"\n            )\n        if not src.allow_overdraft and src.balance_cents < amount_cents:\n            raise InsufficientFundsError(\n                f\"Account {source_id} balance {src.balance_cents} < transfer {amount_cents}\"\n            )\n\n        corr = correlation_id or idempotency_key or f\"xfer-{source_id}-{target_id}\"\n        debit_ev, _ = self._store.append(\n            source_id,\n            EventType.TRANSFER_DEBIT,\n            amount_cents=amount_cents,\n            currency=currency,\n            timestamp=timestamp,\n            idempotency_key=debit_key,\n            correlation_id=corr,\n            counterparty_id=target_id,\n            metadata={\"memo\": memo, \"leg\": \"debit\"},\n        )\n        credit_ev, _ = self._store.append(\n            target_id,\n            EventType.TRANSFER_CREDIT,\n            amount_cents=amount_cents,\n            currency=currency,\n            timestamp=timestamp,\n            idempotency_key=credit_key,\n            correlation_id=corr,\n            counterparty_id=source_id,\n            metadata={\"memo\": memo, \"leg\": \"credit\"},\n        )\n        return debit_ev, credit_ev\n",
+            "old_text": "    ) -> tuple[LedgerEvent, LedgerEvent]:\n        if source_id == target_id:\n            raise ValueError(\"Cannot transfer between identical accounts\")\n        if amount_cents <= 0:\n            raise ValueError(\"Transfer amount must be positive\")\n\n        src = self._require_open_account(source_id)\n        dst = self._require_open_account(target_id)\n        if src.currency != currency or dst.currency != currency:\n            raise CurrencyMismatchError(\n                f\"Currency mismatch for transfer {source_id} ({src.currency}) -> {target_id} ({dst.currency})\"\n            )\n        if not src.allow_overdraft and src.balance_cents < amount_cents:\n            raise InsufficientFundsError(\n                f\"Account {source_id} balance {src.balance_cents} < transfer {amount_cents}\"\n            )\n\n        corr = correlation_id or idempotency_key or f\"xfer-{source_id}-{target_id}\"\n        debit_ev, _ = self._store.append(\n            source_id,\n            EventType.TRANSFER_DEBIT,\n            amount_cents=amount_cents,\n            currency=currency,\n            timestamp=timestamp,\n            idempotency_key=idempotency_key,\n            correlation_id=corr,\n            counterparty_id=target_id,\n            metadata={\"memo\": memo, \"leg\": \"debit\"},\n        )\n        credit_ev, _ = self._store.append(\n            target_id,\n            EventType.TRANSFER_CREDIT,\n            amount_cents=amount_cents,\n            currency=currency,\n            timestamp=timestamp,\n            idempotency_key=idempotency_key,\n            correlation_id=corr,\n            counterparty_id=source_id,\n            metadata={\"memo\": memo, \"leg\": \"credit\"},\n        )\n        return debit_ev, credit_ev\n",
+            "path": "ledger/commands.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_992adc358a6fdfe9e3b3606fe5cb4929",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ledger/store.py at line 87 (6 -> 6 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 812,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_dd0b976a781d521bfe2b0d2617adddca",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ledger/projection.py at line 73 (3 -> 3 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 812,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_b2aff24c59b73c59ab4cf591204b10d8",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ledger/commands.py at line 94 (4 -> 8 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 781,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_bb8f2f1fd8dd6037aa2b9eb1d36bacdc",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ledger/commands.py at line 124 (4 -> 8 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 812,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_6d1188c1f0b30ec46bcdcaf2f6373a80",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ledger/commands.py at line 160 (41 -> 49 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 766,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 15091,
+        "completion_tokens": 1621,
+        "total_tokens": 16712,
+        "cached_prompt_tokens": 8832,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 38563,
+      "llm_ms": 13514,
+      "tool_exec_ms": 3983,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 55753,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 62014,
+          "chars_after": 57651,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_01_event_sourcing_ledger__explore_977b2ba5\\micro_call_9489b85f9e7d722de5c56486c53ed193_9bb2ac04.txt",
+          "summary_tokens": 0
+        },
+        {
+          "level": "L3_summary",
+          "chars_before": 57651,
+          "chars_after": 55753,
+          "artifact_path": "D:\\tracecode\\data\\transcripts\\lh_01_event_sourcing_ledger__explore_977b2ba5_step7_a1b28b.jsonl",
+          "summary_tokens": 4163
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_992adc358a6fdfe9e3b3606fe5cb4929",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_dd0b976a781d521bfe2b0d2617adddca",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_b2aff24c59b73c59ab4cf591204b10d8",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_bb8f2f1fd8dd6037aa2b9eb1d36bacdc",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_6d1188c1f0b30ec46bcdcaf2f6373a80",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 8,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_aca06f1fbf0bb708380d2da44b71501b",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 105,
+            "path": "ledger/store.py",
+            "start_line": 70
+          }
+        },
+        {
+          "id": "call_c18a27f3f8d34df3fbe951f7f2c1a6d8",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 90,
+            "path": "ledger/projection.py",
+            "start_line": 55
+          }
+        },
+        {
+          "id": "call_fcc6b87c32668d2ba77dca02abd005a1",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 225,
+            "path": "ledger/commands.py",
+            "start_line": 80
+          }
+        },
+        {
+          "id": "call_8fa09a7e834bc19b29435facbb62e222",
+          "name": "run_tests",
+          "arguments": {
+            "target": "tests/test_ledger.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_aca06f1fbf0bb708380d2da44b71501b",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ledger/store.py (lines 70-101 of 101)\n70:             amount_cents=amount_cents,\n71:             currency=currency,\n72:             timestamp=timestamp,\n73:             idempotency_key=idempotency_key,\n74:             correlation_id=correlation_id,\n75:             counterparty_id=counterparty_id,\n76:             metadata=dict(metadata or {}),\n77:         )\n78:         stream.append(event)\n79:         self._global_log.append(event)\n80:         if idempotency_key is not None:\n81:             self._idempotency_index[idempotency_key] = event\n82:         return event, False\n83: \n84:     def load_stream(self, stream_id: str) -> list[LedgerEvent]:\n85:         return list(self._streams.get(stream_id, []))\n86: \n87:     def events_after(self, stream_id: str, after_sequence: int) -> list[LedgerEvent]:\n88:         \"\"\"Return events for a stream strictly following `after_sequence`.\"\"\"\n89:         stream = self._streams.get(stream_id, [])\n90:         tail = [ev for ev in stream if ev.sequence > after_sequence]\n91:         tail.sort(key=lambda ev: ev.sequence)\n92:         return tail\n93: \n94:     def all_events(self) -> list[LedgerEvent]:\n95:         return list(self._global_log)\n96: \n97:     def events_by_correlation(self, correlation_id: str) -> list[LedgerEvent]:\n98:         return [ev for ev in self._global_log if ev.correlation_id == correlation_id]\n99: \n100:     def total_event_count(self) -> int:\n101:         return len(self._global_log)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 500,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_c18a27f3f8d34df3fbe951f7f2c1a6d8",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ledger/projection.py (lines 55-90 of 136)\n55:         return next_state\n56: \n57:     def rebuild_account(self, account_id: str, *, use_snapshot: bool = True) -> AccountState | None:\n58:         \"\"\"Rebuild an account's current state from the latest snapshot plus tail events.\"\"\"\n59:         state: AccountState | None = None\n60:         after_seq = 0\n61: \n62:         if use_snapshot:\n63:             snap = self._snapshots.latest(account_id)\n64:             if snap is not None:\n65:                 state = snap.state.clone()\n66:                 after_seq = snap.last_sequence\n67: \n68:         if state is None:\n69:             events = self._store.load_stream(account_id)\n70:         else:\n71:             events = self._store.events_after(account_id, after_seq)\n72: \n73:         ordered = sorted(events, key=lambda ev: ev.sequence)\n74:         for ev in ordered:\n75:             state = self.apply_event(state, ev)\n76:         return state\n77: \n78:     def rebuild_as_of(self, account_id: str, target_sequence: int) -> AccountState | None:\n79:         \"\"\"Rebuild an account strictly up to `target_sequence`.\"\"\"\n80:         snap = self._snapshots.at_or_before(account_id, target_sequence)\n81:         state: AccountState | None = snap.state.clone() if snap is not None else None\n82:         start_seq = snap.last_sequence if snap is not None else 0\n83: \n84:         events = [\n85:             ev\n86:             for ev in self._store.load_stream(account_id)\n87:             if start_seq < ev.sequence <= target_sequence\n88:         ]\n89:         events.sort(key=lambda ev: ev.sequence)\n90:         for ev in events:",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 514,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_fcc6b87c32668d2ba77dca02abd005a1",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ledger/commands.py (lines 80-225 of 264)\n80:                 \"allow_overdraft\": allow_overdraft,\n81:             },\n82:         )\n83:         return ev\n84: \n85:     def deposit(\n86:         self,\n87:         account_id: str,\n88:         amount_cents: int,\n89:         *,\n90:         currency: str = \"USD\",\n91:         timestamp: str = \"2026-01-01T00:00:00Z\",\n92:         idempotency_key: str | None = None,\n93:         memo: str = \"\",\n94:     ) -> LedgerEvent:\n95:         if idempotency_key is not None:\n96:             existing = self._store.lookup_idempotency(idempotency_key)\n97:             if existing is not None:\n98:                 return existing\n99:         if amount_cents <= 0:\n100:             raise ValueError(\"Deposit amount must be positive\")\n101:         acct = self._require_open_account(account_id)\n102:         if acct.currency != currency:\n103:             raise CurrencyMismatchError(f\"{account_id} expects {acct.currency}, got {currency}\")\n104:         ev, _ = self._store.append(\n105:             account_id,\n106:             EventType.DEPOSITED,\n107:             amount_cents=amount_cents,\n108:             currency=currency,\n109:             timestamp=timestamp,\n110:             idempotency_key=idempotency_key,\n111:             metadata={\"memo\": memo},\n112:         )\n113:         return ev\n114: \n115:     def withdraw(\n116:         self,\n117:         account_id: str,\n118:         amount_cents: int,\n119:         *,\n120:         currency: str = \"USD\",\n121:         timestamp: str = \"2026-01-01T00:00:00Z\",\n122:         idempotency_key: str | None = None,\n123:         memo: str = \"\",\n124:     ) -> LedgerEvent:\n125:         if idempotency_key is not None:\n126:             existing = self._store.lookup_idempotency(idempotency_key)\n127:             if existing is not None:\n128:                 return existing\n129:         if amount_cents <= 0:\n130:             raise ValueError(\"Withdrawal amount must be positive\")\n131:         acct = self._require_open_account(account_id)\n132:         if acct.currency != currency:\n133:             raise CurrencyMismatchError(f\"{account_id} expects {acct.currency}, got {currency}\")\n134:         if not acct.allow_overdraft and acct.balance_cents < amount_cents:\n135:             raise InsufficientFundsError(\n136:                 f\"Account {account_id} has {acct.balance_cents} cents, cannot withdraw {amount_cents}\"\n137:             )\n138:         ev, _ = self._store.append(\n139:             account_id,\n140:             EventType.WITHDRAWN,\n141:             amount_cents=amount_cents,\n142:             currency=currency,\n143:             timestamp=timestamp,\n144:             idempotency_key=idempotency_key,\n145:             metadata={\"memo\": memo},\n146:         )\n147:         return ev\n148: \n149:     def transfer(\n150:         self,\n151:         source_id: str,\n152:         target_id: str,\n153:         amount_cents: int,\n154:         *,\n155:         currency: str = \"USD\",\n156:         timestamp: str = \"2026-01-01T00:00:00Z\",\n157:         idempotency_key: str | None = None,\n158:         correlation_id: str | None = None,\n159:         memo: str = \"\",\n160:     ) -> tuple[LedgerEvent, LedgerEvent]:\n161:         debit_key = f\"{idempotency_key}:debit\" if idempotency_key is not None else None\n162:         credit_key = f\"{idempotency_key}:credit\" if idempotency_key is not None else None\n163:         if idempotency_key is not None:\n164:             existing_debit = self._store.lookup_idempotency(debit_key)\n165:             existing_credit = self._store.lookup_idempotency(credit_key)\n166:             if existing_debit is not None and existing_credit is not None:\n167:                 return existing_debit, existing_credit\n168: \n169:         if source_id == target_id:\n170:             raise ValueError(\"Cannot transfer between identical accounts\")\n171:         if amount_cents <= 0:\n172:             raise ValueError(\"Transfer amount must be positive\")\n173: \n174:         src = self._require_open_account(source_id)\n175:         dst = self._require_open_account(target_id)\n176:         if src.currency != currency or dst.currency != currency:\n177:             raise CurrencyMismatchError(\n178:                 f\"Currency mismatch for transfer {source_id} ({src.currency}) -> {target_id} ({dst.currency})\"\n179:             )\n180:         if not src.allow_overdraft and src.balance_cents < amount_cents:\n181:             raise InsufficientFundsError(\n182:                 f\"Account {source_id} balance {src.balance_cents} < transfer {amount_cents}\"\n183:             )\n184: \n185:         corr = correlation_id or idempotency_key or f\"xfer-{source_id}-{target_id}\"\n186:         debit_ev, _ = self._store.append(\n187:             source_id,\n188:             EventType.TRANSFER_DEBIT,\n189:             amount_cents=amount_cents,\n190:             currency=currency,\n191:             timestamp=timestamp,\n192:             idempotency_key=debit_key,\n193:             correlation_id=corr,\n194:             counterparty_id=target_id,\n195:             metadata={\"memo\": memo, \"leg\": \"debit\"},\n196:         )\n197:         credit_ev, _ = self._store.append(\n198:             target_id,\n199:             EventType.TRANSFER_CREDIT,\n200:             amount_cents=amount_cents,\n201:             currency=currency,\n202:             timestamp=timestamp,\n203:             idempotency_key=credit_key,\n204:             correlation_id=corr,\n205:             counterparty_id=source_id,\n206:             metadata={\"memo\": memo, \"leg\": \"credit\"},\n207:         )\n208:         return debit_ev, credit_ev\n209: \n210:     def assess_fee(\n211:         self,\n212:         account_id: str,\n213:         amount_cents: int,\n214:         *,\n215:         currency: str = \"USD\",\n216:         timestamp: str = \"2026-01-01T00:00:00Z\",\n217:         idempotency_key: str | None = None,\n218:         reason: str = \"maintenance\",\n219:     ) -> LedgerEvent:\n220:         if amount_cents <= 0:\n221:             raise ValueError(\"Fee amount must be positive\")\n222:         if idempotency_key is not None:\n223:             existing = self._store.lookup_idempotency(idempotency_key)\n224:             if existing is not None:\n225:                 return existing",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 531,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_8fa09a7e834bc19b29435facbb62e222",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 3296ms | isolation=docker_wsl]\n...                                                                      [100%]\n3 passed in 0.06s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3296,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 5183,
+        "completion_tokens": 74,
+        "total_tokens": 5257,
+        "cached_prompt_tokens": 3072,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 38827,
+      "llm_ms": 4641,
+      "tool_exec_ms": 3827,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 1014,
+      "context_chars": 20681,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 63262,
+          "chars_after": 41227,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_01_event_sourcing_ledger__explore_977b2ba5\\micro_call_036272b1fef6cb1aa4aee7a9a252f025_dda1b7f8.txt",
+          "summary_tokens": 0
+        },
+        {
+          "level": "L3_summary",
+          "chars_before": 41227,
+          "chars_after": 20681,
+          "artifact_path": "D:\\tracecode\\data\\transcripts\\lh_01_event_sourcing_ledger__explore_977b2ba5_step8_68fe6a.jsonl",
+          "summary_tokens": 10583
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_aca06f1fbf0bb708380d2da44b71501b",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_c18a27f3f8d34df3fbe951f7f2c1a6d8",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_fcc6b87c32668d2ba77dca02abd005a1",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_8fa09a7e834bc19b29435facbb62e222",
+          "tool": "run_tests",
+          "action": "allow",
+          "source": "default_allow",
+          "reason": "Execution allowed.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 9,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_a830ed8ecffaa1f9966b7d5285c7dc8a",
+          "name": "get_diff",
+          "arguments": {}
+        },
+        {
+          "id": "call_f46bbf23b62519d7a634cfba0d8ed962",
+          "name": "run_tests",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_a830ed8ecffaa1f9966b7d5285c7dc8a",
+          "name": "get_diff",
+          "ok": false,
+          "output": "",
+          "error": "Tool call not executed: token_budget_exceeded",
+          "truncated": false,
+          "duration_ms": 0,
+          "artifact_path": null,
+          "permission_source": "token_budget",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_f46bbf23b62519d7a634cfba0d8ed962",
+          "name": "run_tests",
+          "ok": false,
+          "output": "",
+          "error": "Tool call not executed: token_budget_exceeded",
+          "truncated": false,
+          "duration_ms": 0,
+          "artifact_path": null,
+          "permission_source": "token_budget",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 7597,
+        "completion_tokens": 66,
+        "total_tokens": 7663,
+        "cached_prompt_tokens": 4736,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 6797,
+      "llm_ms": 6797,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 30802,
+      "guardrail_event": "token_budget_exceeded",
+      "compactions": [],
+      "permission_decisions": []
+    }
+  ],
+  "final_summary": "",
+  "patch_diff": "diff --git a/ledger/commands.py b/ledger/commands.py\nindex 7ea2605..c650e8d 100644\n--- a/ledger/commands.py\n+++ b/ledger/commands.py\n@@ -92,6 +92,10 @@ class CommandHandler:\n         idempotency_key: str | None = None,\n         memo: str = \"\",\n     ) -> LedgerEvent:\n+        if idempotency_key is not None:\n+            existing = self._store.lookup_idempotency(idempotency_key)\n+            if existing is not None:\n+                return existing\n         if amount_cents <= 0:\n             raise ValueError(\"Deposit amount must be positive\")\n         acct = self._require_open_account(account_id)\n@@ -118,6 +122,10 @@ class CommandHandler:\n         idempotency_key: str | None = None,\n         memo: str = \"\",\n     ) -> LedgerEvent:\n+        if idempotency_key is not None:\n+            existing = self._store.lookup_idempotency(idempotency_key)\n+            if existing is not None:\n+                return existing\n         if amount_cents <= 0:\n             raise ValueError(\"Withdrawal amount must be positive\")\n         acct = self._require_open_account(account_id)\n@@ -150,6 +158,14 @@ class CommandHandler:\n         correlation_id: str | None = None,\n         memo: str = \"\",\n     ) -> tuple[LedgerEvent, LedgerEvent]:\n+        debit_key = f\"{idempotency_key}:debit\" if idempotency_key is not None else None\n+        credit_key = f\"{idempotency_key}:credit\" if idempotency_key is not None else None\n+        if idempotency_key is not None:\n+            existing_debit = self._store.lookup_idempotency(debit_key)\n+            existing_credit = self._store.lookup_idempotency(credit_key)\n+            if existing_debit is not None and existing_credit is not None:\n+                return existing_debit, existing_credit\n+\n         if source_id == target_id:\n             raise ValueError(\"Cannot transfer between identical accounts\")\n         if amount_cents <= 0:\n@@ -173,7 +189,7 @@ class CommandHandler:\n             amount_cents=amount_cents,\n             currency=currency,\n             timestamp=timestamp,\n-            idempotency_key=idempotency_key,\n+            idempotency_key=debit_key,\n             correlation_id=corr,\n             counterparty_id=target_id,\n             metadata={\"memo\": memo, \"leg\": \"debit\"},\n@@ -184,7 +200,7 @@ class CommandHandler:\n             amount_cents=amount_cents,\n             currency=currency,\n             timestamp=timestamp,\n-            idempotency_key=idempotency_key,\n+            idempotency_key=credit_key,\n             correlation_id=corr,\n             counterparty_id=source_id,\n             metadata={\"memo\": memo, \"leg\": \"credit\"},\ndiff --git a/ledger/projection.py b/ledger/projection.py\nindex 3616be9..267085e 100644\n--- a/ledger/projection.py\n+++ b/ledger/projection.py\n@@ -70,7 +70,7 @@ class LedgerProjection:\n         else:\n             events = self._store.events_after(account_id, after_seq)\n \n-        ordered = sorted(events, key=lambda ev: ev.timestamp)\n+        ordered = sorted(events, key=lambda ev: ev.sequence)\n         for ev in ordered:\n             state = self.apply_event(state, ev)\n         return state\ndiff --git a/ledger/store.py b/ledger/store.py\nindex 2252d6f..2bf32c7 100644\n--- a/ledger/store.py\n+++ b/ledger/store.py\n@@ -85,10 +85,10 @@ class EventStore:\n         return list(self._streams.get(stream_id, []))\n \n     def events_after(self, stream_id: str, after_sequence: int) -> list[LedgerEvent]:\n-        \"\"\"Return events for a stream following `after_sequence`.\"\"\"\n+        \"\"\"Return events for a stream strictly following `after_sequence`.\"\"\"\n         stream = self._streams.get(stream_id, [])\n-        tail = [ev for ev in stream if ev.sequence >= after_sequence]\n-        tail.sort(key=lambda ev: (ev.timestamp, ev.sequence))\n+        tail = [ev for ev in stream if ev.sequence > after_sequence]\n+        tail.sort(key=lambda ev: ev.sequence)\n         return tail\n \n     def all_events(self) -> list[LedgerEvent]:\n",
+  "modified_files": [
+    "ledger/commands.py",
+    "ledger/projection.py",
+    "ledger/store.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 85819,
+    "completion_tokens": 7019,
+    "total_tokens": 92838,
+    "cached_prompt_tokens": 36224,
+    "cache_creation_tokens": 0
+  },
+  "total_llm_ms": 87840,
+  "total_tool_exec_ms": 66760,
+  "total_approval_wait_ms": 0,
+  "compaction_count": 9,
+  "edit_failure_count": 0,
+  "edit_recovery_count": 0,
+  "workspace_type": "benchmark",
+  "source_repo_dir": null,
+  "session_id": null,
+  "parent_run_id": null,
+  "checkpoint_step": 8,
+  "config_fingerprint": "a0206ada8254892a8ac0",
+  "cache_break_events": [
+    {
+      "step_index": 8,
+      "prev_cached": 8832,
+      "cur_cached": 3072,
+      "drop_tokens": 5760
+    }
+  ],
+  "selected_mode_reason": "",
+  "goal_judge_events": [],
+  "started_at": "2026-12-26T00:18:19.537959+00:00",
+  "finished_at": "2026-12-26T00:22:05.499435+00:00",
+  "stop_reason": "token_budget_exceeded",
+  "error": null
+}

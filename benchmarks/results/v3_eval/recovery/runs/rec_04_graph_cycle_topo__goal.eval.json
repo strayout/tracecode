@@ -1,0 +1,26 @@
+{
+  "run_id": "rec_04_graph_cycle_topo__goal",
+  "task_id": "rec_04_graph_cycle_topo",
+  "mode": "goal",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "dagkit/graph.py",
+    "dagkit/planner.py",
+    "dagkit/scc.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 5,
+  "total_tokens": 24850,
+  "cached_prompt_tokens": 14976,
+  "estimated_cost_cny": 0.395424,
+  "duration_sec": 62.719,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "...                                                                      [100%]\n3 passed in 0.04s",
+  "hidden_output": "...                                                                      [100%]\n3 passed in 0.04s",
+  "config_fingerprint": "9fb6d85870a4356948f3"
+}

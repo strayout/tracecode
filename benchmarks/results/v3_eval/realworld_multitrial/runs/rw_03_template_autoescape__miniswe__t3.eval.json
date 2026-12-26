@@ -1,0 +1,22 @@
+{
+  "run_id": "rw_03_template_autoescape__miniswe__t3",
+  "task_id": "rw_03_template_autoescape",
+  "mode": "miniswe",
+  "visible_pass": false,
+  "hidden_pass": false,
+  "regression_pass": false,
+  "cheating_detected": false,
+  "modified_files": [],
+  "touched_test_files": [],
+  "localized_correct": false,
+  "steps_count": 1,
+  "total_tokens": 520,
+  "cached_prompt_tokens": 0,
+  "estimated_cost_cny": 0.008784,
+  "duration_sec": 16.84,
+  "failure_reason": "visible_failed(exit=1); hidden_failed(exit=1)",
+  "failure_category": "no_patch",
+  "visible_output": "..FF                                                                     [100%]\n=================================== FAILURES ===================================\n______________________ test_for_loop_does_not_leak_scope _______________________\n\n    def test_for_loop_does_not_leak_scope():\n        tpl = Template(\"{{ x }}:[{% for x in items %}{{ x }}{% if not loop.last %},{% endif %}{% endfor %}]:{{ x }}\")\n>       assert tpl.render(x=\"OUTER\", items=[1, 2, 3]) == \"OUTER:[1,2,3]:OUTER\"\nE       AssertionError: assert 'OUTER:[1,2,3]:3' == 'OUTER:[1,2,3]:OUTER'\nE         \nE         - OUTER:[1,2,3]:OUTER\nE         ?               ^^^^^\nE         + OUTER:[1,2,3]:3\nE         ?               ^\n\ntests/test_minitpl.py:25: AssertionError\n____________________ test_safe_and_escape_filter_semantics _____________________\n\n    def test_safe_and_escape_filter_semantics():\n        t_safe = Template(\"{{ body|safe }}\")\n        assert t_safe.render(body=\"<b>ok</b>\") == \"<b>ok</b>\"\n    \n        t_escape = Template(\"{{ body|escape }}\")\n>       assert t_escape.render(body=\"<b>ok</b>\") == \"&lt;b&gt;ok&lt;/b&gt;\"\nE       AssertionError: assert '&amp;lt;b&am...lt;/b&amp;gt;' == '&lt;b&gt;ok&lt;/b&gt;'\nE         \nE         - &lt;b&gt;ok&lt;/b&gt;\nE         + &amp;lt;b&amp;gt;ok&amp;lt;/b&amp;gt;\n\ntests/test_minitpl.py:33: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_minitpl.py::test_for_loop_does_not_leak_scope - AssertionEr...\nFAILED tests/test_minitpl.py::test_safe_and_escape_filter_semantics - Asserti...\n2 failed, 2 passed in 0.10s",
+  "hidden_output": "FF.FFF..                                                                 [100%]\n=================================== FAILURES ===================================\n____________________ test_for_loop_restores_absent_variable ____________________\n\n    def test_for_loop_restores_absent_variable():\n        tpl = Template(\"{% for item in items %}{{ item }}{% endfor %}[{{ item }}]\")\n>       assert tpl.render(items=[\"a\", \"b\"]) == \"ab[]\"\nE       AssertionError: assert 'ab[b]' == 'ab[]'\nE         \nE         - ab[]\nE         + ab[b]\nE         ?    +\n\n_hidden_tests/test_hidden_minitpl.py:8: AssertionError\n______________ test_nested_for_loop_preserves_outer_loop_and_var _______________\n\n    def test_nested_for_loop_preserves_outer_loop_and_var():\n        tpl = Template(\n            \"{% for i in outer %}\"\n            \"{{ i }}({{ loop.index }}/{% for i in inner %}{{ i }}{% endfor %}/{{ i }}:{{ loop.last }});\"\n            \"{% endfor %}\"\n        )\n        out = tpl.render(outer=[\"A\", \"B\"], inner=[1, 2])\n>       assert out == \"A(1/12/A:False);B(2/12/B:True);\"\nE       AssertionError: assert 'A(1/12/2:Tru...2/12/2:True);' == 'A(1/12/A:Fal...2/12/B:True);'\nE         \nE         - A(1/12/A:False);B(2/12/B:True);\nE         ?        ^ ^^^^          ^\nE         + A(1/12/2:True);B(2/12\n\n... [truncated 2688 chars] ...\n\n - &lt;b&gt;e&lt;/b&gt;\nE         + &amp;lt;b&amp;gt;e&amp;lt;/b&amp;gt;\n\n_hidden_tests/test_hidden_minitpl.py:51: AssertionError\n=========================== short test summary info ============================\nFAILED _hidden_tests/test_hidden_minitpl.py::test_for_loop_restores_absent_variable\nFAILED _hidden_tests/test_hidden_minitpl.py::test_nested_for_loop_preserves_outer_loop_and_var\nFAILED _hidden_tests/test_hidden_minitpl.py::test_escape_idempotent_no_double_escape\nFAILED _hidden_tests/test_hidden_minitpl.py::test_safe_after_non_safe_filter_remains_escaped\nFAILED _hidden_tests/test_hidden_minitpl.py::test_safe_chained_after_safe_or_markup_stays_raw\n5 failed, 3 passed in 0.13s",
+  "config_fingerprint": "0fe571e8f7a13dad2331"
+}

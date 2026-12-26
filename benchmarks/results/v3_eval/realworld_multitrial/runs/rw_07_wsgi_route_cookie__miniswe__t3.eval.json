@@ -1,0 +1,25 @@
+{
+  "run_id": "rw_07_wsgi_route_cookie__miniswe__t3",
+  "task_id": "rw_07_wsgi_route_cookie",
+  "mode": "miniswe",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "microhttp/router.py",
+    "microhttp/urlpath.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 5,
+  "total_tokens": 13187,
+  "cached_prompt_tokens": 5248,
+  "estimated_cost_cny": 0.259272,
+  "duration_sec": 81.581,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "...                                                                      [100%]\n3 passed in 0.04s",
+  "hidden_output": "......                                                                   [100%]\n6 passed in 0.05s",
+  "config_fingerprint": "b21a63e8fcf69d1c62d2"
+}

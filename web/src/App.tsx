@@ -260,10 +260,12 @@ export function App() {
     };
 
     es.onerror = () => {
-      if (es.readyState === EventSource.CLOSED) return;
-      setLiveError("SSE 实时流连接中断，请确认后端服务仍在运行。");
-      es.close();
-      if (eventSourceRef.current === es) eventSourceRef.current = null;
+      if (es.readyState === EventSource.CLOSED) {
+        setLiveError("SSE 实时流连接已关闭，请确认后端服务仍在运行。");
+        if (eventSourceRef.current === es) eventSourceRef.current = null;
+        return;
+      }
+      setLiveError("SSE 连接波动，正在自动重连...");
     };
   };
 
@@ -519,6 +521,14 @@ export function App() {
           </nav>
 
           <div className="topbar-right">
+            <a
+              href="/"
+              className="conn-pill"
+              style={{ textDecoration: "none", fontWeight: 600, color: "#D97757" }}
+              title="打开 TraceCode v3 Claude 风格工作台"
+            >
+              Claude 工作台 ↗
+            </a>
             <div className={`conn-pill ${isLiveConnected ? "live" : ""}`}>
               <span className="conn-dot" />
               {isLiveConnected ? (

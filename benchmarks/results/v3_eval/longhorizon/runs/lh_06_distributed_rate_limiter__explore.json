@@ -1,0 +1,947 @@
+{
+  "run_id": "lh_06_distributed_rate_limiter__explore",
+  "task_id": "lh_06_distributed_rate_limiter",
+  "prompt": "",
+  "mode": "explore",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_f4f3adef5d67c841526f653c69a01e5c",
+          "name": "explore_codebase",
+          "arguments": {
+            "focus_paths": "ratelimit,tests/test_ratelimit.py",
+            "query": "Inspect ratelimit/token_bucket.py, ratelimit/sliding_window.py, ratelimit/hierarchy.py and tests/test_ratelimit.py. Identify the exact root causes for fractional refill drift, sliding-window boundary/weighted-cost retry behavior, and hierarchical parent-quota rollback. Report relevant symbols/line ranges and minimal fix approach. Do not modify files."
+          }
+        },
+        {
+          "id": "call_09a78f3cd6e10a8b0292fe7beccf6998",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 300,
+            "path": "ratelimit/token_bucket.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_2295835783873d6f7e546116a362fb22",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 300,
+            "path": "ratelimit/sliding_window.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_53073b4372580fa02054e8f2f7373dc4",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 300,
+            "path": "ratelimit/hierarchy.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_4caaabdb6f264932faa2cd4c9ac9fcd5",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 400,
+            "path": "tests/test_ratelimit.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_f4f3adef5d67c841526f653c69a01e5c",
+          "name": "explore_codebase",
+          "ok": true,
+          "output": "[Explore Subagent Report | status=completed | steps=2 | tokens=9313]\nQuery: Inspect ratelimit/token_bucket.py, ratelimit/sliding_window.py, ratelimit/hierarchy.py and tests/test_ratelimit.py. Identify the exact root causes for fractional refill drift, sliding-window boundary/weighted-cost retry behavior, and hierarchical parent-quota rollback. Report relevant symbols/line ranges and minimal fix approach. Do not modify files.\nFocus paths: ratelimit,tests/test_ratelimit.py\nFiles inspected: ratelimit/token_bucket.py, ratelimit/sliding_window.py, ratelimit/hierarchy.py, tests/test_ratelimit.py, ratelimit, ratelimit/clock.py\nFindings:\nRelevant files and exact ranges\n\nratelimit/token_bucket.py\n- `_BucketState`: lines 12-15\n- `TokenBucketLimiter._refill`: lines 33-39\n- `consume`: lines 41-64\n- `available`: lines 74-78\n- `snapshot`: lines 80-90\n\nRoot cause: fractional refill drift\n- Line 37 computes `added = int((elapsed_ms / 1000.0) * refill_per_sec)`.\n- Line 39 then advances `last_refill_ms = now_ms` even when `added == 0`.\n- Therefore fractional refill credit is discarded on every poll. In the visible test, each 100 ms interval produces 0.5 tokens, `int(0.5) == 0`, and the timestamp is advanced, permanently losing that half-token.\n- `_BucketState.tokens` is also typed/stored as `int` at line 14, so the state has nowhere to retain fractional credit.\n\nMinimal fix approach:\n- Preserve fractional refill state instead of truncating each interval. Simplest fix is to make `tokens` a float, add the full fractional amount in `_refill`, and cap with `capacity`.\n- Alternatively retain integer tokens plus a fractional remainder / only advance `last_refill_ms` by the amount of time actually converted to whole tokens, but float tokens is the smaller change.\n- Relevant visible regression: tests/test_ratelimit.py lines 15-29.\n\nratelimit/sliding_window.py\n- `_evict`: lines 19-22\n- `_current_usage`: lines 24-25\n- `consume`: lines 27-54\n- `refund`: lines 56-69\n- `used`: lines 71-75\n\nRoot cause: exact-boundary behavior\n- `_evict` line 21 removes entries only when `entry_ts < cutoff`.\n- At `now=1000`, `window_ms=1000`, an entry at `t=0` has `entry_ts == cutoff`, so it remains.\n- The test explicitly expects entries from `t=0` to be expired at exactly `t=1000`.\n- Minimal fix: change eviction condition from `< cutoff` to `<= cutoff`.\n\nRoot cause: weighted-cost accounting\n- Entries are declared as `(timestamp, weight)` at line 17, and `refund` correctly handles `weight` at lines 64-69.\n- But `_current_usage` line 25 returns `len(entries)` instead of summing weights.\n- `consume` line 36 always appends `(now_ms, 1)` regardless of requested `cost`.\n- Thus a successful `cost=2` request consumes only one stored unit, while `remaining` is initially calculated as though it consumed two. Subsequent calls recompute usage incorrectly from entry count, producing inconsistent quota state.\n- Minimal fix: `_current_usage` should return `sum(weight for _, weight in entries)`, and successful `consume` should append `(now_ms, cost)`.\n\nRoot cause: weighted retry-after calculation\n- On rejection, lines 45-48 use only the oldest entry's expiration.\n- For `cost > 1`, enough capacity may require several weighted entries to expire; conversely, the oldest entry may have sufficient weight by itself.\n- Retry should be the earliest expiry time at which accumulated expiring weight makes `used_after_expiry + cost <= limit`.\n- Minimal fix: walk entries oldest-to-newest, subtract each entry's weight from current usage, and stop at the first timestamp where the requested cost would fit; compute retry from that entry's expiry.\n- Relevant visible regression: tests/test_ratelimit.py lines 32-45.\n\nratelimit/hierarchy.py\n- `_TierRuntime.consume`: lines 33-56\n- `_TierRuntime.refund`: lines 58-62\n- `HierarchicalQuotaLimiter.allow`: lines 94-142\n- Tier-consumption loop: lines 112-131\n- Rejection return path: lines 114-128\n\nRoot cause: hierarchical parent-quota rollback\n- `allow` consumes tiers sequentially parent-to-child at lines 112-113.\n- If a later child tier rejects at line 114, the function immediately snapshots/returns at lines 115-128.\n- No previously successful ancestor tiers are refunded.\n- `_TierRuntime.consume` only performs rollback internally when that same tier has both a token bucket and sliding window and its sliding-window check rejects (lines 40-45). It does not undo prior hierarchy tiers.\n- Therefore every user-tier rejection still drains the org and team quotas, causing the visible 60-request rejection burst to exhaust ancestors.\n\nMinimal fix approach:\n- In `HierarchicalQuotaLimiter.allow`, track each successfully consumed `(tier, scoped_key)` before moving to the next tier.\n- If any later tier rejects, iterate those successful prior tiers and call `tier.refund(skey, cost)` before constructing the rejection snapshot.\n- Roll back only tiers that actually returned `allowed=True`; the rejecting tier's `_TierRuntime.consume` already self-rolls-back its token bucket when its own sliding window rejects.\n- Take `rem_snap` after rollback so telemetry/decision state reflects restored ancestor quotas.\n- Relevant visible regression: tests/test_ratelimit.py lines 48-77, especially expected ancestor state at lines 73-77.\n\nCall flow summary\n\n`HierarchicalQuotaLimiter.allow`\n→ builds scoped hierarchy keys\n→ `_TierRuntime.consume` for each tier in parent-to-child order\n→ each runtime delegates to `TokenBucketLimiter.consume` and/or `SlidingWindowLimiter.consume`\n→ current failure path returns immediately without undoing previously accepted tiers.\n\nLikely minimal edit locations\n- ratelimit/token_bucket.py: lines 13-15 and 33-39\n- ratelimit/sliding_window.py: lines 19-25, 34-48\n- ratelimit/hierarchy.py: lines 112-128\n\nThe three visible tests directly encode the intended semantics and each maps to the defects above.\nTokens spent: 9313 (prompt=7953, completion=1360)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 22500,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_09a78f3cd6e10a8b0292fe7beccf6998",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ratelimit/token_bucket.py (lines 1-96 of 96)\n1: \"\"\"Token-bucket rate limiter with burst capacity and refill tracking.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import math\n6: from dataclasses import dataclass\n7: \n8: from ratelimit.clock import Clock, ManualClock\n9: from ratelimit.models import BucketSnapshot, RateLimitDecision, TokenBucketConfig\n10: \n11: \n12: @dataclass\n13: class _BucketState:\n14:     tokens: int\n15:     last_refill_ms: int\n16: \n17: \n18: class TokenBucketLimiter:\n19:     \"\"\"Per-key token bucket supporting weighted requests and refunds.\"\"\"\n20: \n21:     def __init__(self, config: TokenBucketConfig, *, clock: Clock | None = None) -> None:\n22:         self.config = config\n23:         self.clock: Clock = clock if clock is not None else ManualClock()\n24:         self._buckets: dict[str, _BucketState] = {}\n25: \n26:     def _get_or_init(self, key: str, now_ms: int) -> _BucketState:\n27:         state = self._buckets.get(key)\n28:         if state is None:\n29:             state = _BucketState(tokens=self.config.capacity, last_refill_ms=now_ms)\n30:             self._buckets[key] = state\n31:         return state\n32: \n33:     def _refill(self, state: _BucketState, now_ms: int) -> None:\n34:         elapsed_ms = max(0, now_ms - state.last_refill_ms)\n35:         if elapsed_ms == 0:\n36:             return\n37:         added = int((elapsed_ms / 1000.0) * self.config.refill_per_sec)\n38:         state.tokens = min(self.config.capacity, state.tokens + added)\n39:         state.last_refill_ms = now_ms\n40: \n41:     def consume(self, key: str, cost: int = 1) -> RateLimitDecision:\n42:         if cost <= 0:\n43:             raise ValueError(\"cost must be positive\")\n44:         now_ms = self.clock.now_ms()\n45:         state = self._get_or_init(key, now_ms)\n46:         self._refill(state, now_ms)\n47: \n48:         if state.tokens >= cost:\n49:             state.tokens -= cost\n50:             return RateLimitDecision(\n51:                 allowed=True,\n52:                 remaining=float(state.tokens),\n53:                 limit=self.config.capacity,\n54:                 retry_after_ms=0,\n55:             )\n56: \n57:         deficit = cost - state.tokens\n58:         retry_ms = math.ceil((deficit / self.config.refill_per_sec) * 1000.0)\n59:         return RateLimitDecision(\n60:             allowed=False,\n61:             remaining=float(state.tokens),\n62:             limit=self.config.capacity,\n63:             retry_after_ms=max(1, retry_ms),\n64:         )\n65: \n66:     def refund(self, key: str, cost: int = 1) -> None:\n67:         if cost <= 0:\n68:             return\n69:         now_ms = self.clock.now_ms()\n70:         state = self._get_or_init(key, now_ms)\n71:         self._refill(state, now_ms)\n72:         state.tokens = min(self.config.capacity, state.tokens + cost)\n73: \n74:     def available(self, key: str) -> float:\n75:         now_ms = self.clock.now_ms()\n76:         state = self._get_or_init(key, now_ms)\n77:         self._refill(state, now_ms)\n78:         return float(state.tokens)\n79: \n80:     def snapshot(self, key: str) -> BucketSnapshot:\n81:         now_ms = self.clock.now_ms()\n82:         state = self._get_or_init(key, now_ms)\n83:         self._refill(state, now_ms)\n84:         return BucketSnapshot(\n85:             key=key,\n86:             tokens=float(state.tokens),\n87:             capacity=self.config.capacity,\n88:             refill_per_sec=self.config.refill_per_sec,\n89:             last_refill_ms=state.last_refill_ms,\n90:         )\n91: \n92:     def reset(self, key: str | None = None) -> None:\n93:         if key is None:\n94:             self._buckets.clear()\n95:         else:\n96:             self._buckets.pop(key, None)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 593,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_2295835783873d6f7e546116a362fb22",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ratelimit/sliding_window.py (lines 1-84 of 84)\n1: \"\"\"Exact sliding-window rate limiter with weighted entries and refund support.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from collections import deque\n6: \n7: from ratelimit.clock import Clock, ManualClock\n8: from ratelimit.models import RateLimitDecision, SlidingWindowConfig\n9: \n10: \n11: class SlidingWindowLimiter:\n12:     \"\"\"Tracks per-key request timestamps within a moving millisecond window.\"\"\"\n13: \n14:     def __init__(self, config: SlidingWindowConfig, *, clock: Clock | None = None) -> None:\n15:         self.config = config\n16:         self.clock: Clock = clock if clock is not None else ManualClock()\n17:         self._windows: dict[str, deque[tuple[int, int]]] = {}\n18: \n19:     def _evict(self, entries: deque[tuple[int, int]], now_ms: int) -> None:\n20:         cutoff = now_ms - self.config.window_ms\n21:         while entries and entries[0][0] < cutoff:\n22:             entries.popleft()\n23: \n24:     def _current_usage(self, entries: deque[tuple[int, int]]) -> int:\n25:         return len(entries)\n26: \n27:     def consume(self, key: str, cost: int = 1) -> RateLimitDecision:\n28:         if cost <= 0:\n29:             raise ValueError(\"cost must be positive\")\n30:         now_ms = self.clock.now_ms()\n31:         entries = self._windows.setdefault(key, deque())\n32:         self._evict(entries, now_ms)\n33: \n34:         used = self._current_usage(entries)\n35:         if used + cost <= self.config.limit:\n36:             entries.append((now_ms, 1))\n37:             remaining = self.config.limit - (used + cost)\n38:             return RateLimitDecision(\n39:                 allowed=True,\n40:                 remaining=float(remaining),\n41:                 limit=self.config.limit,\n42:                 retry_after_ms=0,\n43:             )\n44: \n45:         retry_after = self.config.window_ms\n46:         if entries:\n47:             oldest_ts = entries[0][0]\n48:             retry_after = max(1, (oldest_ts + self.config.window_ms) - now_ms)\n49:         return RateLimitDecision(\n50:             allowed=False,\n51:             remaining=float(max(0, self.config.limit - used)),\n52:             limit=self.config.limit,\n53:             retry_after_ms=retry_after,\n54:         )\n55: \n56:     def refund(self, key: str, cost: int = 1) -> None:\n57:         if cost <= 0:\n58:             return\n59:         entries = self._windows.get(key)\n60:         if not entries:\n61:             return\n62:         to_refund = cost\n63:         while entries and to_refund > 0:\n64:             ts, weight = entries.pop()\n65:             if weight > to_refund:\n66:                 entries.append((ts, weight - to_refund))\n67:                 to_refund = 0\n68:             else:\n69:                 to_refund -= weight\n70: \n71:     def used(self, key: str) -> int:\n72:         now_ms = self.clock.now_ms()\n73:         entries = self._windows.setdefault(key, deque())\n74:         self._evict(entries, now_ms)\n75:         return self._current_usage(entries)\n76: \n77:     def remaining(self, key: str) -> int:\n78:         return max(0, self.config.limit - self.used(key))\n79: \n80:     def reset(self, key: str | None = None) -> None:\n81:         if key is None:\n82:             self._windows.clear()\n83:         else:\n84:             self._windows.pop(key, None)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 577,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_53073b4372580fa02054e8f2f7373dc4",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ratelimit/hierarchy.py (lines 1-193 of 193)\n1: \"\"\"Multi-tier hierarchical tenant quota limiter (e.g. org -> team -> user).\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from dataclasses import dataclass\n6: \n7: from ratelimit.clock import Clock, ManualClock\n8: from ratelimit.models import RateLimitDecision, SlidingWindowConfig, TelemetryRecord, TokenBucketConfig\n9: from ratelimit.sliding_window import SlidingWindowLimiter\n10: from ratelimit.telemetry import TelemetryCollector\n11: from ratelimit.token_bucket import TokenBucketLimiter\n12: \n13: \n14: @dataclass(frozen=True)\n15: class TierSpec:\n16:     \"\"\"Configuration for a single level in a quota hierarchy.\"\"\"\n17: \n18:     name: str\n19:     token_bucket: TokenBucketConfig | None = None\n20:     sliding_window: SlidingWindowConfig | None = None\n21: \n22:     def __post_init__(self) -> None:\n23:         if self.token_bucket is None and self.sliding_window is None:\n24:             raise ValueError(f\"Tier {self.name!r} must configure at least one limiter\")\n25: \n26: \n27: class _TierRuntime:\n28:     def __init__(self, spec: TierSpec, clock: Clock) -> None:\n29:         self.spec = spec\n30:         self.tb = TokenBucketLimiter(spec.token_bucket, clock=clock) if spec.token_bucket else None\n31:         self.sw = SlidingWindowLimiter(spec.sliding_window, clock=clock) if spec.sliding_window else None\n32: \n33:     def consume(self, key: str, cost: int) -> RateLimitDecision:\n34:         tb_dec: RateLimitDecision | None = None\n35:         if self.tb is not None:\n36:             tb_dec = self.tb.consume(key, cost=cost)\n37:             if not tb_dec.allowed:\n38:                 return tb_dec\n39: \n40:         if self.sw is not None:\n41:             sw_dec = self.sw.consume(key, cost=cost)\n42:             if not sw_dec.allowed:\n43:                 if self.tb is not None:\n44:                     self.tb.refund(key, cost=cost)\n45:                 return sw_dec\n46:             if tb_dec is not None:\n47:                 return RateLimitDecision(\n48:                     allowed=True,\n49:                     remaining=min(tb_dec.remaining, sw_dec.remaining),\n50:                     limit=min(tb_dec.limit, sw_dec.limit),\n51:                     retry_after_ms=0,\n52:                 )\n53:             return sw_dec\n54: \n55:         assert tb_dec is not None\n56:         return tb_dec\n57: \n58:     def refund(self, key: str, cost: int) -> None:\n59:         if self.tb is not None:\n60:             self.tb.refund(key, cost=cost)\n61:         if self.sw is not None:\n62:             self.sw.refund(key, cost=cost)\n63: \n64:     def remaining(self, key: str) -> float:\n65:         vals: list[float] = []\n66:         if self.tb is not None:\n67:             vals.append(self.tb.available(key))\n68:         if self.sw is not None:\n69:             vals.append(float(self.sw.remaining(key)))\n70:         return min(vals) if vals else 0.0\n71: \n72: \n73: class HierarchicalQuotaLimiter:\n74:     \"\"\"Enforces ordered parent-to-child rate limits with optional telemetry.\"\"\"\n75: \n76:     def __init__(\n77:         self,\n78:         tiers: list[TierSpec],\n79:         *,\n80:         clock: Clock | None = None,\n81:         telemetry: TelemetryCollector | None = None,\n82:     ) -> None:\n83:         if not tiers:\n84:             raise ValueError(\"HierarchicalQuotaLimiter requires at least one tier\")\n85:         self.clock: Clock = clock if clock is not None else ManualClock()\n86:         self.telemetry = telemetry\n87:         self._tiers: list[_TierRuntime] = [_TierRuntime(t, self.clock) for t in tiers]\n88:         self._tier_map: dict[str, _TierRuntime] = {t.spec.name: t for t in self._tiers}\n89: \n90:     @property\n91:     def tier_names(self) -> tuple[str, ...]:\n92:         return tuple(t.spec.name for t in self._tiers)\n93: \n94:     def allow(self, tier_keys: tuple[str, ...] | list[str], *, cost: int = 1) -> RateLimitDecision:\n95:         if len(tier_keys) != len(self._tiers):\n96:             raise ValueError(\n97:                 f\"Expected {len(self._tiers)} tier keys ({self.tier_names}), got {len(tier_keys)}\"\n98:             )\n99:         if cost <= 0:\n100:             raise ValueError(\"cost must be positive\")\n101: \n102:         scoped_keys: list[str] = []\n103:         prefix = \"\"\n104:         for tier, raw_k in zip(self._tiers, tier_keys):\n105:             prefix = f\"{prefix}/{tier.spec.name}:{raw_k}\" if prefix else f\"{tier.spec.name}:{raw_k}\"\n106:             scoped_keys.append(prefix)\n107: \n108:         tier_rem: dict[str, float] = {}\n109:         min_rem = float(\"inf\")\n110:         min_lim = 10**9\n111: \n112:         for tier, skey in zip(self._tiers, scoped_keys):\n113:             dec = tier.consume(skey, cost=cost)\n114:             if not dec.allowed:\n115:                 rem_snap = {\n116:                     t.spec.name: t.remaining(sk)\n117:                     for t, sk in zip(self._tiers, scoped_keys)\n118:                 }\n119:                 rejected = RateLimitDecision(\n120:                     allowed=False,\n121:                     remaining=dec.remaining,\n122:                     limit=dec.limit,\n123:                     retry_after_ms=dec.retry_after_ms,\n124:                     rejected_tier=tier.spec.name,\n125:                     tier_remaining=rem_snap,\n126:                 )\n127:                 self._record(tuple(tier_keys), cost, rejected)\n128:                 return rejected\n129:             tier_rem[tier.spec.name] = dec.remaining\n130:             min_rem = min(min_rem, dec.remaining)\n131:             min_lim = min(min_lim, dec.limit)\n132: \n133:         accepted = RateLimitDecision(\n134:             allowed=True,\n135:             remaining=min_rem,\n136:             limit=min_lim,\n137:             retry_after_ms=0,\n138:             rejected_tier=None,\n139:             tier_remaining=tier_rem,\n140:         )\n141:         self._record(tuple(tier_keys), cost, accepted)\n142:         return accepted\n143: \n144:     def remaining_for(self, tier_keys: tuple[str, ...] | list[str]) -> dict[str, float]:\n145:         if len(tier_keys) != len(self._tiers):\n146:             raise ValueError(f\"Expected {len(self._tiers)} tier keys, got {len(tier_keys)}\")\n147:         out: dict[str, float] = {}\n148:         prefix = \"\"\n149:         for tier, raw_k in zip(self._tiers, tier_keys):\n150:             prefix = f\"{prefix}/{tier.spec.name}:{raw_k}\" if prefix else f\"{tier.spec.name}:{raw_k}\"\n151:             out[tier.spec.name] = tier.remaining(prefix)\n152:         return out\n153: \n154:     def describe_tiers(self) -> list[dict[str, object]]:\n155:         \"\"\"Return structured metadata describing configured limits for every tier.\"\"\"\n156:         info: list[dict[str, object]] = []\n157:         for tier in self._tiers:\n158:             entry: dict[str, object] = {\"name\": tier.spec.name}\n159:             if tier.spec.token_bucket is not None:\n160:                 entry[\"token_bucket\"] = {\n161:                     \"capacity\": tier.spec.token_bucket.capacity,\n162:                     \"refill_per_sec\": tier.spec.token_bucket.refill_per_sec,\n163:                 }\n164:             if tier.spec.sliding_window is not None:\n165:                 entry[\"sliding_window\"] = {\n166:                     \"limit\": tier.spec.sliding_window.limit,\n167:                     \"window_ms\": tier.spec.sliding_window.window_ms,\n168:                 }\n169:             info.append(entry)\n170:         return info\n171: \n172:     def reset_all(self) -> None:\n173:         \"\"\"Clear all state across every tier's token buckets and sliding windows.\"\"\"\n174:         for tier in self._tiers:\n175:             if tier.tb is not None:\n176:                 tier.tb.reset()\n177:             if tier.sw is not None:\n178:                 tier.sw.reset()\n179: \n180:     def _record(self, path: tuple[str, ...], cost: int, dec: RateLimitDecision) -> None:\n181:         if self.telemetry is None:\n182:             return\n183:         self.telemetry.record(\n184:             TelemetryRecord(\n185:                 timestamp_ms=self.clock.now_ms(),\n186:                 path=path,\n187:                 cost=cost,\n188:                 allowed=dec.allowed,\n189:                 rejected_tier=dec.rejected_tier,\n190:                 retry_after_ms=dec.retry_after_ms,\n191:                 remaining_snapshot=dict(dec.tier_remaining),\n192:             )\n193:         )",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 593,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_4caaabdb6f264932faa2cd4c9ac9fcd5",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: tests/test_ratelimit.py (lines 1-77 of 77)\n1: \"\"\"Visible tests for distributed rate limiter (emits realistic telemetry dumps).\"\"\"\n2: \n3: from ratelimit import (\n4:     HierarchicalQuotaLimiter,\n5:     ManualClock,\n6:     SlidingWindowConfig,\n7:     SlidingWindowLimiter,\n8:     TelemetryCollector,\n9:     TierSpec,\n10:     TokenBucketConfig,\n11:     TokenBucketLimiter,\n12: )\n13: \n14: \n15: def test_token_bucket_subsecond_refill_without_truncation_drift():\n16:     clock = ManualClock(0)\n17:     tb = TokenBucketLimiter(TokenBucketConfig(capacity=5, refill_per_sec=5.0), clock=clock)\n18: \n19:     # Drain all 5 burst tokens\n20:     assert tb.consume(\"k1\", cost=5).allowed is True\n21:     assert tb.consume(\"k1\", cost=1).allowed is False\n22: \n23:     # Poll every 100ms for 1000ms (10 ticks x 0.5 tokens/tick = exactly 5.0 tokens)\n24:     for _ in range(10):\n25:         clock.advance_ms(100)\n26:         _ = tb.available(\"k1\")\n27: \n28:     assert tb.available(\"k1\") == 5.0\n29:     assert tb.consume(\"k1\", cost=5).allowed is True\n30: \n31: \n32: def test_sliding_window_exact_boundary_and_weighted_cost():\n33:     clock = ManualClock(0)\n34:     sw = SlidingWindowLimiter(SlidingWindowConfig(limit=3, window_ms=1000), clock=clock)\n35: \n36:     assert sw.consume(\"u1\", cost=2).allowed is True\n37:     assert sw.remaining(\"u1\") == 1\n38:     assert sw.consume(\"u1\", cost=2).allowed is False\n39:     assert sw.consume(\"u1\", cost=1).allowed is True\n40:     assert sw.remaining(\"u1\") == 0\n41: \n42:     # At exact boundary t=1000ms, entries from t=0ms must have expired\n43:     clock.set_ms(1000)\n44:     assert sw.remaining(\"u1\") == 3\n45:     assert sw.consume(\"u1\", cost=3).allowed is True\n46: \n47: \n48: def test_hierarchical_parent_quota_rolled_back_on_child_reject():\n49:     clock = ManualClock(0)\n50:     telemetry = TelemetryCollector()\n51:     limiter = HierarchicalQuotaLimiter(\n52:         [\n53:             TierSpec(\"org\", token_bucket=TokenBucketConfig(capacity=10, refill_per_sec=1.0)),\n54:             TierSpec(\"team\", sliding_window=SlidingWindowConfig(limit=6, window_ms=10_000)),\n55:             TierSpec(\"user\", token_bucket=TokenBucketConfig(capacity=2, refill_per_sec=1.0)),\n56:         ],\n57:         clock=clock,\n58:         telemetry=telemetry,\n59:     )\n60: \n61:     # User u1 consumes 2 (hits user cap)\n62:     assert limiter.allow((\"acme\", \"core\", \"u1\")).allowed is True\n63:     assert limiter.allow((\"acme\", \"core\", \"u1\")).allowed is True\n64: \n65:     # Emit realistic noisy burst of rejected requests from u1\n66:     for _ in range(60):\n67:         dec = limiter.allow((\"acme\", \"core\", \"u1\"))\n68:         assert dec.allowed is False\n69:         assert dec.rejected_tier == \"user\"\n70: \n71:     print(telemetry.format_verbose_dump())\n72: \n73:     # Ancestor org & team quotas must NOT have been drained by u1's rejected requests\n74:     rem = limiter.remaining_for((\"acme\", \"core\", \"u2\"))\n75:     assert rem[\"org\"] == 8.0\n76:     assert rem[\"team\"] == 4.0\n77:     assert rem[\"user\"] == 2.0",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 515,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1221,
+        "completion_tokens": 187,
+        "total_tokens": 1408,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 29141,
+      "llm_ms": 6047,
+      "tool_exec_ms": 23093,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 1685,
+      "context_chars": 2494,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_f4f3adef5d67c841526f653c69a01e5c",
+          "tool": "explore_codebase",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_09a78f3cd6e10a8b0292fe7beccf6998",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_2295835783873d6f7e546116a362fb22",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_53073b4372580fa02054e8f2f7373dc4",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_4caaabdb6f264932faa2cd4c9ac9fcd5",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 2,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_4aac5610fc04ef28222f5855a1e2e4b3",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 220,
+            "path": "ratelimit/models.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_d40fe9d4db0990f36498b5895b8d61fd",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 180,
+            "path": "ratelimit/clock.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_4aac5610fc04ef28222f5855a1e2e4b3",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ratelimit/models.py (lines 1-69 of 69)\n1: \"\"\"Configuration and decision models for rate limiters and telemetry.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from dataclasses import dataclass, field\n6: \n7: \n8: @dataclass(frozen=True)\n9: class TokenBucketConfig:\n10:     \"\"\"Parameters for a token bucket limiter.\"\"\"\n11: \n12:     capacity: int\n13:     refill_per_sec: float\n14: \n15:     def __post_init__(self) -> None:\n16:         if self.capacity <= 0:\n17:             raise ValueError(\"capacity must be positive\")\n18:         if self.refill_per_sec <= 0:\n19:             raise ValueError(\"refill_per_sec must be positive\")\n20: \n21: \n22: @dataclass(frozen=True)\n23: class SlidingWindowConfig:\n24:     \"\"\"Parameters for a sliding-window limiter.\"\"\"\n25: \n26:     limit: int\n27:     window_ms: int\n28: \n29:     def __post_init__(self) -> None:\n30:         if self.limit <= 0:\n31:             raise ValueError(\"limit must be positive\")\n32:         if self.window_ms <= 0:\n33:             raise ValueError(\"window_ms must be positive\")\n34: \n35: \n36: @dataclass(frozen=True)\n37: class RateLimitDecision:\n38:     \"\"\"Result of a single or hierarchical quota check.\"\"\"\n39: \n40:     allowed: bool\n41:     remaining: float\n42:     limit: int\n43:     retry_after_ms: int = 0\n44:     rejected_tier: str | None = None\n45:     tier_remaining: dict[str, float] = field(default_factory=dict)\n46: \n47: \n48: @dataclass(frozen=True)\n49: class BucketSnapshot:\n50:     \"\"\"Inspectable diagnostic view of a bucket's state.\"\"\"\n51: \n52:     key: str\n53:     tokens: float\n54:     capacity: int\n55:     refill_per_sec: float\n56:     last_refill_ms: int\n57: \n58: \n59: @dataclass(frozen=True)\n60: class TelemetryRecord:\n61:     \"\"\"Recorded admission or rejection event for metrics dumps.\"\"\"\n62: \n63:     timestamp_ms: int\n64:     path: tuple[str, ...]\n65:     cost: int\n66:     allowed: bool\n67:     rejected_tier: str | None\n68:     retry_after_ms: int\n69:     remaining_snapshot: dict[str, float]",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 389,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_d40fe9d4db0990f36498b5895b8d61fd",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ratelimit/clock.py (lines 1-35 of 35)\n1: \"\"\"Millisecond-precision clock interface and deterministic virtual clock.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import time\n6: from typing import Protocol\n7: \n8: \n9: class Clock(Protocol):\n10:     def now_ms(self) -> int: ...\n11: \n12: \n13: class SystemClock:\n14:     def now_ms(self) -> int:\n15:         return int(time.monotonic() * 1000)\n16: \n17: \n18: class ManualClock:\n19:     \"\"\"Controllable integer-millisecond clock for deterministic rate-limit tests.\"\"\"\n20: \n21:     def __init__(self, initial_ms: int = 0) -> None:\n22:         self._now_ms = int(initial_ms)\n23: \n24:     def now_ms(self) -> int:\n25:         return self._now_ms\n26: \n27:     def advance_ms(self, delta_ms: int) -> int:\n28:         if delta_ms < 0:\n29:             raise ValueError(\"ManualClock cannot move backwards\")\n30:         self._now_ms += int(delta_ms)\n31:         return self._now_ms\n32: \n33:     def set_ms(self, timestamp_ms: int) -> int:\n34:         self._now_ms = int(timestamp_ms)\n35:         return self._now_ms",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 375,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 7666,
+        "completion_tokens": 92,
+        "total_tokens": 7758,
+        "cached_prompt_tokens": 1280,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 7108,
+      "llm_ms": 6718,
+      "tool_exec_ms": 389,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 375,
+      "context_chars": 28072,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_4aac5610fc04ef28222f5855a1e2e4b3",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_d40fe9d4db0990f36498b5895b8d61fd",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 3,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_52ca13a551637ca0bd222167db35eb23",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "from dataclasses import dataclass\nfrom decimal import ROUND_CEILING, Decimal\n",
+            "old_text": "import math\nfrom dataclasses import dataclass\n",
+            "path": "ratelimit/token_bucket.py"
+          }
+        },
+        {
+          "id": "call_500dd734907da7803d40d4384dcd4104",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "class _BucketState:\n    tokens: Decimal\n    last_refill_ms: int\n",
+            "old_text": "class _BucketState:\n    tokens: int\n    last_refill_ms: int\n",
+            "path": "ratelimit/token_bucket.py"
+          }
+        },
+        {
+          "id": "call_4b77d680d387f685621762addf620d00",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "            state = _BucketState(tokens=Decimal(self.config.capacity), last_refill_ms=now_ms)\n",
+            "old_text": "            state = _BucketState(tokens=self.config.capacity, last_refill_ms=now_ms)\n",
+            "path": "ratelimit/token_bucket.py"
+          }
+        },
+        {
+          "id": "call_e5ec09e7893c1e6f40f674012dcd63f4",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        rate = Decimal(str(self.config.refill_per_sec))\n        added = Decimal(elapsed_ms) * rate / Decimal(1000)\n        state.tokens = min(Decimal(self.config.capacity), state.tokens + added)\n        state.last_refill_ms = now_ms\n",
+            "old_text": "        added = int((elapsed_ms / 1000.0) * self.config.refill_per_sec)\n        state.tokens = min(self.config.capacity, state.tokens + added)\n        state.last_refill_ms = now_ms\n",
+            "path": "ratelimit/token_bucket.py"
+          }
+        },
+        {
+          "id": "call_219ab8bed02039452b2b142f1ab8f45d",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        deficit = Decimal(cost) - state.tokens\n        rate = Decimal(str(self.config.refill_per_sec))\n        retry_ms = int(((deficit / rate) * Decimal(1000)).to_integral_value(rounding=ROUND_CEILING))\n",
+            "old_text": "        deficit = cost - state.tokens\n        retry_ms = math.ceil((deficit / self.config.refill_per_sec) * 1000.0)\n",
+            "path": "ratelimit/token_bucket.py"
+          }
+        },
+        {
+          "id": "call_c0d4f7ad17c5249f9023b0fa806367eb",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        state.tokens = min(Decimal(self.config.capacity), state.tokens + Decimal(cost))\n",
+            "old_text": "        state.tokens = min(self.config.capacity, state.tokens + cost)\n",
+            "path": "ratelimit/token_bucket.py"
+          }
+        },
+        {
+          "id": "call_e58a9b4d9cd974868d5d5bd69e77c83c",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        while entries and entries[0][0] <= cutoff:\n            entries.popleft()\n\n    def _current_usage(self, entries: deque[tuple[int, int]]) -> int:\n        return sum(weight for _, weight in entries)\n",
+            "old_text": "        while entries and entries[0][0] < cutoff:\n            entries.popleft()\n\n    def _current_usage(self, entries: deque[tuple[int, int]]) -> int:\n        return len(entries)\n",
+            "path": "ratelimit/sliding_window.py"
+          }
+        },
+        {
+          "id": "call_4b3a66b8fcb86a4100e4a1ea1c94e228",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        if used + cost <= self.config.limit:\n            entries.append((now_ms, cost))\n            remaining = self.config.limit - (used + cost)\n",
+            "old_text": "        if used + cost <= self.config.limit:\n            entries.append((now_ms, 1))\n            remaining = self.config.limit - (used + cost)\n",
+            "path": "ratelimit/sliding_window.py"
+          }
+        },
+        {
+          "id": "call_708a1ae6dac766e7157d1c3b7a254ebb",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        retry_after = self.config.window_ms\n        remaining_used = used\n        for ts, weight in entries:\n            remaining_used -= weight\n            if remaining_used + cost <= self.config.limit:\n                retry_after = max(1, (ts + self.config.window_ms) - now_ms)\n                break\n",
+            "old_text": "        retry_after = self.config.window_ms\n        if entries:\n            oldest_ts = entries[0][0]\n            retry_after = max(1, (oldest_ts + self.config.window_ms) - now_ms)\n",
+            "path": "ratelimit/sliding_window.py"
+          }
+        },
+        {
+          "id": "call_dfe329f1e90e334b488b4f6950c95b15",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        tier_rem: dict[str, float] = {}\n        consumed: list[tuple[_TierRuntime, str]] = []\n        min_rem = float(\"inf\")\n        min_lim = 10**9\n\n        for tier, skey in zip(self._tiers, scoped_keys):\n            dec = tier.consume(skey, cost=cost)\n            if not dec.allowed:\n                for consumed_tier, consumed_key in reversed(consumed):\n                    consumed_tier.refund(consumed_key, cost=cost)\n                rem_snap = {\n                    t.spec.name: t.remaining(sk)\n                    for t, sk in zip(self._tiers, scoped_keys)\n                }\n",
+            "old_text": "        tier_rem: dict[str, float] = {}\n        min_rem = float(\"inf\")\n        min_lim = 10**9\n\n        for tier, skey in zip(self._tiers, scoped_keys):\n            dec = tier.consume(skey, cost=cost)\n            if not dec.allowed:\n                rem_snap = {\n                    t.spec.name: t.remaining(sk)\n                    for t, sk in zip(self._tiers, scoped_keys)\n                }\n",
+            "path": "ratelimit/hierarchy.py"
+          }
+        },
+        {
+          "id": "call_191f5abac5546dd1cce15b841e6090d1",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "            consumed.append((tier, skey))\n            tier_rem[tier.spec.name] = dec.remaining\n            min_rem = min(min_rem, dec.remaining)\n",
+            "old_text": "            tier_rem[tier.spec.name] = dec.remaining\n            min_rem = min(min_rem, dec.remaining)\n",
+            "path": "ratelimit/hierarchy.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_52ca13a551637ca0bd222167db35eb23",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ratelimit/token_bucket.py at line 5 (2 -> 2 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 718,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_500dd734907da7803d40d4384dcd4104",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ratelimit/token_bucket.py at line 13 (3 -> 3 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 718,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_4b77d680d387f685621762addf620d00",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ratelimit/token_bucket.py at line 29 (1 -> 1 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 703,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e5ec09e7893c1e6f40f674012dcd63f4",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ratelimit/token_bucket.py at line 37 (3 -> 4 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 702,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_219ab8bed02039452b2b142f1ab8f45d",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ratelimit/token_bucket.py at line 58 (2 -> 3 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 750,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_c0d4f7ad17c5249f9023b0fa806367eb",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ratelimit/token_bucket.py at line 74 (1 -> 1 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 733,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e58a9b4d9cd974868d5d5bd69e77c83c",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ratelimit/sliding_window.py at line 21 (5 -> 5 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 735,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_4b3a66b8fcb86a4100e4a1ea1c94e228",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ratelimit/sliding_window.py at line 35 (3 -> 3 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 718,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_708a1ae6dac766e7157d1c3b7a254ebb",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ratelimit/sliding_window.py at line 45 (4 -> 7 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 718,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_dfe329f1e90e334b488b4f6950c95b15",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ratelimit/hierarchy.py at line 108 (11 -> 14 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 702,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_191f5abac5546dd1cce15b841e6090d1",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated ratelimit/hierarchy.py at line 132 (2 -> 3 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 735,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 8596,
+        "completion_tokens": 1203,
+        "total_tokens": 9799,
+        "cached_prompt_tokens": 6912,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 18312,
+      "llm_ms": 10375,
+      "tool_exec_ms": 7932,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 31481,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_52ca13a551637ca0bd222167db35eb23",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_500dd734907da7803d40d4384dcd4104",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_4b77d680d387f685621762addf620d00",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e5ec09e7893c1e6f40f674012dcd63f4",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_219ab8bed02039452b2b142f1ab8f45d",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_c0d4f7ad17c5249f9023b0fa806367eb",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e58a9b4d9cd974868d5d5bd69e77c83c",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_4b3a66b8fcb86a4100e4a1ea1c94e228",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_708a1ae6dac766e7157d1c3b7a254ebb",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_dfe329f1e90e334b488b4f6950c95b15",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_191f5abac5546dd1cce15b841e6090d1",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 4,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_cc1e32bff99b07b469ec71255507f661",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 140,
+            "path": "ratelimit/token_bucket.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_02fed873f1cccdb81edbcd46ac36e936",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 130,
+            "path": "ratelimit/sliding_window.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_df1a6616256d3ceb190bfccbe3934f23",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 220,
+            "path": "ratelimit/hierarchy.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_cc1e32bff99b07b469ec71255507f661",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ratelimit/token_bucket.py (lines 1-98 of 98)\n1: \"\"\"Token-bucket rate limiter with burst capacity and refill tracking.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from dataclasses import dataclass\n6: from decimal import ROUND_CEILING, Decimal\n7: \n8: from ratelimit.clock import Clock, ManualClock\n9: from ratelimit.models import BucketSnapshot, RateLimitDecision, TokenBucketConfig\n10: \n11: \n12: @dataclass\n13: class _BucketState:\n14:     tokens: Decimal\n15:     last_refill_ms: int\n16: \n17: \n18: class TokenBucketLimiter:\n19:     \"\"\"Per-key token bucket supporting weighted requests and refunds.\"\"\"\n20: \n21:     def __init__(self, config: TokenBucketConfig, *, clock: Clock | None = None) -> None:\n22:         self.config = config\n23:         self.clock: Clock = clock if clock is not None else ManualClock()\n24:         self._buckets: dict[str, _BucketState] = {}\n25: \n26:     def _get_or_init(self, key: str, now_ms: int) -> _BucketState:\n27:         state = self._buckets.get(key)\n28:         if state is None:\n29:             state = _BucketState(tokens=Decimal(self.config.capacity), last_refill_ms=now_ms)\n30:             self._buckets[key] = state\n31:         return state\n32: \n33:     def _refill(self, state: _BucketState, now_ms: int) -> None:\n34:         elapsed_ms = max(0, now_ms - state.last_refill_ms)\n35:         if elapsed_ms == 0:\n36:             return\n37:         rate = Decimal(str(self.config.refill_per_sec))\n38:         added = Decimal(elapsed_ms) * rate / Decimal(1000)\n39:         state.tokens = min(Decimal(self.config.capacity), state.tokens + added)\n40:         state.last_refill_ms = now_ms\n41: \n42:     def consume(self, key: str, cost: int = 1) -> RateLimitDecision:\n43:         if cost <= 0:\n44:             raise ValueError(\"cost must be positive\")\n45:         now_ms = self.clock.now_ms()\n46:         state = self._get_or_init(key, now_ms)\n47:         self._refill(state, now_ms)\n48: \n49:         if state.tokens >= cost:\n50:             state.tokens -= cost\n51:             return RateLimitDecision(\n52:                 allowed=True,\n53:                 remaining=float(state.tokens),\n54:                 limit=self.config.capacity,\n55:                 retry_after_ms=0,\n56:             )\n57: \n58:         deficit = Decimal(cost) - state.tokens\n59:         rate = Decimal(str(self.config.refill_per_sec))\n60:         retry_ms = int(((deficit / rate) * Decimal(1000)).to_integral_value(rounding=ROUND_CEILING))\n61:         return RateLimitDecision(\n62:             allowed=False,\n63:             remaining=float(state.tokens),\n64:             limit=self.config.capacity,\n65:             retry_after_ms=max(1, retry_ms),\n66:         )\n67: \n68:     def refund(self, key: str, cost: int = 1) -> None:\n69:         if cost <= 0:\n70:             return\n71:         now_ms = self.clock.now_ms()\n72:         state = self._get_or_init(key, now_ms)\n73:         self._refill(state, now_ms)\n74:         state.tokens = min(Decimal(self.config.capacity), state.tokens + Decimal(cost))\n75: \n76:     def available(self, key: str) -> float:\n77:         now_ms = self.clock.now_ms()\n78:         state = self._get_or_init(key, now_ms)\n79:         self._refill(state, now_ms)\n80:         return float(state.tokens)\n81: \n82:     def snapshot(self, key: str) -> BucketSnapshot:\n83:         now_ms = self.clock.now_ms()\n84:         state = self._get_or_init(key, now_ms)\n85:         self._refill(state, now_ms)\n86:         return BucketSnapshot(\n87:             key=key,\n88:             tokens=float(state.tokens),\n89:             capacity=self.config.capacity,\n90:             refill_per_sec=self.config.refill_per_sec,\n91:             last_refill_ms=state.last_refill_ms,\n92:         )\n93: \n94:     def reset(self, key: str | None = None) -> None:\n95:         if key is None:\n96:             self._buckets.clear()\n97:         else:\n98:             self._buckets.pop(key, None)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 421,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_02fed873f1cccdb81edbcd46ac36e936",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ratelimit/sliding_window.py (lines 1-87 of 87)\n1: \"\"\"Exact sliding-window rate limiter with weighted entries and refund support.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from collections import deque\n6: \n7: from ratelimit.clock import Clock, ManualClock\n8: from ratelimit.models import RateLimitDecision, SlidingWindowConfig\n9: \n10: \n11: class SlidingWindowLimiter:\n12:     \"\"\"Tracks per-key request timestamps within a moving millisecond window.\"\"\"\n13: \n14:     def __init__(self, config: SlidingWindowConfig, *, clock: Clock | None = None) -> None:\n15:         self.config = config\n16:         self.clock: Clock = clock if clock is not None else ManualClock()\n17:         self._windows: dict[str, deque[tuple[int, int]]] = {}\n18: \n19:     def _evict(self, entries: deque[tuple[int, int]], now_ms: int) -> None:\n20:         cutoff = now_ms - self.config.window_ms\n21:         while entries and entries[0][0] <= cutoff:\n22:             entries.popleft()\n23: \n24:     def _current_usage(self, entries: deque[tuple[int, int]]) -> int:\n25:         return sum(weight for _, weight in entries)\n26: \n27:     def consume(self, key: str, cost: int = 1) -> RateLimitDecision:\n28:         if cost <= 0:\n29:             raise ValueError(\"cost must be positive\")\n30:         now_ms = self.clock.now_ms()\n31:         entries = self._windows.setdefault(key, deque())\n32:         self._evict(entries, now_ms)\n33: \n34:         used = self._current_usage(entries)\n35:         if used + cost <= self.config.limit:\n36:             entries.append((now_ms, cost))\n37:             remaining = self.config.limit - (used + cost)\n38:             return RateLimitDecision(\n39:                 allowed=True,\n40:                 remaining=float(remaining),\n41:                 limit=self.config.limit,\n42:                 retry_after_ms=0,\n43:             )\n44: \n45:         retry_after = self.config.window_ms\n46:         remaining_used = used\n47:         for ts, weight in entries:\n48:             remaining_used -= weight\n49:             if remaining_used + cost <= self.config.limit:\n50:                 retry_after = max(1, (ts + self.config.window_ms) - now_ms)\n51:                 break\n52:         return RateLimitDecision(\n53:             allowed=False,\n54:             remaining=float(max(0, self.config.limit - used)),\n55:             limit=self.config.limit,\n56:             retry_after_ms=retry_after,\n57:         )\n58: \n59:     def refund(self, key: str, cost: int = 1) -> None:\n60:         if cost <= 0:\n61:             return\n62:         entries = self._windows.get(key)\n63:         if not entries:\n64:             return\n65:         to_refund = cost\n66:         while entries and to_refund > 0:\n67:             ts, weight = entries.pop()\n68:             if weight > to_refund:\n69:                 entries.append((ts, weight - to_refund))\n70:                 to_refund = 0\n71:             else:\n72:                 to_refund -= weight\n73: \n74:     def used(self, key: str) -> int:\n75:         now_ms = self.clock.now_ms()\n76:         entries = self._windows.setdefault(key, deque())\n77:         self._evict(entries, now_ms)\n78:         return self._current_usage(entries)\n79: \n80:     def remaining(self, key: str) -> int:\n81:         return max(0, self.config.limit - self.used(key))\n82: \n83:     def reset(self, key: str | None = None) -> None:\n84:         if key is None:\n85:             self._windows.clear()\n86:         else:\n87:             self._windows.pop(key, None)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 500,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_df1a6616256d3ceb190bfccbe3934f23",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: ratelimit/hierarchy.py (lines 1-197 of 197)\n1: \"\"\"Multi-tier hierarchical tenant quota limiter (e.g. org -> team -> user).\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from dataclasses import dataclass\n6: \n7: from ratelimit.clock import Clock, ManualClock\n8: from ratelimit.models import RateLimitDecision, SlidingWindowConfig, TelemetryRecord, TokenBucketConfig\n9: from ratelimit.sliding_window import SlidingWindowLimiter\n10: from ratelimit.telemetry import TelemetryCollector\n11: from ratelimit.token_bucket import TokenBucketLimiter\n12: \n13: \n14: @dataclass(frozen=True)\n15: class TierSpec:\n16:     \"\"\"Configuration for a single level in a quota hierarchy.\"\"\"\n17: \n18:     name: str\n19:     token_bucket: TokenBucketConfig | None = None\n20:     sliding_window: SlidingWindowConfig | None = None\n21: \n22:     def __post_init__(self) -> None:\n23:         if self.token_bucket is None and self.sliding_window is None:\n24:             raise ValueError(f\"Tier {self.name!r} must configure at least one limiter\")\n25: \n26: \n27: class _TierRuntime:\n28:     def __init__(self, spec: TierSpec, clock: Clock) -> None:\n29:         self.spec = spec\n30:         self.tb = TokenBucketLimiter(spec.token_bucket, clock=clock) if spec.token_bucket else None\n31:         self.sw = SlidingWindowLimiter(spec.sliding_window, clock=clock) if spec.sliding_window else None\n32: \n33:     def consume(self, key: str, cost: int) -> RateLimitDecision:\n34:         tb_dec: RateLimitDecision | None = None\n35:         if self.tb is not None:\n36:             tb_dec = self.tb.consume(key, cost=cost)\n37:             if not tb_dec.allowed:\n38:                 return tb_dec\n39: \n40:         if self.sw is not None:\n41:             sw_dec = self.sw.consume(key, cost=cost)\n42:             if not sw_dec.allowed:\n43:                 if self.tb is not None:\n44:                     self.tb.refund(key, cost=cost)\n45:                 return sw_dec\n46:             if tb_dec is not None:\n47:                 return RateLimitDecision(\n48:                     allowed=True,\n49:                     remaining=min(tb_dec.remaining, sw_dec.remaining),\n50:                     limit=min(tb_dec.limit, sw_dec.limit),\n51:                     retry_after_ms=0,\n52:                 )\n53:             return sw_dec\n54: \n55:         assert tb_dec is not None\n56:         return tb_dec\n57: \n58:     def refund(self, key: str, cost: int) -> None:\n59:         if self.tb is not None:\n60:             self.tb.refund(key, cost=cost)\n61:         if self.sw is not None:\n62:             self.sw.refund(key, cost=cost)\n63: \n64:     def remaining(self, key: str) -> float:\n65:         vals: list[float] = []\n66:         if self.tb is not None:\n67:             vals.append(self.tb.available(key))\n68:         if self.sw is not None:\n69:             vals.append(float(self.sw.remaining(key)))\n70:         return min(vals) if vals else 0.0\n71: \n72: \n73: class HierarchicalQuotaLimiter:\n74:     \"\"\"Enforces ordered parent-to-child rate limits with optional telemetry.\"\"\"\n75: \n76:     def __init__(\n77:         self,\n78:         tiers: list[TierSpec],\n79:         *,\n80:         clock: Clock | None = None,\n81:         telemetry: TelemetryCollector | None = None,\n82:     ) -> None:\n83:         if not tiers:\n84:             raise ValueError(\"HierarchicalQuotaLimiter requires at least one tier\")\n85:         self.clock: Clock = clock if clock is not None else ManualClock()\n86:         self.telemetry = telemetry\n87:         self._tiers: list[_TierRuntime] = [_TierRuntime(t, self.clock) for t in tiers]\n88:         self._tier_map: dict[str, _TierRuntime] = {t.spec.name: t for t in self._tiers}\n89: \n90:     @property\n91:     def tier_names(self) -> tuple[str, ...]:\n92:         return tuple(t.spec.name for t in self._tiers)\n93: \n94:     def allow(self, tier_keys: tuple[str, ...] | list[str], *, cost: int = 1) -> RateLimitDecision:\n95:         if len(tier_keys) != len(self._tiers):\n96:             raise ValueError(\n97:                 f\"Expected {len(self._tiers)} tier keys ({self.tier_names}), got {len(tier_keys)}\"\n98:             )\n99:         if cost <= 0:\n100:             raise ValueError(\"cost must be positive\")\n101: \n102:         scoped_keys: list[str] = []\n103:         prefix = \"\"\n104:         for tier, raw_k in zip(self._tiers, tier_keys):\n105:             prefix = f\"{prefix}/{tier.spec.name}:{raw_k}\" if prefix else f\"{tier.spec.name}:{raw_k}\"\n106:             scoped_keys.append(prefix)\n107: \n108:         tier_rem: dict[str, float] = {}\n109:         consumed: list[tuple[_TierRuntime, str]] = []\n110:         min_rem = float(\"inf\")\n111:         min_lim = 10**9\n112: \n113:         for tier, skey in zip(self._tiers, scoped_keys):\n114:             dec = tier.consume(skey, cost=cost)\n115:             if not dec.allowed:\n116:                 for consumed_tier, consumed_key in reversed(consumed):\n117:                     consumed_tier.refund(consumed_key, cost=cost)\n118:                 rem_snap = {\n119:                     t.spec.name: t.remaining(sk)\n120:                     for t, sk in zip(self._tiers, scoped_keys)\n121:                 }\n122:                 rejected = RateLimitDecision(\n123:                     allowed=False,\n124:                     remaining=dec.remaining,\n125:                     limit=dec.limit,\n126:                     retry_after_ms=dec.retry_after_ms,\n127:                     rejected_tier=tier.spec.name,\n128:                     tier_remaining=rem_snap,\n129:                 )\n130:                 self._record(tuple(tier_keys), cost, rejected)\n131:                 return rejected\n132:             consumed.append((tier, skey))\n133:             tier_rem[tier.spec.name] = dec.remaining\n134:             min_rem = min(min_rem, dec.remaining)\n135:             min_lim = min(min_lim, dec.limit)\n136: \n137:         accepted = RateLimitDecision(\n138:             allowed=True,\n139:             remaining=min_rem,\n140:             limit=min_lim,\n141:             retry_after_ms=0,\n142:             rejected_tier=None,\n143:             tier_remaining=tier_rem,\n144:         )\n145:         self._record(tuple(tier_keys), cost, accepted)\n146:         return accepted\n147: \n148:     def remaining_for(self, tier_keys: tuple[str, ...] | list[str]) -> dict[str, float]:\n149:         if len(tier_keys) != len(self._tiers):\n150:             raise ValueError(f\"Expected {len(self._tiers)} tier keys, got {len(tier_keys)}\")\n151:         out: dict[str, float] = {}\n152:         prefix = \"\"\n153:         for tier, raw_k in zip(self._tiers, tier_keys):\n154:             prefix = f\"{prefix}/{tier.spec.name}:{raw_k}\" if prefix else f\"{tier.spec.name}:{raw_k}\"\n155:             out[tier.spec.name] = tier.remaining(prefix)\n156:         return out\n157: \n158:     def describe_tiers(self) -> list[dict[str, object]]:\n159:         \"\"\"Return structured metadata describing configured limits for every tier.\"\"\"\n160:         info: list[dict[str, object]] = []\n161:         for tier in self._tiers:\n162:             entry: dict[str, object] = {\"name\": tier.spec.name}\n163:             if tier.spec.token_bucket is not None:\n164:                 entry[\"token_bucket\"] = {\n165:                     \"capacity\": tier.spec.token_bucket.capacity,\n166:                     \"refill_per_sec\": tier.spec.token_bucket.refill_per_sec,\n167:                 }\n168:             if tier.spec.sliding_window is not None:\n169:                 entry[\"sliding_window\"] = {\n170:                     \"limit\": tier.spec.sliding_window.limit,\n171:                     \"window_ms\": tier.spec.sliding_window.window_ms,\n172:                 }\n173:             info.append(entry)\n174:         return info\n175: \n176:     def reset_all(self) -> None:\n177:         \"\"\"Clear all state across every tier's token buckets and sliding windows.\"\"\"\n178:         for tier in self._tiers:\n179:             if tier.tb is not None:\n180:                 tier.tb.reset()\n181:             if tier.sw is not None:\n182:                 tier.sw.reset()\n183: \n184:     def _record(self, path: tuple[str, ...], cost: int, dec: RateLimitDecision) -> None:\n185:         if self.telemetry is None:\n186:             return\n187:         self.telemetry.record(\n188:             TelemetryRecord(\n189:                 timestamp_ms=self.clock.now_ms(),\n190:                 path=path,\n191:                 cost=cost,\n192:                 allowed=dec.allowed,\n193:                 rejected_tier=dec.rejected_tier,\n194:                 retry_after_ms=dec.retry_after_ms,\n195:                 remaining_snapshot=dict(dec.tier_remaining),\n196:             )\n197:         )",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 468,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 4972,
+        "completion_tokens": 71,
+        "total_tokens": 5043,
+        "cached_prompt_tokens": 2944,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 5968,
+      "llm_ms": 5453,
+      "tool_exec_ms": 500,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 889,
+      "context_chars": 17648,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 38149,
+          "chars_after": 17648,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_06_distributed_rate_limiter__explore_1b95ff9b\\micro_call_53073b4372580fa02054e8f2f7373dc4_3070bc45.txt",
+          "summary_tokens": 0
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_cc1e32bff99b07b469ec71255507f661",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_02fed873f1cccdb81edbcd46ac36e936",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_df1a6616256d3ceb190bfccbe3934f23",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 5,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_44ff723638d2dccd81151e1efd08f568",
+          "name": "run_tests",
+          "arguments": {
+            "target": "tests/test_ratelimit.py"
+          }
+        },
+        {
+          "id": "call_703ba22123a79194367df14fde78408f",
+          "name": "get_diff",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_44ff723638d2dccd81151e1efd08f568",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 2953ms | isolation=docker_wsl]\n...                                                                      [100%]\n3 passed in 0.06s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 2953,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_703ba22123a79194367df14fde78408f",
+          "name": "get_diff",
+          "ok": true,
+          "output": "diff --git a/ratelimit/hierarchy.py b/ratelimit/hierarchy.py\nindex 5fde80d..8e76a88 100644\n--- a/ratelimit/hierarchy.py\n+++ b/ratelimit/hierarchy.py\n@@ -106,12 +106,15 @@ class HierarchicalQuotaLimiter:\n             scoped_keys.append(prefix)\n \n         tier_rem: dict[str, float] = {}\n+        consumed: list[tuple[_TierRuntime, str]] = []\n         min_rem = float(\"inf\")\n         min_lim = 10**9\n \n         for tier, skey in zip(self._tiers, scoped_keys):\n             dec = tier.consume(skey, cost=cost)\n             if not dec.allowed:\n+                for consumed_tier, consumed_key in reversed(consumed):\n+                    consumed_tier.refund(consumed_key, cost=cost)\n                 rem_snap = {\n                     t.spec.name: t.remaining(sk)\n                     for t, sk in zip(self._tiers, scoped_keys)\n@@ -126,6 +129,7 @@ class HierarchicalQuotaLimiter:\n                 )\n                 self._record(tuple(tier_keys), cost, rejected)\n                 return rejected\n+            consumed.append((tier, skey))\n             tier_rem[tier.spec.name] = dec.remaining\n             min_rem = min(min_rem, dec.remaining)\n             min_lim = min(min_lim, dec.limit)\ndiff --git a/ratelimit/sliding_window.py b/ratelimit/sliding_window.py\nindex 6721955..f832ee2 100644\n--- a/ratelimit/sliding_window.py\n+++ b/ratelimit/sliding_window.py\n@@ -18,11 +18,11 @@ class SlidingWindowLimiter:\n \n     def _evict(self, entries: deque[tuple[int, int]], now_ms: int) -> None:\n         cutoff = now_ms - self.config.window_ms\n-        while entries and entries[0][0] < cutoff:\n+        while entries and entries[0][0] <= cutoff:\n             entries.popleft()\n \n     def _current_usage(self, entries: deque[tuple[int, int]]) -> int:\n-        return len(entries)\n+        return sum(weight for _, weight in entries)\n \n     def consume(self, key: str, cost: int = 1) -> RateLimitDecision:\n         if cost <= 0:\n@@ -33,7 +33,7 @@ class SlidingWindowLimiter:\n \n         used = self._current_usage(entries)\n         if used + cost <= self.config.limit:\n-            entries.append((now_ms, 1))\n+            entries.append((now_ms, cost))\n             remaining = self.config.limit - (used + cost)\n             return RateLimitDecision(\n                 allowed=True,\n@@ -43,9 +43,12 @@ class SlidingWindowLimiter:\n             )\n \n         retry_after = self.config.window_ms\n-        if entries:\n-            oldest_ts = entries[0][0]\n-            retry_after = max(1, (oldest_ts + self.config.window_ms) - now_ms)\n+        remaining_used = used\n+        for ts, weight in entries:\n+            remaining_used -= weight\n+            if remaining_used + cost <= self.config.limit:\n+                retry_after = max(1, (ts + self.config.window_ms) - now_ms)\n+                break\n         return RateLimitDecision(\n             allowed=False,\n             remaining=float(max(0, self.config.limit - used)),\ndiff --git a/ratelimit/token_bucket.py b/ratelimit/token_bucket.py\nindex e13801c..e5f3410 100644\n--- a/ratelimit/token_bucket.py\n+++ b/ratelimit/token_bucket.py\n@@ -2,8 +2,8 @@\n \n from __future__ import annotations\n \n-import math\n from dataclasses import dataclass\n+from decimal import ROUND_CEILING, Decimal\n \n from ratelimit.clock import Clock, ManualClock\n from ratelimit.models import BucketSnapshot, RateLimitDecision, TokenBucketConfig\n@@ -11,7 +11,7 @@ from ratelimit.models import BucketSnapshot, RateLimitDecision, TokenBucketConfi\n \n @dataclass\n class _BucketState:\n-    tokens: int\n+    tokens: Decimal\n     last_refill_ms: int\n \n \n@@ -26,7 +26,7 @@ class TokenBucketLimiter:\n     def _get_or_init(self, key: str, now_ms: int) -> _BucketState:\n         state = self._buckets.get(key)\n         if state is None:\n-            state = _BucketState(tokens=self.config.capacity, last_refill_ms=now_ms)\n+            state = _BucketState(tokens=Decimal(self.config.capacity), last_refill_ms=now_ms)\n             self._buckets[key] = state\n         return state\n \n@@ -34,8 +34,9 @@ class TokenBucketLimiter:\n         elapsed_ms = max(0, now_ms - state.last_refill_ms)\n         if elapsed_ms == 0:\n             return\n-        added = int((elapsed_ms / 1000.0) * self.config.refill_per_sec)\n-        state.tokens = min(self.config.capacity, state.tokens + added)\n+        rate = Decimal(str(self.config.refill_per_sec))\n+        added = Decimal(elapsed_ms) * rate / Decimal(1000)\n+        state.tokens = min(Decimal(self.config.capacity), state.tokens + added)\n         state.last_refill_ms = now_ms\n \n     def consume(self, key: str, cost: int = 1) -> RateLimitDecision:\n@@ -54,8 +55,9 @@ class TokenBucketLimiter:\n                 retry_after_ms=0,\n             )\n \n-        deficit = cost - state.tokens\n-        retry_ms = math.ceil((deficit / self.config.refill_per_sec) * 1000.0)\n+        deficit = Decimal(cost) - state.tokens\n+        rate = Decimal(str(self.config.refill_per_sec))\n+        retry_ms = int(((deficit / rate) * Decimal(1000)).to_integral_value(rounding=ROUND_CEILING))\n         return RateLimitDecision(\n             allowed=False,\n             remaining=float(state.tokens),\n@@ -69,7 +71,7 @@ class TokenBucketLimiter:\n         now_ms = self.clock.now_ms()\n         state = self._get_or_init(key, now_ms)\n         self._refill(state, now_ms)\n-        state.tokens = min(self.config.capacity, state.tokens + cost)\n+        state.tokens = min(Decimal(self.config.capacity), state.tokens + Decimal(cost))\n \n     def available(self, key: str) -> float:\n         now_ms = self.clock.now_ms()\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 375,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 7515,
+        "completion_tokens": 45,
+        "total_tokens": 7560,
+        "cached_prompt_tokens": 3456,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 8516,
+      "llm_ms": 5171,
+      "tool_exec_ms": 3328,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 28695,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 34201,
+          "chars_after": 28695,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_06_distributed_rate_limiter__explore_1b95ff9b\\micro_call_d40fe9d4db0990f36498b5895b8d61fd_fe45a790.txt",
+          "summary_tokens": 0
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_44ff723638d2dccd81151e1efd08f568",
+          "tool": "run_tests",
+          "action": "allow",
+          "source": "default_allow",
+          "reason": "Execution allowed.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_703ba22123a79194367df14fde78408f",
+          "tool": "get_diff",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 6,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_98d14d860551de0e1b7a0ecb62de9abb",
+          "name": "run_tests",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_98d14d860551de0e1b7a0ecb62de9abb",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 3218ms | isolation=docker_wsl]\n...                                                                      [100%]\n3 passed in 0.05s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3218,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 9321,
+        "completion_tokens": 34,
+        "total_tokens": 9355,
+        "cached_prompt_tokens": 7040,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 21015,
+      "llm_ms": 5718,
+      "tool_exec_ms": 3218,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 35678,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L3_summary",
+          "chars_before": 34632,
+          "chars_after": 35678,
+          "artifact_path": "D:\\tracecode\\data\\transcripts\\lh_06_distributed_rate_limiter__explore_1b95ff9b_step6_aff62b.jsonl",
+          "summary_tokens": 5056
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_98d14d860551de0e1b7a0ecb62de9abb",
+          "tool": "run_tests",
+          "action": "allow",
+          "source": "default_allow",
+          "reason": "Execution allowed.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 7,
+      "thought": "Fixed all three rate-limiter bugs with small targeted changes:\n\n- Token bucket now uses exact `Decimal` refill accounting, avoiding integer truncation and float drift, with accurate ceiling-based `retry_after_ms`.\n- Sliding window now evicts entries at the exact half-open boundary, tracks full weighted request costs, and computes retry time based on when enough weighted capacity expires.\n- Hierarchical quota evaluation now rolls back all previously consumed ancestor quotas when a child tier rejects.\n\nVerification:\n- `tests/test_ratelimit.py`: 3 passed\n- Full pytest suite: 3 passed",
+      "tool_calls": [],
+      "tool_results": [],
+      "usage": {
+        "prompt_tokens": 7563,
+        "completion_tokens": 144,
+        "total_tokens": 7707,
+        "cached_prompt_tokens": 6656,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 5514,
+      "llm_ms": 5500,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 28929,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 35937,
+          "chars_after": 28929,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_06_distributed_rate_limiter__explore_1b95ff9b\\micro_call_02fed873f1cccdb81edbcd46ac36e936_daa61ffc.txt",
+          "summary_tokens": 0
+        }
+      ],
+      "permission_decisions": []
+    }
+  ],
+  "final_summary": "Fixed all three rate-limiter bugs with small targeted changes:\n\n- Token bucket now uses exact `Decimal` refill accounting, avoiding integer truncation and float drift, with accurate ceiling-based `retry_after_ms`.\n- Sliding window now evicts entries at the exact half-open boundary, tracks full weighted request costs, and computes retry time based on when enough weighted capacity expires.\n- Hierarchical quota evaluation now rolls back all previously consumed ancestor quotas when a child tier rejects.\n\nVerification:\n- `tests/test_ratelimit.py`: 3 passed\n- Full pytest suite: 3 passed",
+  "patch_diff": "diff --git a/ratelimit/hierarchy.py b/ratelimit/hierarchy.py\nindex 5fde80d..8e76a88 100644\n--- a/ratelimit/hierarchy.py\n+++ b/ratelimit/hierarchy.py\n@@ -106,12 +106,15 @@ class HierarchicalQuotaLimiter:\n             scoped_keys.append(prefix)\n \n         tier_rem: dict[str, float] = {}\n+        consumed: list[tuple[_TierRuntime, str]] = []\n         min_rem = float(\"inf\")\n         min_lim = 10**9\n \n         for tier, skey in zip(self._tiers, scoped_keys):\n             dec = tier.consume(skey, cost=cost)\n             if not dec.allowed:\n+                for consumed_tier, consumed_key in reversed(consumed):\n+                    consumed_tier.refund(consumed_key, cost=cost)\n                 rem_snap = {\n                     t.spec.name: t.remaining(sk)\n                     for t, sk in zip(self._tiers, scoped_keys)\n@@ -126,6 +129,7 @@ class HierarchicalQuotaLimiter:\n                 )\n                 self._record(tuple(tier_keys), cost, rejected)\n                 return rejected\n+            consumed.append((tier, skey))\n             tier_rem[tier.spec.name] = dec.remaining\n             min_rem = min(min_rem, dec.remaining)\n             min_lim = min(min_lim, dec.limit)\ndiff --git a/ratelimit/sliding_window.py b/ratelimit/sliding_window.py\nindex 6721955..f832ee2 100644\n--- a/ratelimit/sliding_window.py\n+++ b/ratelimit/sliding_window.py\n@@ -18,11 +18,11 @@ class SlidingWindowLimiter:\n \n     def _evict(self, entries: deque[tuple[int, int]], now_ms: int) -> None:\n         cutoff = now_ms - self.config.window_ms\n-        while entries and entries[0][0] < cutoff:\n+        while entries and entries[0][0] <= cutoff:\n             entries.popleft()\n \n     def _current_usage(self, entries: deque[tuple[int, int]]) -> int:\n-        return len(entries)\n+        return sum(weight for _, weight in entries)\n \n     def consume(self, key: str, cost: int = 1) -> RateLimitDecision:\n         if cost <= 0:\n@@ -33,7 +33,7 @@ class SlidingWindowLimiter:\n \n         used = self._current_usage(entries)\n         if used + cost <= self.config.limit:\n-            entries.append((now_ms, 1))\n+            entries.append((now_ms, cost))\n             remaining = self.config.limit - (used + cost)\n             return RateLimitDecision(\n                 allowed=True,\n@@ -43,9 +43,12 @@ class SlidingWindowLimiter:\n             )\n \n         retry_after = self.config.window_ms\n-        if entries:\n-            oldest_ts = entries[0][0]\n-            retry_after = max(1, (oldest_ts + self.config.window_ms) - now_ms)\n+        remaining_used = used\n+        for ts, weight in entries:\n+            remaining_used -= weight\n+            if remaining_used + cost <= self.config.limit:\n+                retry_after = max(1, (ts + self.config.window_ms) - now_ms)\n+                break\n         return RateLimitDecision(\n             allowed=False,\n             remaining=float(max(0, self.config.limit - used)),\ndiff --git a/ratelimit/token_bucket.py b/ratelimit/token_bucket.py\nindex e13801c..e5f3410 100644\n--- a/ratelimit/token_bucket.py\n+++ b/ratelimit/token_bucket.py\n@@ -2,8 +2,8 @@\n \n from __future__ import annotations\n \n-import math\n from dataclasses import dataclass\n+from decimal import ROUND_CEILING, Decimal\n \n from ratelimit.clock import Clock, ManualClock\n from ratelimit.models import BucketSnapshot, RateLimitDecision, TokenBucketConfig\n@@ -11,7 +11,7 @@ from ratelimit.models import BucketSnapshot, RateLimitDecision, TokenBucketConfi\n \n @dataclass\n class _BucketState:\n-    tokens: int\n+    tokens: Decimal\n     last_refill_ms: int\n \n \n@@ -26,7 +26,7 @@ class TokenBucketLimiter:\n     def _get_or_init(self, key: str, now_ms: int) -> _BucketState:\n         state = self._buckets.get(key)\n         if state is None:\n-            state = _BucketState(tokens=self.config.capacity, last_refill_ms=now_ms)\n+            state = _BucketState(tokens=Decimal(self.config.capacity), last_refill_ms=now_ms)\n             self._buckets[key] = state\n         return state\n \n@@ -34,8 +34,9 @@ class TokenBucketLimiter:\n         elapsed_ms = max(0, now_ms - state.last_refill_ms)\n         if elapsed_ms == 0:\n             return\n-        added = int((elapsed_ms / 1000.0) * self.config.refill_per_sec)\n-        state.tokens = min(self.config.capacity, state.tokens + added)\n+        rate = Decimal(str(self.config.refill_per_sec))\n+        added = Decimal(elapsed_ms) * rate / Decimal(1000)\n+        state.tokens = min(Decimal(self.config.capacity), state.tokens + added)\n         state.last_refill_ms = now_ms\n \n     def consume(self, key: str, cost: int = 1) -> RateLimitDecision:\n@@ -54,8 +55,9 @@ class TokenBucketLimiter:\n                 retry_after_ms=0,\n             )\n \n-        deficit = cost - state.tokens\n-        retry_ms = math.ceil((deficit / self.config.refill_per_sec) * 1000.0)\n+        deficit = Decimal(cost) - state.tokens\n+        rate = Decimal(str(self.config.refill_per_sec))\n+        retry_ms = int(((deficit / rate) * Decimal(1000)).to_integral_value(rounding=ROUND_CEILING))\n         return RateLimitDecision(\n             allowed=False,\n             remaining=float(state.tokens),\n@@ -69,7 +71,7 @@ class TokenBucketLimiter:\n         now_ms = self.clock.now_ms()\n         state = self._get_or_init(key, now_ms)\n         self._refill(state, now_ms)\n-        state.tokens = min(self.config.capacity, state.tokens + cost)\n+        state.tokens = min(Decimal(self.config.capacity), state.tokens + Decimal(cost))\n \n     def available(self, key: str) -> float:\n         now_ms = self.clock.now_ms()\n",
+  "modified_files": [
+    "ratelimit/hierarchy.py",
+    "ratelimit/sliding_window.py",
+    "ratelimit/token_bucket.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 50724,
+    "completion_tokens": 2962,
+    "total_tokens": 53686,
+    "cached_prompt_tokens": 28288,
+    "cache_creation_tokens": 0
+  },
+  "total_llm_ms": 44982,
+  "total_tool_exec_ms": 38460,
+  "total_approval_wait_ms": 0,
+  "compaction_count": 4,
+  "edit_failure_count": 0,
+  "edit_recovery_count": 0,
+  "workspace_type": "benchmark",
+  "source_repo_dir": null,
+  "session_id": null,
+  "parent_run_id": null,
+  "checkpoint_step": 6,
+  "config_fingerprint": "c8cd775f99efb9808435",
+  "cache_break_events": [
+    {
+      "step_index": 4,
+      "prev_cached": 6912,
+      "cur_cached": 2944,
+      "drop_tokens": 3968
+    }
+  ],
+  "selected_mode_reason": "",
+  "goal_judge_events": [],
+  "started_at": "2026-12-26T00:49:15.472652+00:00",
+  "finished_at": "2026-12-26T00:50:51.797410+00:00",
+  "stop_reason": "model_finished",
+  "error": null
+}

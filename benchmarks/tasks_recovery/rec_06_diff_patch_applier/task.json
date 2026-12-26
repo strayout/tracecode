@@ -1,0 +1,11 @@
+{
+  "task_id": "rec_06_diff_patch_applier",
+  "title": "Fix multi-hunk offset drift, CRLF preservation, and No-Newline-at-EOF patch handling",
+  "description": "In the unified diff parser and patch applier (`patchkit/`), fix three defects without modifying tests:\n1. Multi-hunk cumulative line offset (`patchkit/applier.py`): When applying a multi-hunk unified diff where earlier hunks insert or delete lines, subsequent hunks must adjust their target index by the cumulative delta (`added - removed`) from prior hunks rather than indexing into the already-mutated line buffer with raw `old_start - 1`.\n2. CRLF line-ending preservation (`patchkit/applier.py`): Patching a source file that uses `\\r\\n` (CRLF) line endings must preserve `\\r\\n` across all existing and newly inserted lines, while LF files continue using `\\n`.\n3. `\\ No newline at end of file` marker (`patchkit/parser.py` & `patchkit/applier.py`): `parse_unified_diff()` must recognize `\\ No newline at end of file` markers following `-`, `+`, or context lines instead of raising a parse error, and `apply_patch()` must accurately remove or add the final trailing newline when the patch transitions a file between having and lacking a trailing newline.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_patchkit.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["patchkit/parser.py", "patchkit/applier.py"],
+  "category": "recovery_tricky_edit",
+  "difficulty": "hard"
+}

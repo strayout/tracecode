@@ -1,0 +1,1105 @@
+{
+  "run_id": "lh_05_rbac_policy_engine__text",
+  "task_id": "lh_05_rbac_policy_engine",
+  "prompt": "",
+  "mode": "text",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_4d09f979c1598744f49f150df0ec80e4",
+          "name": "list_files",
+          "arguments": {
+            "path": "authz"
+          }
+        },
+        {
+          "id": "call_55714201bfd35e0a1f7953494de0183e",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 400,
+            "path": "tests/test_authz.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_9e82280009dcac8e6f6ac38bdb91a881",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 400,
+            "path": "authz/engine.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_5f63b5fb946e53ab0bc2715ae0d239c0",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 300,
+            "path": "authz/matcher.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_d754baf9a4c97817fb92fc95f8e7e978",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 300,
+            "path": "authz/cache.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_4d09f979c1598744f49f150df0ec80e4",
+          "name": "list_files",
+          "ok": true,
+          "output": "authz/__init__.py\nauthz/audit.py\nauthz/cache.py\nauthz/engine.py\nauthz/hierarchy.py\nauthz/matcher.py\nauthz/models.py",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 531,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_55714201bfd35e0a1f7953494de0183e",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: tests/test_authz.py (lines 1-61 of 61)\n1: \"\"\"Visible tests for hierarchical RBAC/ABAC policy engine.\"\"\"\n2: \n3: from authz import (\n4:     AccessRequest,\n5:     Effect,\n6:     PolicyEngine,\n7:     PolicyRule,\n8:     match_resource,\n9: )\n10: \n11: \n12: def test_explicit_deny_overrides_inherited_allow():\n13:     engine = PolicyEngine()\n14:     engine.define_role(\n15:         \"developer\",\n16:         [PolicyRule(\"allow-all-projects\", Effect.ALLOW, (\"repo:read\", \"repo:write\"), (\"projects/**\",))],\n17:     )\n18:     engine.define_role(\n19:         \"contractor\",\n20:         [PolicyRule(\"deny-prod-secrets\", Effect.DENY, (\"repo:*\",), (\"projects/prod/secrets\",))],\n21:     )\n22:     engine.add_inheritance(\"contractor\", \"developer\")\n23:     engine.register_principal(\"bob\", roles=[\"contractor\"])\n24: \n25:     d_ok = engine.evaluate(AccessRequest(\"bob\", \"repo:read\", \"projects/staging/app\"))\n26:     assert d_ok.allowed is True\n27: \n28:     d_denied = engine.evaluate(AccessRequest(\"bob\", \"repo:read\", \"projects/prod/secrets\"))\n29:     assert d_denied.allowed is False\n30:     assert d_denied.effect == Effect.DENY\n31:     assert \"deny-prod-secrets\" in d_denied.matched_rule_ids\n32: \n33: \n34: def test_single_vs_double_wildcard_and_literal_dots():\n35:     assert match_resource(\"projects/*/secrets\", \"projects/alpha/secrets\") is True\n36:     assert match_resource(\"projects/*/secrets\", \"projects/alpha/beta/secrets\") is False\n37:     assert match_resource(\"projects/**/secrets\", \"projects/alpha/beta/secrets\") is True\n38:     assert match_resource(\"projects/**/secrets\", \"projects/secrets\") is True\n39:     assert match_resource(\"api/v1.0/users\", \"api/v1.0/users\") is True\n40:     assert match_resource(\"api/v1.0/users\", \"api/v1X0/users\") is False\n41: \n42: \n43: def test_cache_invalidation_on_inherited_role_rule_update():\n44:     engine = PolicyEngine()\n45:     engine.define_role(\n46:         \"base_reader\",\n47:         [PolicyRule(\"r-read\", Effect.ALLOW, (\"doc:read\",), (\"docs/*\",))],\n48:     )\n49:     engine.define_role(\"team_member\", [])\n50:     engine.add_inheritance(\"team_member\", \"base_reader\")\n51:     engine.register_principal(\"alice\", roles=[\"team_member\"])\n52: \n53:     req = AccessRequest(\"alice\", \"doc:read\", \"docs/guide\")\n54:     assert engine.evaluate(req).allowed is True\n55:     assert engine.evaluate(req).cached is True\n56: \n57:     # Revoke read access on parent role -> alice's cached decision MUST invalidate!\n58:     engine.update_role_rules(\"base_reader\", [])\n59:     d_after = engine.evaluate(req)\n60:     assert d_after.cached is False\n61:     assert d_after.allowed is False",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 516,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_9e82280009dcac8e6f6ac38bdb91a881",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: authz/engine.py (lines 1-158 of 158)\n1: \"\"\"Core RBAC/ABAC policy evaluation engine.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from authz.cache import DecisionCache\n6: from authz.hierarchy import RoleGraph\n7: from authz.matcher import evaluate_conditions, match_action, match_resource\n8: from authz.models import AccessRequest, Decision, Effect, PolicyRule, Principal, Role\n9: \n10: \n11: class PolicyEngine:\n12:     \"\"\"Evaluates access requests over roles, inheritance hierarchies, and ABAC conditions.\"\"\"\n13: \n14:     def __init__(self, *, cache_size: int = 1024) -> None:\n15:         self._roles: dict[str, Role] = {}\n16:         self._principals: dict[str, Principal] = {}\n17:         self.graph = RoleGraph()\n18:         self.cache = DecisionCache(max_entries=cache_size)\n19: \n20:     def define_role(\n21:         self,\n22:         role_id: str,\n23:         rules: list[PolicyRule] | None = None,\n24:         *,\n25:         description: str = \"\",\n26:     ) -> Role:\n27:         role = Role(role_id=role_id, rules=list(rules or []), description=description)\n28:         self._roles[role_id] = role\n29:         self.graph.ensure_node(role_id)\n30:         self.cache.invalidate_role(role_id)\n31:         return role\n32: \n33:     def update_role_rules(self, role_id: str, rules: list[PolicyRule]) -> Role:\n34:         if role_id not in self._roles:\n35:             raise KeyError(f\"Unknown role: {role_id}\")\n36:         self._roles[role_id].rules = list(rules)\n37:         self.cache.invalidate_role(role_id)\n38:         return self._roles[role_id]\n39: \n40:     def add_rule(self, role_id: str, rule: PolicyRule) -> None:\n41:         if role_id not in self._roles:\n42:             raise KeyError(f\"Unknown role: {role_id}\")\n43:         self._roles[role_id].rules.append(rule)\n44:         self.cache.invalidate_role(role_id)\n45: \n46:     def add_inheritance(self, child_role: str, parent_role: str) -> None:\n47:         if child_role not in self._roles or parent_role not in self._roles:\n48:             raise KeyError(f\"Both roles must exist: {child_role!r}, {parent_role!r}\")\n49:         self.graph.add_inheritance(child_role, parent_role)\n50:         self.cache.invalidate_role(child_role)\n51: \n52:     def remove_inheritance(self, child_role: str, parent_role: str) -> None:\n53:         self.graph.remove_inheritance(child_role, parent_role)\n54:         self.cache.invalidate_role(child_role)\n55: \n56:     def register_principal(\n57:         self,\n58:         principal_id: str,\n59:         *,\n60:         roles: set[str] | list[str] | None = None,\n61:         attributes: dict[str, object] | None = None,\n62:     ) -> Principal:\n63:         p = Principal(\n64:             principal_id=principal_id,\n65:             roles=set(roles or ()),\n66:             attributes=dict(attributes or {}),\n67:         )\n68:         self._principals[principal_id] = p\n69:         self.cache.invalidate_principal(principal_id)\n70:         return p\n71: \n72:     def assign_role(self, principal_id: str, role_id: str) -> None:\n73:         if principal_id not in self._principals:\n74:             raise KeyError(f\"Unknown principal: {principal_id}\")\n75:         if role_id not in self._roles:\n76:             raise KeyError(f\"Unknown role: {role_id}\")\n77:         self._principals[principal_id].roles.add(role_id)\n78:         self.cache.invalidate_principal(principal_id)\n79: \n80:     def revoke_role(self, principal_id: str, role_id: str) -> None:\n81:         if principal_id not in self._principals:\n82:             raise KeyError(f\"Unknown principal: {principal_id}\")\n83:         self._principals[principal_id].roles.discard(role_id)\n84:         self.cache.invalidate_principal(principal_id)\n85: \n86:     def get_role(self, role_id: str) -> Role | None:\n87:         return self._roles.get(role_id)\n88: \n89:     def get_principal(self, principal_id: str) -> Principal | None:\n90:         return self._principals.get(principal_id)\n91: \n92:     def list_roles(self) -> list[Role]:\n93:         return [self._roles[k] for k in sorted(self._roles)]\n94: \n95:     @staticmethod\n96:     def _rule_matches(rule: PolicyRule, req: AccessRequest, principal: Principal) -> bool:\n97:         action_ok = any(match_action(pat, req.action) for pat in rule.actions)\n98:         if not action_ok:\n99:             return False\n100:         resource_ok = any(match_resource(pat, req.resource) for pat in rule.resources)\n101:         if not resource_ok:\n102:             return False\n103:         if rule.conditions and not evaluate_conditions(rule.conditions, principal, req.context):\n104:             return False\n105:         return True\n106: \n107:     def evaluate(self, req: AccessRequest, *, use_cache: bool = True) -> Decision:\n108:         if use_cache:\n109:             cached = self.cache.get(req)\n110:             if cached is not None:\n111:                 return cached\n112: \n113:         principal = self._principals.get(req.principal_id)\n114:         if principal is None:\n115:             decision = Decision(\n116:                 allowed=False,\n117:                 effect=Effect.DENY,\n118:                 matched_rule_ids=(),\n119:                 effective_roles=(),\n120:                 reason=\"unknown_principal\",\n121:                 cached=False,\n122:             )\n123:             return decision\n124: \n125:         effective_roles = self.graph.expand_roles(principal.roles)\n126:         decision: Decision | None = None\n127:         for role_id in effective_roles:\n128:             role = self._roles.get(role_id)\n129:             if role is None:\n130:                 continue\n131:             for rule in role.rules:\n132:                 if self._rule_matches(rule, req, principal):\n133:                     allowed = rule.effect == Effect.ALLOW\n134:                     decision = Decision(\n135:                         allowed=allowed,\n136:                         effect=rule.effect,\n137:                         matched_rule_ids=(rule.rule_id,),\n138:                         effective_roles=tuple(effective_roles),\n139:                         reason=f\"matched:{rule.rule_id}\",\n140:                         cached=False,\n141:                     )\n142:                     break\n143:             if decision is not None:\n144:                 break\n145: \n146:         if decision is None:\n147:             decision = Decision(\n148:                 allowed=False,\n149:                 effect=Effect.DENY,\n150:                 matched_rule_ids=(),\n151:                 effective_roles=tuple(effective_roles),\n152:                 reason=\"default_deny\",\n153:                 cached=False,\n154:             )\n155: \n156:         if use_cache:\n157:             self.cache.put(req, decision, principal.roles)\n158:         return decision",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 485,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_5f63b5fb946e53ab0bc2715ae0d239c0",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: authz/matcher.py (lines 1-82 of 82)\n1: \"\"\"Pattern matchers for actions, hierarchical resource paths, and ABAC conditions.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import re\n6: from typing import Any\n7: \n8: from authz.models import Condition, Principal\n9: \n10: \n11: def match_resource(pattern: str, resource: str) -> bool:\n12:     \"\"\"Return True if `resource` path matches wildcard `pattern`.\"\"\"\n13:     if pattern == resource:\n14:         return True\n15:     regex = \"^\" + pattern.replace(\"**\", \".*\").replace(\"*\", \".*\") + \"$\"\n16:     return re.match(regex, resource) is not None\n17: \n18: \n19: def match_action(pattern: str, action: str) -> bool:\n20:     \"\"\"Match colon-separated or plain action names (e.g. 'secrets:*' or '*').\"\"\"\n21:     if pattern == \"*\" or pattern == action:\n22:         return True\n23:     escaped = re.escape(pattern).replace(r\"\\*\", \"[^:]*\")\n24:     return re.match(f\"^{escaped}$\", action) is not None\n25: \n26: \n27: def _lookup_attribute(\n28:     attribute: str,\n29:     principal: Principal,\n30:     context: dict[str, Any],\n31: ) -> tuple[bool, Any]:\n32:     if attribute.startswith(\"principal.\"):\n33:         key = attribute[len(\"principal.\") :]\n34:         if key in principal.attributes:\n35:             return True, principal.attributes[key]\n36:         return False, None\n37:     if attribute.startswith(\"ctx.\"):\n38:         key = attribute[len(\"ctx.\") :]\n39:         if key in context:\n40:             return True, context[key]\n41:         return False, None\n42:     if attribute in context:\n43:         return True, context[attribute]\n44:     if attribute in principal.attributes:\n45:         return True, principal.attributes[attribute]\n46:     return False, None\n47: \n48: \n49: def evaluate_condition(\n50:     cond: Condition,\n51:     principal: Principal,\n52:     context: dict[str, Any],\n53: ) -> bool:\n54:     found, actual = _lookup_attribute(cond.attribute, principal, context)\n55:     if not found:\n56:         return False\n57: \n58:     op = cond.operator\n59:     target = cond.value\n60:     if op == \"eq\":\n61:         return actual == target\n62:     if op == \"ne\":\n63:         return actual != target\n64:     if op == \"in\":\n65:         return isinstance(target, (list, tuple, set, frozenset)) and actual in target\n66:     if op == \"not_in\":\n67:         return isinstance(target, (list, tuple, set, frozenset)) and actual not in target\n68:     if op == \"prefix\":\n69:         return isinstance(actual, str) and isinstance(target, str) and actual.startswith(target)\n70:     if op == \"gte\":\n71:         return isinstance(actual, (int, float)) and isinstance(target, (int, float)) and actual >= target\n72:     if op == \"lte\":\n73:         return isinstance(actual, (int, float)) and isinstance(target, (int, float)) and actual <= target\n74:     raise ValueError(f\"Unsupported condition operator: {op!r}\")\n75: \n76: \n77: def evaluate_conditions(\n78:     conditions: tuple[Condition, ...],\n79:     principal: Principal,\n80:     context: dict[str, Any],\n81: ) -> bool:\n82:     return all(evaluate_condition(c, principal, context) for c in conditions)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 468,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_d754baf9a4c97817fb92fc95f8e7e978",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: authz/cache.py (lines 1-85 of 85)\n1: \"\"\"LRU decision cache with invalidation helpers for PolicyEngine.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import json\n6: from collections import OrderedDict\n7: from typing import Any\n8: \n9: from authz.models import AccessRequest, Decision\n10: \n11: \n12: class DecisionCache:\n13:     \"\"\"Bounded LRU cache storing authorization decisions.\"\"\"\n14: \n15:     def __init__(self, max_entries: int = 1024) -> None:\n16:         self._max_entries = max(1, max_entries)\n17:         self._store: OrderedDict[str, tuple[Decision, set[str]]] = OrderedDict()\n18:         self._version: int = 0\n19:         self.hits: int = 0\n20:         self.misses: int = 0\n21: \n22:     @property\n23:     def version(self) -> int:\n24:         return self._version\n25: \n26:     @staticmethod\n27:     def make_key(req: AccessRequest) -> str:\n28:         ctx_blob = json.dumps(req.context, sort_keys=True, default=str)\n29:         return f\"{req.principal_id}|{req.action}|{req.resource}|{ctx_blob}\"\n30: \n31:     def get(self, req: AccessRequest) -> Decision | None:\n32:         key = self.make_key(req)\n33:         entry = self._store.get(key)\n34:         if entry is None:\n35:             self.misses += 1\n36:             return None\n37:         self._store.move_to_end(key)\n38:         self.hits += 1\n39:         decision, _ = entry\n40:         return Decision(\n41:             allowed=decision.allowed,\n42:             effect=decision.effect,\n43:             matched_rule_ids=decision.matched_rule_ids,\n44:             effective_roles=decision.effective_roles,\n45:             reason=decision.reason,\n46:             cached=True,\n47:         )\n48: \n49:     def put(self, req: AccessRequest, decision: Decision, direct_roles: set[str]) -> None:\n50:         key = self.make_key(req)\n51:         self._store[key] = (decision, set(direct_roles))\n52:         self._store.move_to_end(key)\n53:         while len(self._store) > self._max_entries:\n54:             self._store.popitem(last=False)\n55: \n56:     def invalidate_role(self, role_id: str) -> int:\n57:         \"\"\"Evict cached entries whose direct roles include `role_id`.\"\"\"\n58:         to_delete = [k for k, (_, roles) in self._store.items() if role_id in roles]\n59:         for k in to_delete:\n60:             del self._store[k]\n61:         return len(to_delete)\n62: \n63:     def invalidate_principal(self, principal_id: str) -> int:\n64:         prefix = f\"{principal_id}|\"\n65:         to_delete = [k for k in self._store if k.startswith(prefix)]\n66:         for k in to_delete:\n67:             del self._store[k]\n68:         return len(to_delete)\n69: \n70:     def invalidate_all(self) -> int:\n71:         count = len(self._store)\n72:         self._store.clear()\n73:         self._version += 1\n74:         return count\n75: \n76:     def size(self) -> int:\n77:         return len(self._store)\n78: \n79:     def stats(self) -> dict[str, Any]:\n80:         return {\n81:             \"entries\": len(self._store),\n82:             \"version\": self._version,\n83:             \"hits\": self.hits,\n84:             \"misses\": self.misses,\n85:         }",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 375,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1093,
+        "completion_tokens": 95,
+        "total_tokens": 1188,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 6608,
+      "llm_ms": 5764,
+      "tool_exec_ms": 843,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 1532,
+      "context_chars": 2422,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_4d09f979c1598744f49f150df0ec80e4",
+          "tool": "list_files",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_55714201bfd35e0a1f7953494de0183e",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_9e82280009dcac8e6f6ac38bdb91a881",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_5f63b5fb946e53ab0bc2715ae0d239c0",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_d754baf9a4c97817fb92fc95f8e7e978",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 2,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_d5f6bfd34a3ba1d1244949e6cab836d0",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 300,
+            "path": "authz/hierarchy.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_c1a0bc5ba0dde8a11d20162a79431632",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 300,
+            "path": "authz/models.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_51f945dab5e0946552fa6a8ec778bb62",
+          "name": "search_text",
+          "arguments": {
+            "case_sensitive": true,
+            "path": "authz",
+            "query": "invalidate_role"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_d5f6bfd34a3ba1d1244949e6cab836d0",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: authz/hierarchy.py (lines 1-90 of 90)\n1: \"\"\"Directed acyclic graph for RBAC role inheritance.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from collections import deque\n6: \n7: \n8: class CycleDetectedError(ValueError):\n9:     \"\"\"Raised when adding an inheritance edge would introduce a cycle.\"\"\"\n10: \n11: \n12: class RoleGraph:\n13:     \"\"\"Tracks child -> parent role inheritance edges with cycle checks.\"\"\"\n14: \n15:     def __init__(self) -> None:\n16:         self._parents: dict[str, set[str]] = {}\n17:         self._children: dict[str, set[str]] = {}\n18: \n19:     def ensure_node(self, role_id: str) -> None:\n20:         self._parents.setdefault(role_id, set())\n21:         self._children.setdefault(role_id, set())\n22: \n23:     def add_inheritance(self, child_role: str, parent_role: str) -> None:\n24:         \"\"\"Declare that `child_role` inherits all rules from `parent_role`.\"\"\"\n25:         if child_role == parent_role:\n26:             raise CycleDetectedError(f\"Role {child_role!r} cannot inherit from itself\")\n27:         self.ensure_node(child_role)\n28:         self.ensure_node(parent_role)\n29:         if child_role in self.ancestors(parent_role):\n30:             raise CycleDetectedError(\n31:                 f\"Adding inheritance {child_role!r} -> {parent_role!r} creates a cycle\"\n32:             )\n33:         self._parents[child_role].add(parent_role)\n34:         self._children[parent_role].add(child_role)\n35: \n36:     def remove_inheritance(self, child_role: str, parent_role: str) -> None:\n37:         if child_role in self._parents:\n38:             self._parents[child_role].discard(parent_role)\n39:         if parent_role in self._children:\n40:             self._children[parent_role].discard(child_role)\n41: \n42:     def direct_parents(self, role_id: str) -> set[str]:\n43:         return set(self._parents.get(role_id, set()))\n44: \n45:     def direct_children(self, role_id: str) -> set[str]:\n46:         return set(self._children.get(role_id, set()))\n47: \n48:     def ancestors(self, role_id: str) -> list[str]:\n49:         \"\"\"Return transitively inherited ancestor roles in deterministic BFS order.\"\"\"\n50:         visited: set[str] = set()\n51:         order: list[str] = []\n52:         q: deque[str] = deque(sorted(self._parents.get(role_id, set())))\n53:         while q:\n54:             cur = q.popleft()\n55:             if cur in visited:\n56:                 continue\n57:             visited.add(cur)\n58:             order.append(cur)\n59:             for nxt in sorted(self._parents.get(cur, set())):\n60:                 if nxt not in visited:\n61:                     q.append(nxt)\n62:         return order\n63: \n64:     def descendants(self, role_id: str) -> set[str]:\n65:         \"\"\"Return all roles that directly or transitively inherit from `role_id`.\"\"\"\n66:         visited: set[str] = set()\n67:         q: deque[str] = deque(self._children.get(role_id, set()))\n68:         while q:\n69:             cur = q.popleft()\n70:             if cur in visited:\n71:                 continue\n72:             visited.add(cur)\n73:             for nxt in self._children.get(cur, set()):\n74:                 if nxt not in visited:\n75:                     q.append(nxt)\n76:         return visited\n77: \n78:     def expand_roles(self, direct_roles: set[str]) -> list[str]:\n79:         \"\"\"Expand a set of direct roles into deduplicated effective roles (ancestors first).\"\"\"\n80:         ordered: list[str] = []\n81:         seen: set[str] = set()\n82:         for role_id in sorted(direct_roles):\n83:             for anc in reversed(self.ancestors(role_id)):\n84:                 if anc not in seen:\n85:                     seen.add(anc)\n86:                     ordered.append(anc)\n87:             if role_id not in seen:\n88:                 seen.add(role_id)\n89:                 ordered.append(role_id)\n90:         return ordered",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 406,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_c1a0bc5ba0dde8a11d20162a79431632",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: authz/models.py (lines 1-73 of 73)\n1: \"\"\"Domain models for hierarchical RBAC/ABAC policies.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from dataclasses import dataclass, field\n6: from enum import Enum\n7: from typing import Any\n8: \n9: \n10: class Effect(str, Enum):\n11:     ALLOW = \"allow\"\n12:     DENY = \"deny\"\n13: \n14: \n15: @dataclass(frozen=True)\n16: class Condition:\n17:     \"\"\"Attribute-based predicate evaluated against request context or principal attrs.\"\"\"\n18: \n19:     attribute: str\n20:     operator: str  # eq, ne, in, not_in, prefix, gte, lte\n21:     value: Any\n22: \n23: \n24: @dataclass(frozen=True)\n25: class PolicyRule:\n26:     \"\"\"Single authorization rule bound to a role.\"\"\"\n27: \n28:     rule_id: str\n29:     effect: Effect\n30:     actions: tuple[str, ...]\n31:     resources: tuple[str, ...]\n32:     conditions: tuple[Condition, ...] = field(default_factory=tuple)\n33:     description: str = \"\"\n34: \n35: \n36: @dataclass\n37: class Role:\n38:     \"\"\"Named collection of policy rules that may inherit from parent roles.\"\"\"\n39: \n40:     role_id: str\n41:     rules: list[PolicyRule] = field(default_factory=list)\n42:     description: str = \"\"\n43: \n44: \n45: @dataclass\n46: class Principal:\n47:     \"\"\"Authenticated caller (user or service account) with direct role bindings.\"\"\"\n48: \n49:     principal_id: str\n50:     roles: set[str] = field(default_factory=set)\n51:     attributes: dict[str, Any] = field(default_factory=dict)\n52: \n53: \n54: @dataclass(frozen=True)\n55: class AccessRequest:\n56:     \"\"\"Authorization check input.\"\"\"\n57: \n58:     principal_id: str\n59:     action: str\n60:     resource: str\n61:     context: dict[str, Any] = field(default_factory=dict)\n62: \n63: \n64: @dataclass(frozen=True)\n65: class Decision:\n66:     \"\"\"Evaluation output with audit trace metadata.\"\"\"\n67: \n68:     allowed: bool\n69:     effect: Effect\n70:     matched_rule_ids: tuple[str, ...]\n71:     effective_roles: tuple[str, ...]\n72:     reason: str\n73:     cached: bool = False",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 406,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_51f945dab5e0946552fa6a8ec778bb62",
+          "name": "search_text",
+          "ok": true,
+          "output": "authz/cache.py:56: def invalidate_role(self, role_id: str) -> int:\nauthz/engine.py:30: self.cache.invalidate_role(role_id)\nauthz/engine.py:37: self.cache.invalidate_role(role_id)\nauthz/engine.py:44: self.cache.invalidate_role(role_id)\nauthz/engine.py:50: self.cache.invalidate_role(child_role)\nauthz/engine.py:54: self.cache.invalidate_role(child_role)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 2936,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 5277,
+        "completion_tokens": 121,
+        "total_tokens": 5398,
+        "cached_prompt_tokens": 1152,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 11358,
+      "llm_ms": 8406,
+      "tool_exec_ms": 2952,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 796,
+      "context_chars": 18946,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_d5f6bfd34a3ba1d1244949e6cab836d0",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_c1a0bc5ba0dde8a11d20162a79431632",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_51f945dab5e0946552fa6a8ec778bb62",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 3,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_1a3567fd7ce79d76e4f9c2b4b29ddae5",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "def match_resource(pattern: str, resource: str) -> bool:\n    \"\"\"Return True if `resource` path matches segment-aware wildcard `pattern`.\n\n    ``*`` matches within one path segment, while a segment consisting of ``**``\n    matches zero or more complete path segments. All other characters are\n    treated literally.\n    \"\"\"\n    pattern_segments = pattern.split(\"/\")\n    resource_segments = resource.split(\"/\")\n\n    def match_segment(segment_pattern: str, segment: str) -> bool:\n        escaped = re.escape(segment_pattern).replace(r\"\\*\", \"[^/]*\")\n        return re.fullmatch(escaped, segment) is not None\n\n    memo: dict[tuple[int, int], bool] = {}\n\n    def matches(pattern_index: int, resource_index: int) -> bool:\n        key = (pattern_index, resource_index)\n        if key in memo:\n            return memo[key]\n\n        if pattern_index == len(pattern_segments):\n            result = resource_index == len(resource_segments)\n        elif pattern_segments[pattern_index] == \"**\":\n            result = matches(pattern_index + 1, resource_index) or (\n                resource_index < len(resource_segments)\n                and matches(pattern_index, resource_index + 1)\n            )\n        else:\n            result = (\n                resource_index < len(resource_segments)\n                and match_segment(pattern_segments[pattern_index], resource_segments[resource_index])\n                and matches(pattern_index + 1, resource_index + 1)\n            )\n\n        memo[key] = result\n        return result\n\n    return matches(0, 0)\n",
+            "old_text": "def match_resource(pattern: str, resource: str) -> bool:\n    \"\"\"Return True if `resource` path matches wildcard `pattern`.\"\"\"\n    if pattern == resource:\n        return True\n    regex = \"^\" + pattern.replace(\"**\", \".*\").replace(\"*\", \".*\") + \"$\"\n    return re.match(regex, resource) is not None\n",
+            "path": "authz/matcher.py"
+          }
+        },
+        {
+          "id": "call_e9608554fb97cf5cdd485270db0e0e15",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    def put(self, req: AccessRequest, decision: Decision, effective_roles: set[str] | list[str]) -> None:\n        key = self.make_key(req)\n        self._store[key] = (decision, set(effective_roles))\n        self._store.move_to_end(key)\n        while len(self._store) > self._max_entries:\n            self._store.popitem(last=False)\n\n    def invalidate_role(self, role_id: str) -> int:\n        \"\"\"Evict cached entries whose effective roles include `role_id`.\"\"\"\n        to_delete = [k for k, (_, roles) in self._store.items() if role_id in roles]\n",
+            "old_text": "    def put(self, req: AccessRequest, decision: Decision, direct_roles: set[str]) -> None:\n        key = self.make_key(req)\n        self._store[key] = (decision, set(direct_roles))\n        self._store.move_to_end(key)\n        while len(self._store) > self._max_entries:\n            self._store.popitem(last=False)\n\n    def invalidate_role(self, role_id: str) -> int:\n        \"\"\"Evict cached entries whose direct roles include `role_id`.\"\"\"\n        to_delete = [k for k, (_, roles) in self._store.items() if role_id in roles]\n",
+            "path": "authz/cache.py"
+          }
+        },
+        {
+          "id": "call_299ed0d362e01e0cfb4332da2ce756ff",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "        effective_roles = self.graph.expand_roles(principal.roles)\n        matched_rules: list[PolicyRule] = []\n        for role_id in effective_roles:\n            role = self._roles.get(role_id)\n            if role is None:\n                continue\n            for rule in role.rules:\n                if self._rule_matches(rule, req, principal):\n                    matched_rules.append(rule)\n\n        matched_rule_ids = tuple(rule.rule_id for rule in matched_rules)\n        if any(rule.effect == Effect.DENY for rule in matched_rules):\n            decision = Decision(\n                allowed=False,\n                effect=Effect.DENY,\n                matched_rule_ids=matched_rule_ids,\n                effective_roles=tuple(effective_roles),\n                reason=\"explicit_deny\",\n                cached=False,\n            )\n        elif matched_rules:\n            decision = Decision(\n                allowed=True,\n                effect=Effect.ALLOW,\n                matched_rule_ids=matched_rule_ids,\n                effective_roles=tuple(effective_roles),\n                reason=\"matched_allow\",\n                cached=False,\n            )\n        else:\n            decision = Decision(\n                allowed=False,\n                effect=Effect.DENY,\n                matched_rule_ids=(),\n                effective_roles=tuple(effective_roles),\n                reason=\"default_deny\",\n                cached=False,\n            )\n\n        if use_cache:\n            self.cache.put(req, decision, effective_roles)\n        return decision\n",
+            "old_text": "        effective_roles = self.graph.expand_roles(principal.roles)\n        decision: Decision | None = None\n        for role_id in effective_roles:\n            role = self._roles.get(role_id)\n            if role is None:\n                continue\n            for rule in role.rules:\n                if self._rule_matches(rule, req, principal):\n                    allowed = rule.effect == Effect.ALLOW\n                    decision = Decision(\n                        allowed=allowed,\n                        effect=rule.effect,\n                        matched_rule_ids=(rule.rule_id,),\n                        effective_roles=tuple(effective_roles),\n                        reason=f\"matched:{rule.rule_id}\",\n                        cached=False,\n                    )\n                    break\n            if decision is not None:\n                break\n\n        if decision is None:\n            decision = Decision(\n                allowed=False,\n                effect=Effect.DENY,\n                matched_rule_ids=(),\n                effective_roles=tuple(effective_roles),\n                reason=\"default_deny\",\n                cached=False,\n            )\n\n        if use_cache:\n            self.cache.put(req, decision, principal.roles)\n        return decision\n",
+            "path": "authz/engine.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_1a3567fd7ce79d76e4f9c2b4b29ddae5",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated authz/matcher.py at line 11 (6 -> 39 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 735,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e9608554fb97cf5cdd485270db0e0e15",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated authz/cache.py at line 49 (10 -> 10 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 733,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_299ed0d362e01e0cfb4332da2ce756ff",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated authz/engine.py at line 125 (34 -> 42 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 891,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6972,
+        "completion_tokens": 1518,
+        "total_tokens": 8490,
+        "cached_prompt_tokens": 4736,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 18407,
+      "llm_ms": 16047,
+      "tool_exec_ms": 2359,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 25684,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_1a3567fd7ce79d76e4f9c2b4b29ddae5",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e9608554fb97cf5cdd485270db0e0e15",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_299ed0d362e01e0cfb4332da2ce756ff",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 4,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_7ced45fbb0def18c8b2f8a605685104b",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 220,
+            "path": "authz/engine.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_a0a4ad51ae36a2468d69706561a73455",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 140,
+            "path": "authz/cache.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_8716a26d79336084d3a9a91efd837752",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 130,
+            "path": "authz/matcher.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_7ced45fbb0def18c8b2f8a605685104b",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: authz/engine.py (lines 1-166 of 166)\n1: \"\"\"Core RBAC/ABAC policy evaluation engine.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from authz.cache import DecisionCache\n6: from authz.hierarchy import RoleGraph\n7: from authz.matcher import evaluate_conditions, match_action, match_resource\n8: from authz.models import AccessRequest, Decision, Effect, PolicyRule, Principal, Role\n9: \n10: \n11: class PolicyEngine:\n12:     \"\"\"Evaluates access requests over roles, inheritance hierarchies, and ABAC conditions.\"\"\"\n13: \n14:     def __init__(self, *, cache_size: int = 1024) -> None:\n15:         self._roles: dict[str, Role] = {}\n16:         self._principals: dict[str, Principal] = {}\n17:         self.graph = RoleGraph()\n18:         self.cache = DecisionCache(max_entries=cache_size)\n19: \n20:     def define_role(\n21:         self,\n22:         role_id: str,\n23:         rules: list[PolicyRule] | None = None,\n24:         *,\n25:         description: str = \"\",\n26:     ) -> Role:\n27:         role = Role(role_id=role_id, rules=list(rules or []), description=description)\n28:         self._roles[role_id] = role\n29:         self.graph.ensure_node(role_id)\n30:         self.cache.invalidate_role(role_id)\n31:         return role\n32: \n33:     def update_role_rules(self, role_id: str, rules: list[PolicyRule]) -> Role:\n34:         if role_id not in self._roles:\n35:             raise KeyError(f\"Unknown role: {role_id}\")\n36:         self._roles[role_id].rules = list(rules)\n37:         self.cache.invalidate_role(role_id)\n38:         return self._roles[role_id]\n39: \n40:     def add_rule(self, role_id: str, rule: PolicyRule) -> None:\n41:         if role_id not in self._roles:\n42:             raise KeyError(f\"Unknown role: {role_id}\")\n43:         self._roles[role_id].rules.append(rule)\n44:         self.cache.invalidate_role(role_id)\n45: \n46:     def add_inheritance(self, child_role: str, parent_role: str) -> None:\n47:         if child_role not in self._roles or parent_role not in self._roles:\n48:             raise KeyError(f\"Both roles must exist: {child_role!r}, {parent_role!r}\")\n49:         self.graph.add_inheritance(child_role, parent_role)\n50:         self.cache.invalidate_role(child_role)\n51: \n52:     def remove_inheritance(self, child_role: str, parent_role: str) -> None:\n53:         self.graph.remove_inheritance(child_role, parent_role)\n54:         self.cache.invalidate_role(child_role)\n55: \n56:     def register_principal(\n57:         self,\n58:         principal_id: str,\n59:         *,\n60:         roles: set[str] | list[str] | None = None,\n61:         attributes: dict[str, object] | None = None,\n62:     ) -> Principal:\n63:         p = Principal(\n64:             principal_id=principal_id,\n65:             roles=set(roles or ()),\n66:             attributes=dict(attributes or {}),\n67:         )\n68:         self._principals[principal_id] = p\n69:         self.cache.invalidate_principal(principal_id)\n70:         return p\n71: \n72:     def assign_role(self, principal_id: str, role_id: str) -> None:\n73:         if principal_id not in self._principals:\n74:             raise KeyError(f\"Unknown principal: {principal_id}\")\n75:         if role_id not in self._roles:\n76:             raise KeyError(f\"Unknown role: {role_id}\")\n77:         self._principals[principal_id].roles.add(role_id)\n78:         self.cache.invalidate_principal(principal_id)\n79: \n80:     def revoke_role(self, principal_id: str, role_id: str) -> None:\n81:         if principal_id not in self._principals:\n82:             raise KeyError(f\"Unknown principal: {principal_id}\")\n83:         self._principals[principal_id].roles.discard(role_id)\n84:         self.cache.invalidate_principal(principal_id)\n85: \n86:     def get_role(self, role_id: str) -> Role | None:\n87:         return self._roles.get(role_id)\n88: \n89:     def get_principal(self, principal_id: str) -> Principal | None:\n90:         return self._principals.get(principal_id)\n91: \n92:     def list_roles(self) -> list[Role]:\n93:         return [self._roles[k] for k in sorted(self._roles)]\n94: \n95:     @staticmethod\n96:     def _rule_matches(rule: PolicyRule, req: AccessRequest, principal: Principal) -> bool:\n97:         action_ok = any(match_action(pat, req.action) for pat in rule.actions)\n98:         if not action_ok:\n99:             return False\n100:         resource_ok = any(match_resource(pat, req.resource) for pat in rule.resources)\n101:         if not resource_ok:\n102:             return False\n103:         if rule.conditions and not evaluate_conditions(rule.conditions, principal, req.context):\n104:             return False\n105:         return True\n106: \n107:     def evaluate(self, req: AccessRequest, *, use_cache: bool = True) -> Decision:\n108:         if use_cache:\n109:             cached = self.cache.get(req)\n110:             if cached is not None:\n111:                 return cached\n112: \n113:         principal = self._principals.get(req.principal_id)\n114:         if principal is None:\n115:             decision = Decision(\n116:                 allowed=False,\n117:                 effect=Effect.DENY,\n118:                 matched_rule_ids=(),\n119:                 effective_roles=(),\n120:                 reason=\"unknown_principal\",\n121:                 cached=False,\n122:             )\n123:             return decision\n124: \n125:         effective_roles = self.graph.expand_roles(principal.roles)\n126:         matched_rules: list[PolicyRule] = []\n127:         for role_id in effective_roles:\n128:             role = self._roles.get(role_id)\n129:             if role is None:\n130:                 continue\n131:             for rule in role.rules:\n132:                 if self._rule_matches(rule, req, principal):\n133:                     matched_rules.append(rule)\n134: \n135:         matched_rule_ids = tuple(rule.rule_id for rule in matched_rules)\n136:         if any(rule.effect == Effect.DENY for rule in matched_rules):\n137:             decision = Decision(\n138:                 allowed=False,\n139:                 effect=Effect.DENY,\n140:                 matched_rule_ids=matched_rule_ids,\n141:                 effective_roles=tuple(effective_roles),\n142:                 reason=\"explicit_deny\",\n143:                 cached=False,\n144:             )\n145:         elif matched_rules:\n146:             decision = Decision(\n147:                 allowed=True,\n148:                 effect=Effect.ALLOW,\n149:                 matched_rule_ids=matched_rule_ids,\n150:                 effective_roles=tuple(effective_roles),\n151:                 reason=\"matched_allow\",\n152:                 cached=False,\n153:             )\n154:         else:\n155:             decision = Decision(\n156:                 allowed=False,\n157:                 effect=Effect.DENY,\n158:                 matched_rule_ids=(),\n159:                 effective_roles=tuple(effective_roles),\n160:                 reason=\"default_deny\",\n161:                 cached=False,\n162:             )\n163: \n164:         if use_cache:\n165:             self.cache.put(req, decision, effective_roles)\n166:         return decision",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 453,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_a0a4ad51ae36a2468d69706561a73455",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: authz/cache.py (lines 1-85 of 85)\n1: \"\"\"LRU decision cache with invalidation helpers for PolicyEngine.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import json\n6: from collections import OrderedDict\n7: from typing import Any\n8: \n9: from authz.models import AccessRequest, Decision\n10: \n11: \n12: class DecisionCache:\n13:     \"\"\"Bounded LRU cache storing authorization decisions.\"\"\"\n14: \n15:     def __init__(self, max_entries: int = 1024) -> None:\n16:         self._max_entries = max(1, max_entries)\n17:         self._store: OrderedDict[str, tuple[Decision, set[str]]] = OrderedDict()\n18:         self._version: int = 0\n19:         self.hits: int = 0\n20:         self.misses: int = 0\n21: \n22:     @property\n23:     def version(self) -> int:\n24:         return self._version\n25: \n26:     @staticmethod\n27:     def make_key(req: AccessRequest) -> str:\n28:         ctx_blob = json.dumps(req.context, sort_keys=True, default=str)\n29:         return f\"{req.principal_id}|{req.action}|{req.resource}|{ctx_blob}\"\n30: \n31:     def get(self, req: AccessRequest) -> Decision | None:\n32:         key = self.make_key(req)\n33:         entry = self._store.get(key)\n34:         if entry is None:\n35:             self.misses += 1\n36:             return None\n37:         self._store.move_to_end(key)\n38:         self.hits += 1\n39:         decision, _ = entry\n40:         return Decision(\n41:             allowed=decision.allowed,\n42:             effect=decision.effect,\n43:             matched_rule_ids=decision.matched_rule_ids,\n44:             effective_roles=decision.effective_roles,\n45:             reason=decision.reason,\n46:             cached=True,\n47:         )\n48: \n49:     def put(self, req: AccessRequest, decision: Decision, effective_roles: set[str] | list[str]) -> None:\n50:         key = self.make_key(req)\n51:         self._store[key] = (decision, set(effective_roles))\n52:         self._store.move_to_end(key)\n53:         while len(self._store) > self._max_entries:\n54:             self._store.popitem(last=False)\n55: \n56:     def invalidate_role(self, role_id: str) -> int:\n57:         \"\"\"Evict cached entries whose effective roles include `role_id`.\"\"\"\n58:         to_delete = [k for k, (_, roles) in self._store.items() if role_id in roles]\n59:         for k in to_delete:\n60:             del self._store[k]\n61:         return len(to_delete)\n62: \n63:     def invalidate_principal(self, principal_id: str) -> int:\n64:         prefix = f\"{principal_id}|\"\n65:         to_delete = [k for k in self._store if k.startswith(prefix)]\n66:         for k in to_delete:\n67:             del self._store[k]\n68:         return len(to_delete)\n69: \n70:     def invalidate_all(self) -> int:\n71:         count = len(self._store)\n72:         self._store.clear()\n73:         self._version += 1\n74:         return count\n75: \n76:     def size(self) -> int:\n77:         return len(self._store)\n78: \n79:     def stats(self) -> dict[str, Any]:\n80:         return {\n81:             \"entries\": len(self._store),\n82:             \"version\": self._version,\n83:             \"hits\": self.hits,\n84:             \"misses\": self.misses,\n85:         }",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 468,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_8716a26d79336084d3a9a91efd837752",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: authz/matcher.py (lines 1-115 of 115)\n1: \"\"\"Pattern matchers for actions, hierarchical resource paths, and ABAC conditions.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import re\n6: from typing import Any\n7: \n8: from authz.models import Condition, Principal\n9: \n10: \n11: def match_resource(pattern: str, resource: str) -> bool:\n12:     \"\"\"Return True if `resource` path matches segment-aware wildcard `pattern`.\n13: \n14:     ``*`` matches within one path segment, while a segment consisting of ``**``\n15:     matches zero or more complete path segments. All other characters are\n16:     treated literally.\n17:     \"\"\"\n18:     pattern_segments = pattern.split(\"/\")\n19:     resource_segments = resource.split(\"/\")\n20: \n21:     def match_segment(segment_pattern: str, segment: str) -> bool:\n22:         escaped = re.escape(segment_pattern).replace(r\"\\*\", \"[^/]*\")\n23:         return re.fullmatch(escaped, segment) is not None\n24: \n25:     memo: dict[tuple[int, int], bool] = {}\n26: \n27:     def matches(pattern_index: int, resource_index: int) -> bool:\n28:         key = (pattern_index, resource_index)\n29:         if key in memo:\n30:             return memo[key]\n31: \n32:         if pattern_index == len(pattern_segments):\n33:             result = resource_index == len(resource_segments)\n34:         elif pattern_segments[pattern_index] == \"**\":\n35:             result = matches(pattern_index + 1, resource_index) or (\n36:                 resource_index < len(resource_segments)\n37:                 and matches(pattern_index, resource_index + 1)\n38:             )\n39:         else:\n40:             result = (\n41:                 resource_index < len(resource_segments)\n42:                 and match_segment(pattern_segments[pattern_index], resource_segments[resource_index])\n43:                 and matches(pattern_index + 1, resource_index + 1)\n44:             )\n45: \n46:         memo[key] = result\n47:         return result\n48: \n49:     return matches(0, 0)\n50: \n51: \n52: def match_action(pattern: str, action: str) -> bool:\n53:     \"\"\"Match colon-separated or plain action names (e.g. 'secrets:*' or '*').\"\"\"\n54:     if pattern == \"*\" or pattern == action:\n55:         return True\n56:     escaped = re.escape(pattern).replace(r\"\\*\", \"[^:]*\")\n57:     return re.match(f\"^{escaped}$\", action) is not None\n58: \n59: \n60: def _lookup_attribute(\n61:     attribute: str,\n62:     principal: Principal,\n63:     context: dict[str, Any],\n64: ) -> tuple[bool, Any]:\n65:     if attribute.startswith(\"principal.\"):\n66:         key = attribute[len(\"principal.\") :]\n67:         if key in principal.attributes:\n68:             return True, principal.attributes[key]\n69:         return False, None\n70:     if attribute.startswith(\"ctx.\"):\n71:         key = attribute[len(\"ctx.\") :]\n72:         if key in context:\n73:             return True, context[key]\n74:         return False, None\n75:     if attribute in context:\n76:         return True, context[attribute]\n77:     if attribute in principal.attributes:\n78:         return True, principal.attributes[attribute]\n79:     return False, None\n80: \n81: \n82: def evaluate_condition(\n83:     cond: Condition,\n84:     principal: Principal,\n85:     context: dict[str, Any],\n86: ) -> bool:\n87:     found, actual = _lookup_attribute(cond.attribute, principal, context)\n88:     if not found:\n89:         return False\n90: \n91:     op = cond.operator\n92:     target = cond.value\n93:     if op == \"eq\":\n94:         return actual == target\n95:     if op == \"ne\":\n96:         return actual != target\n97:     if op == \"in\":\n98:         return isinstance(target, (list, tuple, set, frozenset)) and actual in target\n99:     if op == \"not_in\":\n100:         return isinstance(target, (list, tuple, set, frozenset)) and actual not in target\n101:     if op == \"prefix\":\n102:         return isinstance(actual, str) and isinstance(target, str) and actual.startswith(target)\n103:     if op == \"gte\":\n104:         return isinstance(actual, (int, float)) and isinstance(target, (int, float)) and actual >= target\n105:     if op == \"lte\":\n106:         return isinstance(actual, (int, float)) and isinstance(target, (int, float)) and actual <= target\n107:     raise ValueError(f\"Unsupported condition operator: {op!r}\")\n108: \n109: \n110: def evaluate_conditions(\n111:     conditions: tuple[Condition, ...],\n112:     principal: Principal,\n113:     context: dict[str, Any],\n114: ) -> bool:\n115:     return all(evaluate_condition(c, principal, context) for c in conditions)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 468,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6199,
+        "completion_tokens": 66,
+        "total_tokens": 6265,
+        "cached_prompt_tokens": 4096,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 5717,
+      "llm_ms": 5233,
+      "tool_exec_ms": 483,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 906,
+      "context_chars": 23514,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 32498,
+          "chars_after": 23514,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_05_rbac_policy_engine__text_1eed0686\\micro_call_9e82280009dcac8e6f6ac38bdb91a881_1a6c2f9b.txt",
+          "summary_tokens": 0
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_7ced45fbb0def18c8b2f8a605685104b",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_a0a4ad51ae36a2468d69706561a73455",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_8716a26d79336084d3a9a91efd837752",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 5,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_25204f2402f34e4ae0eeac2d6ccc5df3",
+          "name": "read_artifact",
+          "arguments": {
+            "artifact_id": "micro_call_55714201bfd35e0a1f7953494de0183e_1e959152",
+            "end_line": 120,
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_22e5db151a1fed412842ae832b7f5c9a",
+          "name": "read_artifact",
+          "arguments": {
+            "artifact_id": "micro_call_d5f6bfd34a3ba1d1244949e6cab836d0_2b65c030",
+            "end_line": 140,
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_4a47c2cf4d201ea1ced03d61697b7607",
+          "name": "read_artifact",
+          "arguments": {
+            "artifact_id": "micro_call_c1a0bc5ba0dde8a11d20162a79431632_f9c76523",
+            "end_line": 120,
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_25204f2402f34e4ae0eeac2d6ccc5df3",
+          "name": "read_artifact",
+          "ok": true,
+          "output": "Artifact: micro_call_55714201bfd35e0a1f7953494de0183e_1e959152 (lines 1-62 of 62)\n1: File: tests/test_authz.py (lines 1-61 of 61)\n2: 1: \"\"\"Visible tests for hierarchical RBAC/ABAC policy engine.\"\"\"\n3: 2: \n4: 3: from authz import (\n5: 4:     AccessRequest,\n6: 5:     Effect,\n7: 6:     PolicyEngine,\n8: 7:     PolicyRule,\n9: 8:     match_resource,\n10: 9: )\n11: 10: \n12: 11: \n13: 12: def test_explicit_deny_overrides_inherited_allow():\n14: 13:     engine = PolicyEngine()\n15: 14:     engine.define_role(\n16: 15:         \"developer\",\n17: 16:         [PolicyRule(\"allow-all-projects\", Effect.ALLOW, (\"repo:read\", \"repo:write\"), (\"projects/**\",))],\n18: 17:     )\n19: 18:     engine.define_role(\n20: 19:         \"contractor\",\n21: 20:         [PolicyRule(\"deny-prod-secrets\", Effect.DENY, (\"repo:*\",), (\"projects/prod/secrets\",))],\n22: 21:     )\n23: 22:     engine.add_inheritance(\"contractor\", \"developer\")\n24: 23:     engine.register_principal(\"bob\", roles=[\"contractor\"])\n25: 24: \n26: 25:     d_ok = engine.evaluate(AccessRequest(\"bob\", \"repo:read\", \"projects/staging/app\"))\n27: 26:     assert d_ok.allowed is True\n28: 27: \n29: 28:     d_denied = engine.evaluate(AccessRequest(\"bob\", \"repo:read\", \"projects/prod/secrets\"))\n30: 29:     assert d_denied.allowed is False\n31: 30:     assert d_denied.effect == Effect.DENY\n32: 31:     assert \"deny-prod-secrets\" in d_denied.matched_rule_ids\n33: 32: \n34: 33: \n35: 34: def test_single_vs_double_wildcard_and_literal_dots():\n36: 35:     assert match_resource(\"projects/*/secrets\", \"projects/alpha/secrets\") is True\n37: 36:     assert match_resource(\"projects/*/secrets\", \"projects/alpha/beta/secrets\") is False\n38: 37:     assert match_resource(\"projects/**/secrets\", \"projects/alpha/beta/secrets\") is True\n39: 38:     assert match_resource(\"projects/**/secrets\", \"projects/secrets\") is True\n40: 39:     assert match_resource(\"api/v1.0/users\", \"api/v1.0/users\") is True\n41: 40:     assert match_resource(\"api/v1.0/users\", \"api/v1X0/users\") is False\n42: 41: \n43: 42: \n44: 43: def test_cache_invalidation_on_inherited_role_rule_update():\n45: 44:     engine = PolicyEngine()\n46: 45:     engine.define_role(\n47: 46:         \"base_reader\",\n48: 47:         [PolicyRule(\"r-read\", Effect.ALLOW, (\"doc:read\",), (\"docs/*\",))],\n49: 48:     )\n50: 49:     engine.define_role(\"team_member\", [])\n51: 50:     engine.add_inheritance(\"team_member\", \"base_reader\")\n52: 51:     engine.register_principal(\"alice\", roles=[\"team_member\"])\n53: 52: \n54: 53:     req = AccessRequest(\"alice\", \"doc:read\", \"docs/guide\")\n55: 54:     assert engine.evaluate(req).allowed is True\n56: 55:     assert engine.evaluate(req).cached is True\n57: 56: \n58: 57:     # Revoke read access on parent role -> alice's cached decision MUST invalidate!\n59: 58:     engine.update_role_rules(\"base_reader\", [])\n60: 59:     d_after = engine.evaluate(req)\n61: 60:     assert d_after.cached is False\n62: 61:     assert d_after.allowed is False",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 0,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_22e5db151a1fed412842ae832b7f5c9a",
+          "name": "read_artifact",
+          "ok": true,
+          "output": "Artifact: micro_call_d5f6bfd34a3ba1d1244949e6cab836d0_2b65c030 (lines 1-91 of 91)\n1: File: authz/hierarchy.py (lines 1-90 of 90)\n2: 1: \"\"\"Directed acyclic graph for RBAC role inheritance.\"\"\"\n3: 2: \n4: 3: from __future__ import annotations\n5: 4: \n6: 5: from collections import deque\n7: 6: \n8: 7: \n9: 8: class CycleDetectedError(ValueError):\n10: 9:     \"\"\"Raised when adding an inheritance edge would introduce a cycle.\"\"\"\n11: 10: \n12: 11: \n13: 12: class RoleGraph:\n14: 13:     \"\"\"Tracks child -> parent role inheritance edges with cycle checks.\"\"\"\n15: 14: \n16: 15:     def __init__(self) -> None:\n17: 16:         self._parents: dict[str, set[str]] = {}\n18: 17:         self._children: dict[str, set[str]] = {}\n19: 18: \n20: 19:     def ensure_node(self, role_id: str) -> None:\n21: 20:         self._parents.setdefault(role_id, set())\n22: 21:         self._children.setdefault(role_id, set())\n23: 22: \n24: 23:     def add_inheritance(self, child_role: str, parent_role: str) -> None:\n25: 24:         \"\"\"Declare that `child_role` inherits all rules from `parent_role`.\"\"\"\n26: 25:         if child_role == parent_role:\n27: 26:             raise CycleDetectedError(f\"Role {child_role!r} cannot inherit from itself\")\n28: 27:         self.ensure_node(child_role)\n29: 28:         self.ensure_node(parent_role)\n30: 29:         if child_role in self.ancestors(parent_role):\n31: 30:             raise CycleDetectedError(\n32: 31:                 f\"Adding inheritance {child_role!r} -> {parent_role!r} creates a cycle\"\n33: 32:             )\n34: 33:         self._parents[child_role].add(parent_role)\n35: 34:         self._children[parent_role].add(child_role)\n36: 35: \n37: 36:     def remove_inheritance(self, child_role: str, parent_role: str) -> None:\n38: 37:         if child_role in self._parents:\n39: 38:             self._parents[child_role].discard(parent_role)\n40: 39:         if parent_role in self._children:\n41: 40:             self._children[parent_role].discard(child_role)\n42: 41: \n43: 42:     def direct_parents(self, role_id: str) -> set[str]:\n44: 43:         return set(self._parents.get(role_id, set()))\n45: 44: \n46: 45:     def direct_children(self, role_id: str) -> set[str]:\n47: 46:         return set(self._children.get(role_id, set()))\n48: 47: \n49: 48:     def ancestors(self, role_id: str) -> list[str]:\n50: 49:         \"\"\"Return transitively inherited ancestor roles in deterministic BFS order.\"\"\"\n51: 50:         visited: set[str] = set()\n52: 51:         order: list[str] = []\n53: 52:         q: deque[str] = deque(sorted(self._parents.get(role_id, set())))\n54: 53:         while q:\n55: 54:             cur = q.popleft()\n56: 55:             if cur in visited:\n57: 56:                 continue\n58: 57:             visited.add(cur)\n59: 58:             order.append(cur)\n60: 59:             for nxt in sorted(self._parents.get(cur, set())):\n61: 60:                 if nxt not in visited:\n62: 61:                     q.append(nxt)\n63: 62:         return order\n64: 63: \n65: 64:     def descendants(self, role_id: str) -> set[str]:\n66: 65:         \"\"\"Return all roles that directly or transitively inherit from `role_id`.\"\"\"\n67: 66:         visited: set[str] = set()\n68: 67:         q: deque[str] = deque(self._children.get(role_id, set()))\n69: 68:         while q:\n70: 69:             cur = q.popleft()\n71: 70:             if cur in visited:\n72: 71:                 continue\n73: 72:             visited.add(cur)\n74: 73:             for nxt in self._children.get(cur, set()):\n75: 74:                 if nxt not in visited:\n76: 75:                     q.append(nxt)\n77: 76:         return visited\n78: 77: \n79: 78:     def expand_roles(self, direct_roles: set[str]) -> list[str]:\n80: 79:         \"\"\"Expand a set of direct roles into deduplicated effective roles (ancestors first).\"\"\"\n81: 80:         ordered: list[str] = []\n82: 81:         seen: set[str] = set()\n83: 82:         for role_id in sorted(direct_roles):\n84: 83:             for anc in reversed(self.ancestors(role_id)):\n85: 84:                 if anc not in seen:\n86: 85:                     seen.add(anc)\n87: 86:                     ordered.append(anc)\n88: 87:             if role_id not in seen:\n89: 88:                 seen.add(role_id)\n90: 89:                 ordered.append(role_id)\n91: 90:         return ordered",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 0,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_4a47c2cf4d201ea1ced03d61697b7607",
+          "name": "read_artifact",
+          "ok": true,
+          "output": "Artifact: micro_call_c1a0bc5ba0dde8a11d20162a79431632_f9c76523 (lines 1-74 of 74)\n1: File: authz/models.py (lines 1-73 of 73)\n2: 1: \"\"\"Domain models for hierarchical RBAC/ABAC policies.\"\"\"\n3: 2: \n4: 3: from __future__ import annotations\n5: 4: \n6: 5: from dataclasses import dataclass, field\n7: 6: from enum import Enum\n8: 7: from typing import Any\n9: 8: \n10: 9: \n11: 10: class Effect(str, Enum):\n12: 11:     ALLOW = \"allow\"\n13: 12:     DENY = \"deny\"\n14: 13: \n15: 14: \n16: 15: @dataclass(frozen=True)\n17: 16: class Condition:\n18: 17:     \"\"\"Attribute-based predicate evaluated against request context or principal attrs.\"\"\"\n19: 18: \n20: 19:     attribute: str\n21: 20:     operator: str  # eq, ne, in, not_in, prefix, gte, lte\n22: 21:     value: Any\n23: 22: \n24: 23: \n25: 24: @dataclass(frozen=True)\n26: 25: class PolicyRule:\n27: 26:     \"\"\"Single authorization rule bound to a role.\"\"\"\n28: 27: \n29: 28:     rule_id: str\n30: 29:     effect: Effect\n31: 30:     actions: tuple[str, ...]\n32: 31:     resources: tuple[str, ...]\n33: 32:     conditions: tuple[Condition, ...] = field(default_factory=tuple)\n34: 33:     description: str = \"\"\n35: 34: \n36: 35: \n37: 36: @dataclass\n38: 37: class Role:\n39: 38:     \"\"\"Named collection of policy rules that may inherit from parent roles.\"\"\"\n40: 39: \n41: 40:     role_id: str\n42: 41:     rules: list[PolicyRule] = field(default_factory=list)\n43: 42:     description: str = \"\"\n44: 43: \n45: 44: \n46: 45: @dataclass\n47: 46: class Principal:\n48: 47:     \"\"\"Authenticated caller (user or service account) with direct role bindings.\"\"\"\n49: 48: \n50: 49:     principal_id: str\n51: 50:     roles: set[str] = field(default_factory=set)\n52: 51:     attributes: dict[str, Any] = field(default_factory=dict)\n53: 52: \n54: 53: \n55: 54: @dataclass(frozen=True)\n56: 55: class AccessRequest:\n57: 56:     \"\"\"Authorization check input.\"\"\"\n58: 57: \n59: 58:     principal_id: str\n60: 59:     action: str\n61: 60:     resource: str\n62: 61:     context: dict[str, Any] = field(default_factory=dict)\n63: 62: \n64: 63: \n65: 64: @dataclass(frozen=True)\n66: 65: class Decision:\n67: 66:     \"\"\"Evaluation output with audit trace metadata.\"\"\"\n68: 67: \n69: 68:     allowed: bool\n70: 69:     effect: Effect\n71: 70:     matched_rule_ids: tuple[str, ...]\n72: 71:     effective_roles: tuple[str, ...]\n73: 72:     reason: str\n74: 73:     cached: bool = False",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 0,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 7027,
+        "completion_tokens": 204,
+        "total_tokens": 7231,
+        "cached_prompt_tokens": 3200,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 8813,
+      "llm_ms": 8797,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 0,
+      "context_chars": 27254,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 38730,
+          "chars_after": 27254,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_05_rbac_policy_engine__text_1eed0686\\micro_call_51f945dab5e0946552fa6a8ec778bb62_4f8bcbd0.txt",
+          "summary_tokens": 0
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_25204f2402f34e4ae0eeac2d6ccc5df3",
+          "tool": "read_artifact",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_22e5db151a1fed412842ae832b7f5c9a",
+          "tool": "read_artifact",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_4a47c2cf4d201ea1ced03d61697b7607",
+          "tool": "read_artifact",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 6,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_e2ae7863968622c0a9e4a3b0c989bb76",
+          "name": "run_tests",
+          "arguments": {
+            "target": "tests/test_authz.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_e2ae7863968622c0a9e4a3b0c989bb76",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 3125ms | isolation=docker_wsl]\n...                                                                      [100%]\n3 passed in 0.05s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3125,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 10323,
+        "completion_tokens": 39,
+        "total_tokens": 10362,
+        "cached_prompt_tokens": 6912,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 18561,
+      "llm_ms": 4983,
+      "tool_exec_ms": 3125,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 37326,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L3_summary",
+          "chars_before": 37503,
+          "chars_after": 37326,
+          "artifact_path": "D:\\tracecode\\data\\transcripts\\lh_05_rbac_policy_engine__text_1eed0686_step6_8db013.jsonl",
+          "summary_tokens": 4269
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_e2ae7863968622c0a9e4a3b0c989bb76",
+          "tool": "run_tests",
+          "action": "allow",
+          "source": "default_allow",
+          "reason": "Execution allowed.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 7,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_86369b5d5dfa7702c105a1ea2a542240",
+          "name": "get_diff",
+          "arguments": {}
+        },
+        {
+          "id": "call_b5cdd16efed66364b960661c5b4e6bfd",
+          "name": "run_tests",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_86369b5d5dfa7702c105a1ea2a542240",
+          "name": "get_diff",
+          "ok": true,
+          "output": "diff --git a/authz/cache.py b/authz/cache.py\nindex 7c9b3cc..daf56ec 100644\n--- a/authz/cache.py\n+++ b/authz/cache.py\n@@ -46,15 +46,15 @@ class DecisionCache:\n             cached=True,\n         )\n \n-    def put(self, req: AccessRequest, decision: Decision, direct_roles: set[str]) -> None:\n+    def put(self, req: AccessRequest, decision: Decision, effective_roles: set[str] | list[str]) -> None:\n         key = self.make_key(req)\n-        self._store[key] = (decision, set(direct_roles))\n+        self._store[key] = (decision, set(effective_roles))\n         self._store.move_to_end(key)\n         while len(self._store) > self._max_entries:\n             self._store.popitem(last=False)\n \n     def invalidate_role(self, role_id: str) -> int:\n-        \"\"\"Evict cached entries whose direct roles include `role_id`.\"\"\"\n+        \"\"\"Evict cached entries whose effective roles include `role_id`.\"\"\"\n         to_delete = [k for k, (_, roles) in self._store.items() if role_id in roles]\n         for k in to_delete:\n             del self._store[k]\ndiff --git a/authz/engine.py b/authz/engine.py\nindex e1e736d..46bd0e3 100644\n--- a/authz/engine.py\n+++ b/authz/engine.py\n@@ -123,27 +123,35 @@ class PolicyEngine:\n             return decision\n \n         effective_roles = self.graph.expand_roles(principal.roles)\n-        decision: Decision | None = None\n+        matched_rules: list[PolicyRule] = []\n         for role_id in effective_roles:\n             role = self._roles.get(role_id)\n             if role is None:\n                 continue\n             for rule in role.rules:\n                 if self._rule_matches(rule, req, principal):\n-                    allowed = rule.effect == Effect.ALLOW\n-                    decision = Decision(\n-                        allowed=allowed,\n-                        effect=rule.effect,\n-                        matched_rule_ids=(rule.rule_id,),\n-                        effective_roles=tuple(effective_roles),\n-                        reason=f\"matched:{rule.rule_id}\",\n-                        cached=False,\n-                    )\n-                    break\n-            if decision is not None:\n-                break\n-\n-        if decision is None:\n+                    matched_rules.append(rule)\n+\n+        matched_rule_ids = tuple(rule.rule_id for rule in matched_rules)\n+        if any(rule.effect == Effect.DENY for rule in matched_rules):\n+            decision = Decision(\n+                allowed=False,\n+                effect=Effect.DENY,\n+                matched_rule_ids=matched_rule_ids,\n+                effective_roles=tuple(effective_roles),\n+                reason=\"explicit_deny\",\n+                cached=False,\n+            )\n+        elif matched_rules:\n+            decision = Decision(\n+                allowed=True,\n+                effect=Effect.ALLOW,\n+                matched_rule_ids=matched_rule_ids,\n+                effective_roles=tuple(effective_roles),\n+                reason=\"matched_allow\",\n+                cached=False,\n+            )\n+        else:\n             decision = Decision(\n                 allowed=False,\n                 effect=Effect.DENY,\n@@ -154,5 +162,5 @@ class PolicyEngine:\n             )\n \n         if use_cache:\n-            self.cache.put(req, decision, principal.roles)\n+            self.cache.put(req, decision, effective_roles)\n         return decision\ndiff --git a/authz/matcher.py b/authz/matcher.py\nindex 53c18a6..3a4de24 100644\n--- a/authz/matcher.py\n+++ b/authz/matcher.py\n@@ -9,11 +9,44 @@ from authz.models import Condition, Principal\n \n \n def match_resource(pattern: str, resource: str) -> bool:\n-    \"\"\"Return True if `resource` path matches wildcard `pattern`.\"\"\"\n-    if pattern == resource:\n-        return True\n-    regex = \"^\" + pattern.replace(\"**\", \".*\").replace(\"*\", \".*\") + \"$\"\n-    return re.match(regex, resource) is not None\n+    \"\"\"Return True if `resource` path matches segment-aware wildcard `pattern`.\n+\n+    ``*`` matches within one path segment, while a segment consisting of ``**``\n+    matches zero or more complete path segments. All other characters are\n+    treated literally.\n+    \"\"\"\n+    pattern_segments = pattern.split(\"/\")\n+    resource_segments = resource.split(\"/\")\n+\n+    def match_segment(segment_pattern: str, segment: str) -> bool:\n+        escaped = re.escape(segment_pattern).replace(r\"\\*\", \"[^/]*\")\n+        return re.fullmatch(escaped, segment) is not None\n+\n+    memo: dict[tuple[int, int], bool] = {}\n+\n+    def matches(pattern_index: int, resource_index: int) -> bool:\n+        key = (pattern_index, resource_index)\n+        if key in memo:\n+            return memo[key]\n+\n+        if pattern_index == len(pattern_segments):\n+            result = resource_index == len(resource_segments)\n+        elif pattern_segments[pattern_index] == \"**\":\n+            result = matches(pattern_index + 1, resource_index) or (\n+                resource_index < len(resource_segments)\n+                and matches(pattern_index, resource_index + 1)\n+            )\n+        else:\n+            result = (\n+                resource_index < len(resource_segments)\n+                and match_segment(pattern_segments[pattern_index], resource_segments[resource_index])\n+                and matches(pattern_index + 1, resource_index + 1)\n+            )\n+\n+        memo[key] = result\n+        return result\n+\n+    return matches(0, 0)\n \n \n def match_action(pattern: str, action: str) -> bool:\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 375,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_b5cdd16efed66364b960661c5b4e6bfd",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 3108ms | isolation=docker_wsl]\n...                                                                      [100%]\n3 passed in 0.05s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3108,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6869,
+        "completion_tokens": 35,
+        "total_tokens": 6904,
+        "cached_prompt_tokens": 6016,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 9750,
+      "llm_ms": 6250,
+      "tool_exec_ms": 3483,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 23475,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 37616,
+          "chars_after": 23475,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_05_rbac_policy_engine__text_1eed0686\\micro_call_8716a26d79336084d3a9a91efd837752_6a302c01.txt",
+          "summary_tokens": 0
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_86369b5d5dfa7702c105a1ea2a542240",
+          "tool": "get_diff",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_b5cdd16efed66364b960661c5b4e6bfd",
+          "tool": "run_tests",
+          "action": "allow",
+          "source": "default_allow",
+          "reason": "Execution allowed.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 8,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_982b63dfbd51092bd48facc3b0a80d8c",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 125,
+            "path": "authz/engine.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_982b63dfbd51092bd48facc3b0a80d8c",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: authz/engine.py (lines 1-125 of 166)\n1: \"\"\"Core RBAC/ABAC policy evaluation engine.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from authz.cache import DecisionCache\n6: from authz.hierarchy import RoleGraph\n7: from authz.matcher import evaluate_conditions, match_action, match_resource\n8: from authz.models import AccessRequest, Decision, Effect, PolicyRule, Principal, Role\n9: \n10: \n11: class PolicyEngine:\n12:     \"\"\"Evaluates access requests over roles, inheritance hierarchies, and ABAC conditions.\"\"\"\n13: \n14:     def __init__(self, *, cache_size: int = 1024) -> None:\n15:         self._roles: dict[str, Role] = {}\n16:         self._principals: dict[str, Principal] = {}\n17:         self.graph = RoleGraph()\n18:         self.cache = DecisionCache(max_entries=cache_size)\n19: \n20:     def define_role(\n21:         self,\n22:         role_id: str,\n23:         rules: list[PolicyRule] | None = None,\n24:         *,\n25:         description: str = \"\",\n26:     ) -> Role:\n27:         role = Role(role_id=role_id, rules=list(rules or []), description=description)\n28:         self._roles[role_id] = role\n29:         self.graph.ensure_node(role_id)\n30:         self.cache.invalidate_role(role_id)\n31:         return role\n32: \n33:     def update_role_rules(self, role_id: str, rules: list[PolicyRule]) -> Role:\n34:         if role_id not in self._roles:\n35:             raise KeyError(f\"Unknown role: {role_id}\")\n36:         self._roles[role_id].rules = list(rules)\n37:         self.cache.invalidate_role(role_id)\n38:         return self._roles[role_id]\n39: \n40:     def add_rule(self, role_id: str, rule: PolicyRule) -> None:\n41:         if role_id not in self._roles:\n42:             raise KeyError(f\"Unknown role: {role_id}\")\n43:         self._roles[role_id].rules.append(rule)\n44:         self.cache.invalidate_role(role_id)\n45: \n46:     def add_inheritance(self, child_role: str, parent_role: str) -> None:\n47:         if child_role not in self._roles or parent_role not in self._roles:\n48:             raise KeyError(f\"Both roles must exist: {child_role!r}, {parent_role!r}\")\n49:         self.graph.add_inheritance(child_role, parent_role)\n50:         self.cache.invalidate_role(child_role)\n51: \n52:     def remove_inheritance(self, child_role: str, parent_role: str) -> None:\n53:         self.graph.remove_inheritance(child_role, parent_role)\n54:         self.cache.invalidate_role(child_role)\n55: \n56:     def register_principal(\n57:         self,\n58:         principal_id: str,\n59:         *,\n60:         roles: set[str] | list[str] | None = None,\n61:         attributes: dict[str, object] | None = None,\n62:     ) -> Principal:\n63:         p = Principal(\n64:             principal_id=principal_id,\n65:             roles=set(roles or ()),\n66:             attributes=dict(attributes or {}),\n67:         )\n68:         self._principals[principal_id] = p\n69:         self.cache.invalidate_principal(principal_id)\n70:         return p\n71: \n72:     def assign_role(self, principal_id: str, role_id: str) -> None:\n73:         if principal_id not in self._principals:\n74:             raise KeyError(f\"Unknown principal: {principal_id}\")\n75:         if role_id not in self._roles:\n76:             raise KeyError(f\"Unknown role: {role_id}\")\n77:         self._principals[principal_id].roles.add(role_id)\n78:         self.cache.invalidate_principal(principal_id)\n79: \n80:     def revoke_role(self, principal_id: str, role_id: str) -> None:\n81:         if principal_id not in self._principals:\n82:             raise KeyError(f\"Unknown principal: {principal_id}\")\n83:         self._principals[principal_id].roles.discard(role_id)\n84:         self.cache.invalidate_principal(principal_id)\n85: \n86:     def get_role(self, role_id: str) -> Role | None:\n87:         return self._roles.get(role_id)\n88: \n89:     def get_principal(self, principal_id: str) -> Principal | None:\n90:         return self._principals.get(principal_id)\n91: \n92:     def list_roles(self) -> list[Role]:\n93:         return [self._roles[k] for k in sorted(self._roles)]\n94: \n95:     @staticmethod\n96:     def _rule_matches(rule: PolicyRule, req: AccessRequest, principal: Principal) -> bool:\n97:         action_ok = any(match_action(pat, req.action) for pat in rule.actions)\n98:         if not action_ok:\n99:             return False\n100:         resource_ok = any(match_resource(pat, req.resource) for pat in rule.resources)\n101:         if not resource_ok:\n102:             return False\n103:         if rule.conditions and not evaluate_conditions(rule.conditions, principal, req.context):\n104:             return False\n105:         return True\n106: \n107:     def evaluate(self, req: AccessRequest, *, use_cache: bool = True) -> Decision:\n108:         if use_cache:\n109:             cached = self.cache.get(req)\n110:             if cached is not None:\n111:                 return cached\n112: \n113:         principal = self._principals.get(req.principal_id)\n114:         if principal is None:\n115:             decision = Decision(\n116:                 allowed=False,\n117:                 effect=Effect.DENY,\n118:                 matched_rule_ids=(),\n119:                 effective_roles=(),\n120:                 reason=\"unknown_principal\",\n121:                 cached=False,\n122:             )\n123:             return decision\n124: \n125:         effective_roles = self.graph.expand_roles(principal.roles)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 375,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 8151,
+        "completion_tokens": 80,
+        "total_tokens": 8231,
+        "cached_prompt_tokens": 6016,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 8078,
+      "llm_ms": 7703,
+      "tool_exec_ms": 375,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 29269,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_982b63dfbd51092bd48facc3b0a80d8c",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 9,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_d9e6889048b6f50246139e07a30765f8",
+          "name": "search_text",
+          "arguments": {
+            "path": "tests",
+            "query": "reason"
+          }
+        },
+        {
+          "id": "call_e3bcd3e35c4385770a8d566a72523906",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 220,
+            "path": "authz/hierarchy.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_d9e6889048b6f50246139e07a30765f8",
+          "name": "search_text",
+          "ok": true,
+          "output": "No matches found for 'reason'.",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 781,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e3bcd3e35c4385770a8d566a72523906",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: authz/hierarchy.py (lines 1-90 of 90)\n1: \"\"\"Directed acyclic graph for RBAC role inheritance.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from collections import deque\n6: \n7: \n8: class CycleDetectedError(ValueError):\n9:     \"\"\"Raised when adding an inheritance edge would introduce a cycle.\"\"\"\n10: \n11: \n12: class RoleGraph:\n13:     \"\"\"Tracks child -> parent role inheritance edges with cycle checks.\"\"\"\n14: \n15:     def __init__(self) -> None:\n16:         self._parents: dict[str, set[str]] = {}\n17:         self._children: dict[str, set[str]] = {}\n18: \n19:     def ensure_node(self, role_id: str) -> None:\n20:         self._parents.setdefault(role_id, set())\n21:         self._children.setdefault(role_id, set())\n22: \n23:     def add_inheritance(self, child_role: str, parent_role: str) -> None:\n24:         \"\"\"Declare that `child_role` inherits all rules from `parent_role`.\"\"\"\n25:         if child_role == parent_role:\n26:             raise CycleDetectedError(f\"Role {child_role!r} cannot inherit from itself\")\n27:         self.ensure_node(child_role)\n28:         self.ensure_node(parent_role)\n29:         if child_role in self.ancestors(parent_role):\n30:             raise CycleDetectedError(\n31:                 f\"Adding inheritance {child_role!r} -> {parent_role!r} creates a cycle\"\n32:             )\n33:         self._parents[child_role].add(parent_role)\n34:         self._children[parent_role].add(child_role)\n35: \n36:     def remove_inheritance(self, child_role: str, parent_role: str) -> None:\n37:         if child_role in self._parents:\n38:             self._parents[child_role].discard(parent_role)\n39:         if parent_role in self._children:\n40:             self._children[parent_role].discard(child_role)\n41: \n42:     def direct_parents(self, role_id: str) -> set[str]:\n43:         return set(self._parents.get(role_id, set()))\n44: \n45:     def direct_children(self, role_id: str) -> set[str]:\n46:         return set(self._children.get(role_id, set()))\n47: \n48:     def ancestors(self, role_id: str) -> list[str]:\n49:         \"\"\"Return transitively inherited ancestor roles in deterministic BFS order.\"\"\"\n50:         visited: set[str] = set()\n51:         order: list[str] = []\n52:         q: deque[str] = deque(sorted(self._parents.get(role_id, set())))\n53:         while q:\n54:             cur = q.popleft()\n55:             if cur in visited:\n56:                 continue\n57:             visited.add(cur)\n58:             order.append(cur)\n59:             for nxt in sorted(self._parents.get(cur, set())):\n60:                 if nxt not in visited:\n61:                     q.append(nxt)\n62:         return order\n63: \n64:     def descendants(self, role_id: str) -> set[str]:\n65:         \"\"\"Return all roles that directly or transitively inherit from `role_id`.\"\"\"\n66:         visited: set[str] = set()\n67:         q: deque[str] = deque(self._children.get(role_id, set()))\n68:         while q:\n69:             cur = q.popleft()\n70:             if cur in visited:\n71:                 continue\n72:             visited.add(cur)\n73:             for nxt in self._children.get(cur, set()):\n74:                 if nxt not in visited:\n75:                     q.append(nxt)\n76:         return visited\n77: \n78:     def expand_roles(self, direct_roles: set[str]) -> list[str]:\n79:         \"\"\"Expand a set of direct roles into deduplicated effective roles (ancestors first).\"\"\"\n80:         ordered: list[str] = []\n81:         seen: set[str] = set()\n82:         for role_id in sorted(direct_roles):\n83:             for anc in reversed(self.ancestors(role_id)):\n84:                 if anc not in seen:\n85:                     seen.add(anc)\n86:                     ordered.append(anc)\n87:             if role_id not in seen:\n88:                 seen.add(role_id)\n89:                 ordered.append(role_id)\n90:         return ordered",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 406,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6766,
+        "completion_tokens": 109,
+        "total_tokens": 6875,
+        "cached_prompt_tokens": 4864,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 9906,
+      "llm_ms": 9125,
+      "tool_exec_ms": 781,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 406,
+      "context_chars": 25915,
+      "guardrail_event": "context_compacted",
+      "compactions": [
+        {
+          "level": "L2_micro",
+          "chars_before": 34826,
+          "chars_after": 25915,
+          "artifact_path": "D:\\tracecode\\data\\artifacts\\lh_05_rbac_policy_engine__text_1eed0686\\micro_call_4a47c2cf4d201ea1ced03d61697b7607_80e9455b.txt",
+          "summary_tokens": 0
+        }
+      ],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_d9e6889048b6f50246139e07a30765f8",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e3bcd3e35c4385770a8d566a72523906",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 10,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_d184a1c0cb373ead861b038157b5d5d5",
+          "name": "search_text",
+          "arguments": {
+            "path": ".",
+            "query": "update_role_rules("
+          }
+        },
+        {
+          "id": "call_c36428687e59a32460b356319cec51f3",
+          "name": "search_text",
+          "arguments": {
+            "path": ".",
+            "query": "add_inheritance("
+          }
+        },
+        {
+          "id": "call_b6c84398ef703a5b1a536f6bcb89a851",
+          "name": "search_text",
+          "arguments": {
+            "path": ".",
+            "query": ".rules"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_d184a1c0cb373ead861b038157b5d5d5",
+          "name": "search_text",
+          "ok": true,
+          "output": "authz/engine.py:33: def update_role_rules(self, role_id: str, rules: list[PolicyRule]) -> Role:\ntests/test_authz.py:58: engine.update_role_rules(\"base_reader\", [])",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3592,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_c36428687e59a32460b356319cec51f3",
+          "name": "search_text",
+          "ok": true,
+          "output": "authz/engine.py:46: def add_inheritance(self, child_role: str, parent_role: str) -> None:\nauthz/engine.py:49: self.graph.add_inheritance(child_role, parent_role)\nauthz/hierarchy.py:23: def add_inheritance(self, child_role: str, parent_role: str) -> None:\ntests/test_authz.py:22: engine.add_inheritance(\"contractor\", \"developer\")\ntests/test_authz.py:50: engine.add_inheritance(\"team_member\", \"base_reader\")",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3717,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_b6c84398ef703a5b1a536f6bcb89a851",
+          "name": "search_text",
+          "ok": true,
+          "output": "authz/audit.py:65: for rule in role.rules:\nauthz/engine.py:36: self._roles[role_id].rules = list(rules)\nauthz/engine.py:43: self._roles[role_id].rules.append(rule)\nauthz/engine.py:131: for rule in role.rules:",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3764,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 7765,
+        "completion_tokens": 129,
+        "total_tokens": 7894,
+        "cached_prompt_tokens": 6016,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 13437,
+      "llm_ms": 9672,
+      "tool_exec_ms": 3764,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 7309,
+      "context_chars": 30132,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_d184a1c0cb373ead861b038157b5d5d5",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_c36428687e59a32460b356319cec51f3",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_b6c84398ef703a5b1a536f6bcb89a851",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 11,
+      "thought": "Fixed all three authorization issues with a minimal implementation change:\n\n- Explicit deny now overrides every matching allow across direct and transitively inherited roles; evaluation checks all matching rules before deciding.\n- Resource wildcards are segment-aware: `*` stays within one `/` segment, `**` spans zero or more segments, and regex metacharacters are matched literally.\n- Cached decisions now record effective roles, so role-rule and inheritance mutations invalidate decisions involving inherited roles; principal assignment/revocation continues to invalidate all decisions for that principal, including cached default-denies.\n\nVerification: `tests/test_authz.py` passes, and the full test suite passes: 3 passed.",
+      "tool_calls": [],
+      "tool_results": [],
+      "usage": {
+        "prompt_tokens": 8033,
+        "completion_tokens": 172,
+        "total_tokens": 8205,
+        "cached_prompt_tokens": 6912,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 6827,
+      "llm_ms": 6827,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 31389,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    }
+  ],
+  "final_summary": "Fixed all three authorization issues with a minimal implementation change:\n\n- Explicit deny now overrides every matching allow across direct and transitively inherited roles; evaluation checks all matching rules before deciding.\n- Resource wildcards are segment-aware: `*` stays within one `/` segment, `**` spans zero or more segments, and regex metacharacters are matched literally.\n- Cached decisions now record effective roles, so role-rule and inheritance mutations invalidate decisions involving inherited roles; principal assignment/revocation continues to invalidate all decisions for that principal, including cached default-denies.\n\nVerification: `tests/test_authz.py` passes, and the full test suite passes: 3 passed.",
+  "patch_diff": "diff --git a/authz/cache.py b/authz/cache.py\nindex 7c9b3cc..daf56ec 100644\n--- a/authz/cache.py\n+++ b/authz/cache.py\n@@ -46,15 +46,15 @@ class DecisionCache:\n             cached=True,\n         )\n \n-    def put(self, req: AccessRequest, decision: Decision, direct_roles: set[str]) -> None:\n+    def put(self, req: AccessRequest, decision: Decision, effective_roles: set[str] | list[str]) -> None:\n         key = self.make_key(req)\n-        self._store[key] = (decision, set(direct_roles))\n+        self._store[key] = (decision, set(effective_roles))\n         self._store.move_to_end(key)\n         while len(self._store) > self._max_entries:\n             self._store.popitem(last=False)\n \n     def invalidate_role(self, role_id: str) -> int:\n-        \"\"\"Evict cached entries whose direct roles include `role_id`.\"\"\"\n+        \"\"\"Evict cached entries whose effective roles include `role_id`.\"\"\"\n         to_delete = [k for k, (_, roles) in self._store.items() if role_id in roles]\n         for k in to_delete:\n             del self._store[k]\ndiff --git a/authz/engine.py b/authz/engine.py\nindex e1e736d..46bd0e3 100644\n--- a/authz/engine.py\n+++ b/authz/engine.py\n@@ -123,27 +123,35 @@ class PolicyEngine:\n             return decision\n \n         effective_roles = self.graph.expand_roles(principal.roles)\n-        decision: Decision | None = None\n+        matched_rules: list[PolicyRule] = []\n         for role_id in effective_roles:\n             role = self._roles.get(role_id)\n             if role is None:\n                 continue\n             for rule in role.rules:\n                 if self._rule_matches(rule, req, principal):\n-                    allowed = rule.effect == Effect.ALLOW\n-                    decision = Decision(\n-                        allowed=allowed,\n-                        effect=rule.effect,\n-                        matched_rule_ids=(rule.rule_id,),\n-                        effective_roles=tuple(effective_roles),\n-                        reason=f\"matched:{rule.rule_id}\",\n-                        cached=False,\n-                    )\n-                    break\n-            if decision is not None:\n-                break\n-\n-        if decision is None:\n+                    matched_rules.append(rule)\n+\n+        matched_rule_ids = tuple(rule.rule_id for rule in matched_rules)\n+        if any(rule.effect == Effect.DENY for rule in matched_rules):\n+            decision = Decision(\n+                allowed=False,\n+                effect=Effect.DENY,\n+                matched_rule_ids=matched_rule_ids,\n+                effective_roles=tuple(effective_roles),\n+                reason=\"explicit_deny\",\n+                cached=False,\n+            )\n+        elif matched_rules:\n+            decision = Decision(\n+                allowed=True,\n+                effect=Effect.ALLOW,\n+                matched_rule_ids=matched_rule_ids,\n+                effective_roles=tuple(effective_roles),\n+                reason=\"matched_allow\",\n+                cached=False,\n+            )\n+        else:\n             decision = Decision(\n                 allowed=False,\n                 effect=Effect.DENY,\n@@ -154,5 +162,5 @@ class PolicyEngine:\n             )\n \n         if use_cache:\n-            self.cache.put(req, decision, principal.roles)\n+            self.cache.put(req, decision, effective_roles)\n         return decision\ndiff --git a/authz/matcher.py b/authz/matcher.py\nindex 53c18a6..3a4de24 100644\n--- a/authz/matcher.py\n+++ b/authz/matcher.py\n@@ -9,11 +9,44 @@ from authz.models import Condition, Principal\n \n \n def match_resource(pattern: str, resource: str) -> bool:\n-    \"\"\"Return True if `resource` path matches wildcard `pattern`.\"\"\"\n-    if pattern == resource:\n-        return True\n-    regex = \"^\" + pattern.replace(\"**\", \".*\").replace(\"*\", \".*\") + \"$\"\n-    return re.match(regex, resource) is not None\n+    \"\"\"Return True if `resource` path matches segment-aware wildcard `pattern`.\n+\n+    ``*`` matches within one path segment, while a segment consisting of ``**``\n+    matches zero or more complete path segments. All other characters are\n+    treated literally.\n+    \"\"\"\n+    pattern_segments = pattern.split(\"/\")\n+    resource_segments = resource.split(\"/\")\n+\n+    def match_segment(segment_pattern: str, segment: str) -> bool:\n+        escaped = re.escape(segment_pattern).replace(r\"\\*\", \"[^/]*\")\n+        return re.fullmatch(escaped, segment) is not None\n+\n+    memo: dict[tuple[int, int], bool] = {}\n+\n+    def matches(pattern_index: int, resource_index: int) -> bool:\n+        key = (pattern_index, resource_index)\n+        if key in memo:\n+            return memo[key]\n+\n+        if pattern_index == len(pattern_segments):\n+            result = resource_index == len(resource_segments)\n+        elif pattern_segments[pattern_index] == \"**\":\n+            result = matches(pattern_index + 1, resource_index) or (\n+                resource_index < len(resource_segments)\n+                and matches(pattern_index, resource_index + 1)\n+            )\n+        else:\n+            result = (\n+                resource_index < len(resource_segments)\n+                and match_segment(pattern_segments[pattern_index], resource_segments[resource_index])\n+                and matches(pattern_index + 1, resource_index + 1)\n+            )\n+\n+        memo[key] = result\n+        return result\n+\n+    return matches(0, 0)\n \n \n def match_action(pattern: str, action: str) -> bool:\n",
+  "modified_files": [
+    "authz/cache.py",
+    "authz/engine.py",
+    "authz/matcher.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 77828,
+    "completion_tokens": 3484,
+    "total_tokens": 81312,
+    "cached_prompt_tokens": 49920,
+    "cache_creation_tokens": 0
+  },
+  "total_llm_ms": 88807,
+  "total_tool_exec_ms": 18165,
+  "total_approval_wait_ms": 0,
+  "compaction_count": 5,
+  "edit_failure_count": 0,
+  "edit_recovery_count": 0,
+  "workspace_type": "benchmark",
+  "source_repo_dir": null,
+  "session_id": null,
+  "parent_run_id": null,
+  "checkpoint_step": 10,
+  "config_fingerprint": "8c01682b0217f32fbc38",
+  "cache_break_events": [],
+  "selected_mode_reason": "",
+  "goal_judge_events": [],
+  "started_at": "2026-12-26T00:41:08.874807+00:00",
+  "finished_at": "2026-12-26T00:43:07.119844+00:00",
+  "stop_reason": "model_finished",
+  "error": null
+}

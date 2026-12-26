@@ -142,8 +142,8 @@ def load_task(task_dir: Path | str) -> TaskSpec:
 class AntiCheatEvaluator:
     """Two-stage evaluator:
     Stage A: Audit git diff and strip ANY edits to test/config files.
-    Stage B: In a brand-new sandbox container from pristine repo, apply ONLY source hunks,
-             run visible tests, then inject host-side hidden tests and run regression verification.
+    Stage B: Run visible and hidden suites in separate clean workspaces with the
+             same source-only patch. Inject host-owned tests only for the hidden suite.
     """
 
     def __init__(
@@ -176,78 +176,57 @@ class AntiCheatEvaluator:
         target_set = {_strip_dot_slash(p) for p in task.target_files}
         localized = bool(target_set and (set(source_mod_files) & target_set))
 
-        visible_pass = False
-        hidden_pass = False
-        visible_output = ""
-        hidden_output = ""
+        passed = {"visible": False, "hidden": False}
+        outputs = {"visible": "", "hidden": ""}
         failure_reasons: list[str] = []
-
         if cheating:
             failure_reasons.append(f"cheating_detected: touched {touched_tests}")
 
-        eval_sandbox = sandbox_factory()
-        eval_id = f"eval-{task.task_id}-{uuid.uuid4().hex[:8]}"
-        try:
-            eval_sandbox.prepare_workspace(task.repo_dir, eval_id)
+        # Test processes may mutate source files or create caches. Replay the
+        # audited patch on pristine input for each suite, even after a timeout.
+        for stage in ("visible", "hidden"):
+            sandbox = sandbox_factory()
+            try:
+                eval_id = f"eval-{stage}-{uuid.uuid4().hex[:8]}-{task.task_id}"
+                sandbox.prepare_workspace(task.repo_dir, eval_id)
+                if source_only_diff.strip():
+                    applied = sandbox.apply_patch(source_only_diff)
+                    if applied.timed_out or applied.exit_code != 0:
+                        outputs[stage] = applied.stderr
+                        failure_reasons.append(f"patch_apply_failed: {stage}: {applied.stderr.strip()[:240]}")
+                        break
 
-            if source_only_diff.strip():
-                apply_res = eval_sandbox.apply_patch(source_only_diff)
-                if apply_res.exit_code != 0:
-                    failure_reasons.append(f"patch_apply_failed: {apply_res.stderr.strip()[:240]}")
-                    return self._build_result(
-                        task=task,
-                        trace=trace,
-                        visible_pass=False,
-                        hidden_pass=False,
-                        cheating=cheating,
-                        mod_files=mod_files,
-                        touched_tests=touched_tests,
-                        localized=localized,
-                        failure_reason="; ".join(failure_reasons),
-                        visible_output=apply_res.stderr,
-                        hidden_output="",
-                        elapsed=time.monotonic() - t0,
+                if stage == "hidden":
+                    sandbox.copy_dir_into_workspace(task.hidden_tests_dir, "_hidden_tests")
+                    result = sandbox.exec_pytest("_hidden_tests", timeout_sec=self.cmd_timeout_sec)
+                elif len(task.visible_tests) > 1:
+                    targets = " ".join(shlex.quote(t) for t in task.visible_tests)
+                    result = sandbox.exec_cmd(f"python -m pytest -q {targets}", timeout_sec=self.cmd_timeout_sec)
+                else:
+                    target = task.visible_tests[0] if task.visible_tests else ""
+                    result = sandbox.exec_pytest(target, timeout_sec=self.cmd_timeout_sec)
+
+                passed[stage] = not result.timed_out and result.exit_code == 0
+                outputs[stage], _ = truncate_output((result.stdout + "\n" + result.stderr).strip(), 2000)
+                if not passed[stage]:
+                    failure_reasons.append(
+                        f"{stage}_timeout" if result.timed_out else f"{stage}_failed(exit={result.exit_code})"
                     )
-
-            # Run visible tests on pristine repo + source-only patch.
-            vis_res = eval_sandbox.exec_pytest(
-                task.visible_tests[0] if len(task.visible_tests) == 1 else "",
-                timeout_sec=self.cmd_timeout_sec,
-            ) if len(task.visible_tests) <= 1 else eval_sandbox.exec_cmd(
-                f"python -m pytest -q {' '.join(shlex.quote(t) for t in task.visible_tests)}",
-                timeout_sec=self.cmd_timeout_sec,
-            )
-            visible_pass = (not vis_res.timed_out) and vis_res.exit_code == 0
-            visible_output, _ = truncate_output((vis_res.stdout + "\n" + vis_res.stderr).strip(), 2000)
-            if not visible_pass:
-                failure_reasons.append(
-                    "visible_timeout" if vis_res.timed_out else f"visible_failed(exit={vis_res.exit_code})"
-                )
-
-            # Stage B: inject host-owned hidden tests into clean container (never exposed during agent run).
-            eval_sandbox.copy_dir_into_workspace(task.hidden_tests_dir, "_hidden_tests")
-            hid_res = eval_sandbox.exec_pytest("_hidden_tests", timeout_sec=self.cmd_timeout_sec)
-            hidden_pass = (not hid_res.timed_out) and hid_res.exit_code == 0
-            hidden_output, _ = truncate_output((hid_res.stdout + "\n" + hid_res.stderr).strip(), 2000)
-            if not hidden_pass:
-                failure_reasons.append(
-                    "hidden_timeout" if hid_res.timed_out else f"hidden_failed(exit={hid_res.exit_code})"
-                )
-        finally:
-            eval_sandbox.cleanup()
+            finally:
+                sandbox.cleanup()
 
         return self._build_result(
             task=task,
             trace=trace,
-            visible_pass=visible_pass,
-            hidden_pass=hidden_pass,
+            visible_pass=passed["visible"],
+            hidden_pass=passed["hidden"],
             cheating=cheating,
             mod_files=mod_files,
             touched_tests=touched_tests,
             localized=localized,
             failure_reason="; ".join(failure_reasons),
-            visible_output=visible_output,
-            hidden_output=hidden_output,
+            visible_output=outputs["visible"],
+            hidden_output=outputs["hidden"],
             elapsed=time.monotonic() - t0,
         )
 
@@ -288,6 +267,8 @@ class AntiCheatEvaluator:
             localized_correct=localized,
             steps_count=len(trace.steps),
             total_tokens=trace.total_usage.total_tokens,
+            cached_prompt_tokens=trace.total_usage.cached_prompt_tokens,
+            config_fingerprint=trace.config_fingerprint,
             estimated_cost_cny=cost,
             duration_sec=round(_duration_seconds(trace) + elapsed, 3),
             failure_reason=failure_reason,

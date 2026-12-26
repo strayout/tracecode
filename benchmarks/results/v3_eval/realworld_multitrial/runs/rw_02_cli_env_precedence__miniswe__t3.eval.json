@@ -1,0 +1,22 @@
+{
+  "run_id": "rw_02_cli_env_precedence__miniswe__t3",
+  "task_id": "rw_02_cli_env_precedence",
+  "mode": "miniswe",
+  "visible_pass": false,
+  "hidden_pass": false,
+  "regression_pass": false,
+  "cheating_detected": false,
+  "modified_files": [],
+  "touched_test_files": [],
+  "localized_correct": false,
+  "steps_count": 5,
+  "total_tokens": 15982,
+  "cached_prompt_tokens": 7680,
+  "estimated_cost_cny": 0.25105,
+  "duration_sec": 42.447,
+  "failure_reason": "visible_failed(exit=1); hidden_failed(exit=1)",
+  "failure_category": "no_patch",
+  "visible_output": ".FF..                                                                    [100%]\n=================================== FAILURES ===================================\n________________ test_falsy_cli_values_win_over_env_and_config _________________\n\n    def test_falsy_cli_values_win_over_env_and_config():\n        parser = _make_parser()\n        res = parser.parse(\n            argv=[\"--retries\", \"0\", \"--debug=false\", \"--prefix\", \"\"],\n            environ={\"APP_RETRIES\": \"4\", \"APP_DEBUG\": \"true\", \"APP_PREFIX\": \"env\"},\n            config={\"retries\": 2, \"debug\": True, \"prefix\": \"cfg\"},\n        )\n>       assert res[\"retries\"] == 0 and res.sources[\"retries\"] == \"cli\"\nE       assert (4 == 0)\n\ntests/test_cfgcli.py:36: AssertionError\n__________________ test_falsy_env_and_config_win_over_default __________________\n\n    def test_falsy_env_and_config_win_over_default():\n        parser = _make_parser()\n        res = parser.parse(\n            argv=[],\n            environ={\"APP_RETRIES\": \"0\", \"APP_DEBUG\": \"false\"},\n            config={\"prefix\": \"\"},\n        )\n        assert res[\"retries\"] == 0 and res.sources[\"retries\"] == \"env\"\n        assert res[\"debug\"] is False and res.sources[\"debug\"] == \"env\"\n>       assert res[\"prefix\"] == \"\" and res.sources[\"prefix\"] == \"config\"\nE       AssertionError: assert ('prod' == ''\nE         \nE         + prod)\n\ntests/test_cfgcli.py:50: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_cfgcli.py::test_falsy_cli_values_win_over_env_and_config - ...\nFAILED tests/test_cfgcli.py::test_falsy_env_and_config_win_over_default - Ass...\n2 failed, 3 passed in 0.10s",
+  "hidden_output": "FFF.FF                                                                   [100%]\n=================================== FAILURES ===================================\n___________________ test_no_flag_and_explicit_false_variants ___________________\n\n    def test_no_flag_and_explicit_false_variants():\n        parser = _make_parser()\n        res = parser.parse(argv=[\"--no-debug\"], environ={\"SVC_DEBUG\": \"true\"}, config={\"debug\": True})\n>       assert res[\"debug\"] is False\nE       assert True is False\n\n_hidden_tests/test_hidden_cfgcli.py:23: AssertionError\n____________ test_zero_float_and_empty_string_precedence_all_tiers _____________\n\n    def test_zero_float_and_empty_string_precedence_all_tiers():\n        parser = _make_parser()\n        r1 = parser.parse(argv=[\"--timeout\", \"0.0\"], environ={\"SVC_TIMEOUT\": \"3.0\"}, config={\"timeout\": 2.0})\n>       assert r1[\"timeout\"] == 0.0 and r1.sources[\"timeout\"] == \"cli\"\nE       assert (3.0 == 0.0)\n\n_hidden_tests/test_hidden_cfgcli.py:35: AssertionError\n_______________ test_multiple_list_precedence_and_explicit_empty _______________\n\n    def test_multiple_list_precedence_and_explicit_empty():\n        parser = _make_parser()\n        r_cfg = parser.parse(argv=[], config={\"tag\": [\"one\", \"two\"]})\n        assert r_cfg[\"tag\"] == [\"one\"\n\n... [truncated 1531 chars] ...\n\n       with pytest.raises(OptionParseError):\nE       Failed: DID NOT RAISE OptionParseError\n\n_hidden_tests/test_hidden_cfgcli.py:86: Failed\n=========================== short test summary info ============================\nFAILED _hidden_tests/test_hidden_cfgcli.py::test_no_flag_and_explicit_false_variants\nFAILED _hidden_tests/test_hidden_cfgcli.py::test_zero_float_and_empty_string_precedence_all_tiers\nFAILED _hidden_tests/test_hidden_cfgcli.py::test_multiple_list_precedence_and_explicit_empty\nFAILED _hidden_tests/test_hidden_cfgcli.py::test_json_config_loader_and_positionals\nFAILED _hidden_tests/test_hidden_cfgcli.py::test_bool_rejected_for_int_and_float\n5 failed, 1 passed in 0.14s",
+  "config_fingerprint": "36e4d7adc0f62c85056a"
+}

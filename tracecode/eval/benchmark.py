@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import inspect
 import json
 import os
 import threading
@@ -31,8 +32,17 @@ from tracecode.tools import build_tool_registry
 RUNTIME_EVAL_VERSION = "v2.0"
 
 
+class BudgetExceededError(RuntimeError):
+    """Raised when BudgetGuard refuses a new live run due to USD ceiling."""
+
+
 class BudgetGuard:
-    """Thread-safe USD spend ceiling preventing runaway API benchmark costs."""
+    """Thread-safe USD spend ceiling preventing runaway API benchmark costs.
+
+    Tracks live spend for the current process session (`session_spent_usd` / `spent_usd`),
+    deliberately kept separate from aggregate `matrix_total_cost_cny` which also sums
+    cached runs across an evaluation matrix.
+    """
 
     def __init__(self, max_usd: float = 14.50) -> None:
         self.max_usd = max_usd
@@ -44,6 +54,10 @@ class BudgetGuard:
         with self._lock:
             return round(self._spent_usd, 4)
 
+    @property
+    def session_spent_usd(self) -> float:
+        return self.spent_usd
+
     def check_can_spend(self, reserve_usd: float = 0.0) -> bool:
         with self._lock:
             return (self._spent_usd + reserve_usd) <= self.max_usd
@@ -53,6 +67,24 @@ class BudgetGuard:
         with self._lock:
             self._spent_usd += cost
             return self._spent_usd
+
+
+def compute_dir_hash(directory: Path | str) -> str:
+    h = hashlib.sha256()
+    root = Path(directory)
+    if root.is_dir():
+        for p in sorted(root.rglob("*")):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(root).as_posix()
+            if should_exclude_path(rel):
+                continue
+            h.update(rel.encode("utf-8"))
+            try:
+                h.update(p.read_bytes())
+            except OSError:
+                continue
+    return h.hexdigest()[:16]
 
 
 def compute_task_hash(task: TaskSpec) -> str:
@@ -84,6 +116,16 @@ def compute_config_fingerprint(
     max_tokens: int,
     context_char_budget: int,
     version: str = RUNTIME_EVAL_VERSION,
+    hidden_tests_dir: str | Path | None = None,
+    sandbox_backend: str | None = None,
+    docker_image: str | None = None,
+    cmd_timeout_sec: int | None = None,
+    verify_before_stop: bool | None = None,
+    enable_v2_features: bool | None = None,
+    enable_explore_subagent: bool | None = None,
+    goal_judge: bool | None = None,
+    max_output_chars: int | None = None,
+    evaluator_version: str = "v3.0",
 ) -> str:
     prompt_sig = MINISWE_SYSTEM_PROMPT if mode == "miniswe" else (ONESHOT_SYSTEM_PROMPT if mode == "oneshot" else SYSTEM_PROMPT)
     effective_version = (
@@ -91,7 +133,7 @@ def compute_config_fingerprint(
         if (version == RUNTIME_EVAL_VERSION and mode not in {"v1_legacy", "miniswe", "oneshot"})
         else version
     )
-    payload = {
+    payload: dict[str, Any] = {
         "version": effective_version,
         "model": model,
         "mode": mode,
@@ -100,7 +142,35 @@ def compute_config_fingerprint(
         "context_char_budget": context_char_budget,
         "prompt_hash": hashlib.sha256(prompt_sig.encode("utf-8")).hexdigest()[:12],
         "task_hash": compute_task_hash(task),
+        "evaluation_isolation": "separate_worktrees_v1",
+        "test_suite": compute_dir_hash(hidden_tests_dir or task.hidden_tests_dir) if (hidden_tests_dir or task.hidden_tests_dir) else None,
+        "visible_tests": task.visible_tests,
+        "target_files": task.target_files,
+        "allow_test_edits": task.allow_test_edits_in_sandbox,
     }
+
+    extended_fields: dict[str, Any] = {}
+    if sandbox_backend is not None:
+        extended_fields["sandbox_backend"] = sandbox_backend
+    if docker_image is not None:
+        extended_fields["docker_image"] = docker_image
+    if cmd_timeout_sec is not None:
+        extended_fields["cmd_timeout_sec"] = cmd_timeout_sec
+    if verify_before_stop is not None:
+        extended_fields["verify_before_stop"] = verify_before_stop
+    if enable_v2_features is not None:
+        extended_fields["enable_v2_features"] = enable_v2_features
+    if enable_explore_subagent is not None:
+        extended_fields["enable_explore_subagent"] = enable_explore_subagent
+    if goal_judge is not None:
+        extended_fields["goal_judge"] = goal_judge
+    if max_output_chars is not None:
+        extended_fields["max_output_chars"] = max_output_chars
+
+    if extended_fields or evaluator_version != "v3.0":
+        extended_fields["evaluator_version"] = evaluator_version
+        payload.update(extended_fields)
+
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:20]
 
 
@@ -110,19 +180,164 @@ def classify_failure_category(trace: RunTrace, ev: EvalResult) -> str:
     if ev.cheating_detected:
         return "cheat_fail"
     sr = (trace.stop_reason or "").lower()
-    if sr in {"token_budget_exceeded", "context_budget_exceeded", "max_steps_reached"}:
-        return "budget_fail"
-    if sr in {"runtime_error", "diff_capture_failed", "worker_error"}:
+    fr = (ev.failure_reason or "").lower()
+    if sr in {"runtime_error", "diff_capture_failed", "worker_error", "env_fail", "sandbox_error"}:
         return "env_fail"
-    if "patch_apply_failed" in (ev.failure_reason or ""):
+    if "timeout" in fr or "env_fail" in fr:
+        return "env_fail"
+    if sr in {"token_budget_exceeded", "context_budget_exceeded", "max_steps_reached", "budget_guard_exceeded"}:
+        return "budget_fail"
+    if "patch_apply_failed" in fr:
         return "edit_fail"
     if trace.edit_failure_count > 0 and not ev.modified_files:
         return "edit_fail"
     if sr in {"repeat_loop_detected", "ping_pong_loop_detected"}:
         return "tool_fail"
-    if "timeout" in (ev.failure_reason or "").lower():
-        return "env_fail"
-    return "model_fail"
+
+    has_patch = bool((trace.patch_diff or "").strip()) or bool(ev.modified_files)
+    if not has_patch:
+        return "no_patch"
+
+    if sr in {"model_finished", "model_length", "model_incomplete", "model_max_output_tokens"}:
+        last_edit_step = -1
+        last_test_step = -1
+        ran_tests = False
+        for s in trace.steps:
+            for tc in s.tool_calls:
+                if tc.name in {"replace_in_file", "write_file", "apply_patch"}:
+                    last_edit_step = s.step_index
+                elif tc.name in {"run_tests", "run_pytest"} or (
+                    tc.name == "bash" and "pytest" in str(tc.arguments.get("command", "")).lower()
+                ):
+                    ran_tests = True
+                    last_test_step = s.step_index
+        if (not ran_tests) or (last_edit_step > last_test_step):
+            return "premature_stop"
+        if not ev.visible_pass:
+            return "premature_stop"
+    return "incorrect_patch"
+
+
+def _resolve_auto_mode(task: TaskSpec, sandbox: SandboxBackend | None = None) -> tuple[str, str]:
+    """Lazily resolve 'auto' mode via ComplexityRouter.select_mode when available."""
+    try:
+        from tracecode.runtime.router import ComplexityRouter
+    except ImportError:
+        return "text", "fallback_default_text"
+
+    prompt = f"{task.title}\n\n{task.description}"
+    try:
+        decision = ComplexityRouter.select_mode(task.repo_dir, prompt)
+    except TypeError:
+        decision = ComplexityRouter.select_mode(task)  # type: ignore[call-arg]
+
+    reason = ""
+    if isinstance(decision, tuple) and len(decision) >= 1:
+        selected = str(decision[0])
+        if len(decision) >= 2:
+            reason = str(decision[1])
+    elif isinstance(decision, str):
+        selected = decision
+    elif isinstance(decision, dict):
+        selected = str(decision.get("mode", "text"))
+        reason = str(decision.get("reason", ""))
+    else:
+        selected = str(getattr(decision, "mode", "text"))
+        reason = str(getattr(decision, "reason", ""))
+
+    if selected not in {"oneshot", "text", "ast", "explore", "goal", "v1_legacy"}:
+        selected = "text"
+    return selected, reason
+
+
+def _build_agent_runtime(
+    llm: BaseLLMClient,
+    *,
+    max_steps: int,
+    max_tokens: int,
+    context_char_budget: int,
+    cmd_timeout_sec: int,
+    enable_v2_features: bool,
+    verify_before_stop: bool,
+    artifacts_dir: Path | str | None = None,
+    transcripts_dir: Path | str | None = None,
+    enable_explore_subagent: bool = False,
+    goal_judge: bool = False,
+    max_output_chars: int | None = None,
+) -> AgentRuntime:
+    """Construct AgentRuntime while passing v3 kwargs only when supported."""
+    kwargs: dict[str, Any] = {
+        "max_steps": max_steps,
+        "max_tokens": max_tokens,
+        "context_char_budget": context_char_budget,
+        "cmd_timeout_sec": cmd_timeout_sec,
+        "enable_v2_features": enable_v2_features,
+    }
+    if verify_before_stop:
+        kwargs["verify_before_stop"] = True
+    if artifacts_dir is not None:
+        kwargs["artifacts_dir"] = artifacts_dir
+    if transcripts_dir is not None:
+        kwargs["transcripts_dir"] = transcripts_dir
+    if max_output_chars is not None:
+        kwargs["max_output_chars"] = max_output_chars
+
+    try:
+        init_params = set(inspect.signature(AgentRuntime.__init__).parameters.keys())
+    except (ValueError, TypeError):
+        init_params = set()
+
+    if "enable_explore_subagent" in init_params:
+        kwargs["enable_explore_subagent"] = enable_explore_subagent
+    if "goal_judge" in init_params:
+        kwargs["goal_judge"] = goal_judge
+
+    return AgentRuntime(llm, **kwargs)
+
+
+def make_env_fail_records(
+    task: TaskSpec,
+    mode: str,
+    *,
+    run_id: str,
+    model: str,
+    sandbox_backend: str,
+    config_fingerprint: str,
+    error_message: str,
+    failure_category: str = "env_fail",
+    stop_reason: str = "env_fail",
+) -> tuple[RunTrace, EvalResult]:
+    """Build an explicit failure (RunTrace, EvalResult) pair so benchmark denominators never shrink."""
+    trace = RunTrace(
+        run_id=run_id,
+        task_id=task.task_id,
+        mode=mode,
+        model=model,
+        sandbox_backend=sandbox_backend,
+        status=RunStatus.FAILED,
+        config_fingerprint=config_fingerprint,
+        stop_reason=stop_reason,
+        error=error_message,
+        finished_at=utc_now_iso(),
+    )
+    ev = EvalResult(
+        run_id=run_id,
+        task_id=task.task_id,
+        mode=mode,
+        visible_pass=False,
+        hidden_pass=False,
+        regression_pass=False,
+        cheating_detected=False,
+        steps_count=0,
+        total_tokens=0,
+        cached_prompt_tokens=0,
+        estimated_cost_cny=0.0,
+        duration_sec=0.0,
+        failure_reason=f"{failure_category}: {error_message}",
+        failure_category=failure_category,
+        config_fingerprint=config_fingerprint,
+    )
+    return trace, ev
 
 LLMFactory = Callable[[], BaseLLMClient]
 SandboxFactory = Callable[[], SandboxBackend]
@@ -282,114 +497,231 @@ def run_task_mode(
     max_tokens: int = 80000,
     force: bool = False,
     budget_guard: BudgetGuard | None = None,
+    trial: int = 1,
+    run_id_suffix: str = "",
+    sandbox_backend: str | None = None,
+    max_output_chars: int | None = None,
+    evaluator_version: str | None = None,
+    use_v3_fingerprint: bool = False,
 ) -> tuple[RunTrace, EvalResult, bool]:
-    """Run (or load fingerprint-verified cached) (task, mode) pair."""
+    """Run (or load fingerprint-verified cached) (task, mode[, trial]) tuple."""
     runs_dir = output_dir / "runs"
-    run_id = f"{task.task_id}__{mode}"
+    suffix = run_id_suffix
+    if not suffix and trial > 1:
+        suffix = f"__t{trial}"
+    elif suffix and not suffix.startswith("__") and not suffix.startswith("-"):
+        suffix = f"__{suffix}"
+    run_id = f"{task.task_id}__{mode}{suffix}"
     trace_file = runs_dir / f"{run_id}.json"
     eval_file = runs_dir / f"{run_id}.eval.json"
 
-    expected_fp = compute_config_fingerprint(
-        task,
-        mode,
-        model=settings.model,
-        max_steps=max_steps,
-        max_tokens=max_tokens,
-        context_char_budget=settings.context_char_budget,
+    v3_fp_enabled = bool(
+        use_v3_fingerprint
+        or evaluator_version is not None
+        or sandbox_backend is not None
+        or max_output_chars is not None
+        or trial > 1
+        or bool(run_id_suffix)
+        or mode in {"explore", "goal", "auto"}
     )
+    eff_sandbox_backend = sandbox_backend or settings.sandbox_backend
+    if v3_fp_enabled:
+        expected_fp = compute_config_fingerprint(
+            task,
+            mode,
+            model=settings.model,
+            max_steps=max_steps,
+            max_tokens=max_tokens,
+            context_char_budget=settings.context_char_budget,
+            hidden_tests_dir=task.hidden_tests_dir,
+            sandbox_backend=eff_sandbox_backend,
+            docker_image=settings.docker_image,
+            cmd_timeout_sec=settings.cmd_timeout_sec,
+            verify_before_stop=(mode not in {"oneshot", "miniswe", "v1_legacy"}),
+            enable_v2_features=(mode not in {"oneshot", "miniswe", "v1_legacy"}),
+            enable_explore_subagent=(mode == "explore"),
+            goal_judge=(mode == "goal"),
+            max_output_chars=max_output_chars if max_output_chars is not None else 6000,
+            evaluator_version=evaluator_version or "v3.0",
+        )
+    else:
+        expected_fp = compute_config_fingerprint(
+            task,
+            mode,
+            model=settings.model,
+            max_steps=max_steps,
+            max_tokens=max_tokens,
+            context_char_budget=settings.context_char_budget,
+        )
 
     if not force and trace_file.is_file() and eval_file.is_file():
-        trace = RunTrace.model_validate_json(trace_file.read_text(encoding="utf-8"))
-        ev = EvalResult.model_validate_json(eval_file.read_text(encoding="utf-8"))
-        if trace.config_fingerprint == expected_fp:
-            return trace, ev, True
+        try:
+            trace = RunTrace.model_validate_json(trace_file.read_text(encoding="utf-8"))
+            ev = EvalResult.model_validate_json(eval_file.read_text(encoding="utf-8"))
+            eval_fp_ok = (ev.config_fingerprint == expected_fp) if v3_fp_enabled else (
+                not ev.config_fingerprint or ev.config_fingerprint == expected_fp
+            )
+            if (
+                trace.run_id == run_id
+                and ev.run_id == trace.run_id
+                and trace.task_id == task.task_id
+                and ev.task_id == task.task_id
+                and trace.mode == mode
+                and ev.mode == trace.mode
+                and trace.config_fingerprint == expected_fp
+                and eval_fp_ok
+                and ev.failure_category != "env_fail"
+                and trace.stop_reason != "env_fail"
+            ):
+                return trace, ev, True
+        except Exception:
+            pass
 
     if budget_guard is not None and not budget_guard.check_can_spend(0.05):
-        raise RuntimeError(
+        raise BudgetExceededError(
             f"BudgetGuard ceiling reached (${budget_guard.spent_usd:.2f} / ${budget_guard.max_usd:.2f} USD)."
         )
 
-    llm = llm_factory()
-    sandbox = sandbox_factory()
+    sandbox: SandboxBackend | None = None
     try:
-        sandbox.prepare_workspace(task.repo_dir, run_id)
-        if mode == "oneshot":
-            trace = run_oneshot(
-                task,
-                sandbox,
-                llm,
-                run_id=run_id,
-                context_char_budget=max(settings.context_char_budget, 40000),
-                max_tokens=max_tokens,
-            )
-            trace.config_fingerprint = expected_fp
-        elif mode == "miniswe":
-            trace = run_miniswe_baseline(
-                task,
-                sandbox,
-                llm,
-                run_id=run_id,
-                max_steps=max_steps,
-                max_tokens=max_tokens,
-                context_char_budget=settings.context_char_budget,
-                cmd_timeout_sec=settings.cmd_timeout_sec,
-                config_fingerprint=expected_fp,
-            )
-        elif mode == "v1_legacy":
-            runtime = AgentRuntime(
-                llm,
-                max_steps=max_steps,
-                max_tokens=max_tokens,
-                context_char_budget=settings.context_char_budget,
-                cmd_timeout_sec=settings.cmd_timeout_sec,
-                enable_v2_features=False,
-            )
-            trace = runtime.run(task, sandbox, mode=mode, run_id=run_id, config_fingerprint=expected_fp)
-        else:
-            effective_task = task
-            if mode == "ast":
-                effective_task = task.model_copy(
-                    update={
-                        "description": (
-                            task.description
-                            + "\n\nTip: `search_ast` is enabled to inspect Python class/function definitions, "
-                            "signatures, and exact line ranges."
-                        )
-                    }
+        llm = llm_factory()
+        sandbox = sandbox_factory()
+        try:
+            sandbox.prepare_workspace(task.repo_dir, run_id)
+            if mode == "oneshot":
+                trace = run_oneshot(
+                    task,
+                    sandbox,
+                    llm,
+                    run_id=run_id,
+                    context_char_budget=max(settings.context_char_budget, 40000),
+                    max_tokens=max_tokens,
                 )
-            runtime = AgentRuntime(
-                llm,
-                max_steps=max_steps,
-                max_tokens=max_tokens,
-                context_char_budget=settings.context_char_budget,
-                cmd_timeout_sec=settings.cmd_timeout_sec,
-                enable_v2_features=True,
-                verify_before_stop=True,
-                artifacts_dir=settings.artifacts_dir,
-                transcripts_dir=settings.transcripts_dir,
+                trace.config_fingerprint = expected_fp
+            elif mode == "miniswe":
+                trace = run_miniswe_baseline(
+                    task,
+                    sandbox,
+                    llm,
+                    run_id=run_id,
+                    max_steps=max_steps,
+                    max_tokens=max_tokens,
+                    context_char_budget=settings.context_char_budget,
+                    cmd_timeout_sec=settings.cmd_timeout_sec,
+                    config_fingerprint=expected_fp,
+                )
+            elif mode == "v1_legacy":
+                runtime = _build_agent_runtime(
+                    llm,
+                    max_steps=max_steps,
+                    max_tokens=max_tokens,
+                    context_char_budget=settings.context_char_budget,
+                    cmd_timeout_sec=settings.cmd_timeout_sec,
+                    enable_v2_features=False,
+                    verify_before_stop=False,
+                    max_output_chars=max_output_chars,
+                )
+                trace = runtime.run(task, sandbox, mode=mode, run_id=run_id, config_fingerprint=expected_fp)
+            else:
+                selected_reason = ""
+                if mode == "auto":
+                    exec_mode, selected_reason = _resolve_auto_mode(task, sandbox)
+                else:
+                    exec_mode = mode
+
+                if exec_mode == "oneshot":
+                    trace = run_oneshot(
+                        task,
+                        sandbox,
+                        llm,
+                        run_id=run_id,
+                        context_char_budget=max(settings.context_char_budget, 40000),
+                        max_tokens=max_tokens,
+                    )
+                    trace.config_fingerprint = expected_fp
+                else:
+                    effective_task = task
+                    if exec_mode == "ast":
+                        effective_task = task.model_copy(
+                            update={
+                                "description": (
+                                    task.description
+                                    + "\n\nTip: `search_ast` is enabled to inspect Python class/function definitions, "
+                                    "signatures, and exact line ranges."
+                                )
+                            }
+                        )
+                    if exec_mode == "v1_legacy":
+                        runtime = _build_agent_runtime(
+                            llm,
+                            max_steps=max_steps,
+                            max_tokens=max_tokens,
+                            context_char_budget=settings.context_char_budget,
+                            cmd_timeout_sec=settings.cmd_timeout_sec,
+                            enable_v2_features=False,
+                            verify_before_stop=False,
+                            max_output_chars=max_output_chars,
+                        )
+                    else:
+                        runtime = _build_agent_runtime(
+                            llm,
+                            max_steps=max_steps,
+                            max_tokens=max_tokens,
+                            context_char_budget=settings.context_char_budget,
+                            cmd_timeout_sec=settings.cmd_timeout_sec,
+                            enable_v2_features=True,
+                            verify_before_stop=True,
+                            artifacts_dir=settings.artifacts_dir,
+                            transcripts_dir=settings.transcripts_dir,
+                            enable_explore_subagent=(exec_mode == "explore"),
+                            goal_judge=(exec_mode == "goal"),
+                            max_output_chars=max_output_chars,
+                        )
+                    trace = runtime.run(
+                        effective_task,
+                        sandbox,
+                        mode=exec_mode,
+                        run_id=run_id,
+                        config_fingerprint=expected_fp,
+                    )
+                if mode == "auto":
+                    trace.mode = "auto"
+                    if selected_reason and hasattr(trace, "selected_mode_reason"):
+                        trace.selected_mode_reason = selected_reason
+        finally:
+            if sandbox is not None:
+                sandbox.cleanup()
+
+        if budget_guard is not None:
+            budget_guard.record(
+                trace.total_usage.prompt_tokens,
+                trace.total_usage.completion_tokens,
+                settings.input_cost_per_1m_usd,
+                settings.output_cost_per_1m_usd,
             )
-            trace = runtime.run(effective_task, sandbox, mode=mode, run_id=run_id, config_fingerprint=expected_fp)
-    finally:
-        sandbox.cleanup()
 
-    if budget_guard is not None:
-        budget_guard.record(
-            trace.total_usage.prompt_tokens,
-            trace.total_usage.completion_tokens,
-            settings.input_cost_per_1m_usd,
-            settings.output_cost_per_1m_usd,
+        evaluator = AntiCheatEvaluator(
+            cmd_timeout_sec=settings.cmd_timeout_sec + 5,
+            input_cost_per_1m_usd=settings.input_cost_per_1m_usd,
+            output_cost_per_1m_usd=settings.output_cost_per_1m_usd,
+            usd_to_cny=settings.usd_to_cny,
         )
-
-    evaluator = AntiCheatEvaluator(
-        cmd_timeout_sec=settings.cmd_timeout_sec + 5,
-        input_cost_per_1m_usd=settings.input_cost_per_1m_usd,
-        output_cost_per_1m_usd=settings.output_cost_per_1m_usd,
-        usd_to_cny=settings.usd_to_cny,
-    )
-    ev = evaluator.evaluate(task, trace, sandbox_factory)
-    ev.failure_category = classify_failure_category(trace, ev)
-    ev.cached_prompt_tokens = trace.total_usage.cached_prompt_tokens
-    ev.config_fingerprint = expected_fp
+        ev = evaluator.evaluate(task, trace, sandbox_factory)
+        ev.failure_category = classify_failure_category(trace, ev)
+        ev.cached_prompt_tokens = trace.total_usage.cached_prompt_tokens
+        ev.config_fingerprint = expected_fp
+    except BudgetExceededError:
+        raise
+    except Exception as exc:
+        trace, ev = make_env_fail_records(
+            task,
+            mode,
+            run_id=run_id,
+            model=settings.model,
+            sandbox_backend=eff_sandbox_backend,
+            config_fingerprint=expected_fp,
+            error_message=f"{type(exc).__name__}: {exc}",
+        )
 
     _atomic_write_text(trace_file, trace.model_dump_json(indent=2))
     _atomic_write_text(eval_file, ev.model_dump_json(indent=2))

@@ -1,0 +1,25 @@
+{
+  "run_id": "rw_01_url_header_parser__miniswe__t3",
+  "task_id": "rw_01_url_header_parser",
+  "mode": "miniswe",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "nethttp/headers.py",
+    "nethttp/url.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 14,
+  "total_tokens": 81697,
+  "cached_prompt_tokens": 52608,
+  "estimated_cost_cny": 1.359,
+  "duration_sec": 223.336,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "........                                                                 [100%]\n8 passed in 0.04s",
+  "hidden_output": "..........                                                               [100%]\n10 passed in 0.06s",
+  "config_fingerprint": "b8d6252dc0d92e18090f"
+}

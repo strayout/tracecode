@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import os
 import posixpath
 import re
+import stat
 from abc import ABC, abstractmethod
 from pathlib import Path, PurePosixPath
 
@@ -34,13 +36,18 @@ EXCLUDED_DIRS = frozenset(
         ".next",
         "target",
         ".tracecode_backups",
+        ".ssh",
+        ".aws",
+        ".gnupg",
+        ".kube",
     }
 )
 
 EXCLUDED_DIRS_LOWER = frozenset(d.lower() for d in EXCLUDED_DIRS)
 
 _EXCLUDED_SECRET_RE = re.compile(
-    r"(?i)^(\.env.*|.*\.pem|.*\.key|id_rsa(\..+)?|credentials.*\.json)$"
+    r"(?i)^(\.env.*|.*\.(pem|key|p12|pfx)|id_(rsa|ecdsa|ed25519)(\..+)?|"
+    r"credentials.*\.json|\.npmrc|\.pypirc|\.netrc|_netrc|\.git-credentials)$"
 )
 _ALLOWED_ENV_TEMPLATES = frozenset({".env.example", ".env.sample", ".env.template"})
 
@@ -60,9 +67,36 @@ def should_exclude_path(rel_path: str | PurePosixPath) -> bool:
     parts = PurePosixPath(posix).parts
     if any(p.lower() in EXCLUDED_DIRS_LOWER for p in parts):
         return True
-    if parts and is_secret_filename(parts[-1]):
+    if any(is_secret_filename(part) for part in parts):
         return True
     return False
+
+
+def exclude_workspace_entry(path: Path, max_bytes: int = MAX_PACKAGED_FILE_BYTES) -> bool:
+    """Filter before descending. Windows junctions need not be symlinks."""
+    if should_exclude_path(path.name):
+        return True
+    info = path.lstat()
+    if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        return True
+    if stat.S_ISDIR(info.st_mode):
+        return False
+    return not stat.S_ISREG(info.st_mode) or info.st_size > max_bytes
+
+
+def workspace_entries(root: Path, max_bytes: int = MAX_PACKAGED_FILE_BYTES):
+    """Yield a deterministic tree without walking excluded or linked directories."""
+    def fail(exc: OSError) -> None:
+        raise exc
+
+    for parent, dirs, files in os.walk(root, onerror=fail):
+        base = Path(parent)
+        dirs[:] = sorted(d for d in dirs if not exclude_workspace_entry(base / d, max_bytes))
+        for name in dirs:
+            yield base / name
+        for name in sorted(files):
+            if not exclude_workspace_entry(base / name, max_bytes):
+                yield base / name
 
 
 def is_safe_project_root(path: Path) -> bool:
@@ -120,7 +154,7 @@ def validate_rel_path(rel_path: str, *, allow_dot: bool = False, allow_git: bool
     if norm == ".." or norm.startswith("../"):
         raise ValueError(f"Path traversal forbidden: {rel_path!r}")
     parts = PurePosixPath(norm).parts
-    if not allow_git and any(part == ".git" for part in parts):
+    if not allow_git and any(part.lower() == ".git" for part in parts):
         raise ValueError(f"Access to .git internals forbidden: {rel_path!r}")
     return norm
 

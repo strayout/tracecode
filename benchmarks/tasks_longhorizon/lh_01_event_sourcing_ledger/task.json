@@ -1,0 +1,11 @@
+{
+  "task_id": "lh_01_event_sourcing_ledger",
+  "title": "Fix snapshot boundary replay ordering and double-entry transfer idempotency",
+  "description": "In the event-sourced accounting ledger (`ledger/`), fix three coordinated defects across event storage, projection replay, and command handling without modifying tests:\n1. Snapshot replay boundary and ordering (`ledger/store.py` & `ledger/projection.py`): `EventStore.events_after(stream_id, after_sequence)` must return strictly events with `sequence > after_sequence` ordered by `sequence` (not `>=` and not sorted by wall-clock `timestamp`). `LedgerProjection.rebuild_account()` must likewise replay tail events strictly in ascending `sequence` order so the snapshot boundary event is never double-applied and out-of-order/tied timestamps cannot reorder state transitions (such as withdraw-after-deposit).\n2. Double-entry transfer idempotency (`ledger/commands.py`): `CommandHandler.transfer()` must scope debit and credit legs cleanly (e.g. distinct per-leg idempotency keys derived from the base `idempotency_key`) so both legs commit atomically on first execution instead of the credit leg colliding with the debit leg. Retrying a `deposit`, `withdraw`, or `transfer` with an already-committed `idempotency_key` must be checked before balance/overdraft validation and return the previously recorded event(s) without mutating balances or raising false insufficient-funds errors.\n3. Trial balance reconciliation must hold across snapshot-backed accounts and verbose audit reports.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_ledger.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["ledger/store.py", "ledger/projection.py", "ledger/commands.py"],
+  "category": "long_horizon",
+  "difficulty": "hard"
+}

@@ -1,0 +1,11 @@
+{
+  "task_id": "rec_04_graph_cycle_topo",
+  "title": "Fix duplicate-edge weight/in-degree corruption, Tarjan SCC cross-edge bug, and self-loop detection",
+  "description": "In the weighted DAG & graph analysis library (`dagkit/`), fix three defects without modifying tests:\n1. Duplicate parallel edges (`dagkit/graph.py`): Adding multiple edges between the same ordered pair `(u, v)` must keep the maximum weight (`max(existing, weight)`) without double-incrementing `in_degree[v]` (which currently breaks Kahn's topological sort with false cycle errors).\n2. Tarjan SCC `on_stack` guard (`dagkit/scc.py`): In `tarjan_scc()`, a visited neighbor `w` must only update `lowlink[v]` when `w` is currently on the Tarjan stack (`w in on_stack`), never across completed cross-edges to previously popped SCCs.\n3. Cycle & critical path handling (`dagkit/planner.py`): `find_cycle()` and `topological_sort()` must reliably detect self-loops (`u -> u`) as well as multi-node cycles, and `critical_path()` must compute exact longest-path durations, earliest/latest start times, and slack across all DAG nodes (including multi-root and disconnected components).",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_dagkit.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["dagkit/graph.py", "dagkit/scc.py", "dagkit/planner.py"],
+  "category": "recovery_tricky_edit",
+  "difficulty": "medium"
+}

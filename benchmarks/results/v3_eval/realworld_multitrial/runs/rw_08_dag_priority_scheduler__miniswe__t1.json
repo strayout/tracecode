@@ -1,0 +1,63 @@
+{
+  "run_id": "rw_08_dag_priority_scheduler__miniswe__t1",
+  "task_id": "rw_08_dag_priority_scheduler",
+  "prompt": "",
+  "mode": "miniswe",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "I’ll inspect the implementation and tests, then make the smallest targeted fix and run the full pytest suite.",
+      "tool_calls": [],
+      "tool_results": [],
+      "usage": {
+        "prompt_tokens": 408,
+        "completion_tokens": 25,
+        "total_tokens": 433,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 5375,
+      "llm_ms": 5375,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 1275,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    }
+  ],
+  "final_summary": "I’ll inspect the implementation and tests, then make the smallest targeted fix and run the full pytest suite.",
+  "patch_diff": "",
+  "modified_files": [],
+  "total_usage": {
+    "prompt_tokens": 408,
+    "completion_tokens": 25,
+    "total_tokens": 433,
+    "cached_prompt_tokens": 0,
+    "cache_creation_tokens": 0
+  },
+  "total_llm_ms": 5375,
+  "total_tool_exec_ms": 0,
+  "total_approval_wait_ms": 0,
+  "compaction_count": 0,
+  "edit_failure_count": 0,
+  "edit_recovery_count": 0,
+  "workspace_type": "benchmark",
+  "source_repo_dir": null,
+  "session_id": null,
+  "parent_run_id": null,
+  "checkpoint_step": 0,
+  "config_fingerprint": "72a3c75c5acb4e729697",
+  "cache_break_events": [],
+  "selected_mode_reason": "",
+  "goal_judge_events": [],
+  "started_at": "2026-12-26T00:57:12.830764+00:00",
+  "finished_at": "2026-12-26T00:57:18.931595+00:00",
+  "stop_reason": "model_finished",
+  "error": null
+}

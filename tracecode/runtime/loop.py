@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 import uuid
@@ -30,11 +31,15 @@ from tracecode.runtime.context import (
 from tracecode.runtime.hooks import (
     HookManager,
     LoopGuardState,
+    evaluate_goal_judge,
     make_stop_verification_hook,
 )
 from tracecode.runtime.permissions import PermissionEngine, PermissionMode
+from tracecode.runtime.subagent import make_explore_subagent_tool
 from tracecode.sandbox.base import SandboxBackend
 from tracecode.tools import ReadFileState, ToolDef, ToolRegistry, build_tool_registry
+
+logger = logging.getLogger(__name__)
 
 ApprovalCallback = Callable[[ApprovalRequest], ApprovalDecision]
 EventCallback = Callable[[dict[str, Any]], None]
@@ -120,6 +125,9 @@ class AgentRuntime:
         verify_before_stop: bool = False,
         stream_deltas: bool = False,
         mcp_host_policy: dict[tuple[str, str], Any] | None = None,
+        enable_explore_subagent: bool = False,
+        goal_judge: bool = False,
+        max_goal_judges: int = 2,
     ) -> None:
         self.llm = llm
         self.max_steps = max_steps
@@ -133,6 +141,9 @@ class AgentRuntime:
         self.verify_before_stop = verify_before_stop
         self.stream_deltas = stream_deltas
         self.mcp_host_policy = mcp_host_policy
+        self.enable_explore_subagent = enable_explore_subagent
+        self.goal_judge = goal_judge
+        self.max_goal_judges = max(0, int(max_goal_judges))
 
         default_art, default_tr = _default_artifact_roots()
         self.compactor = ContextCompactor(
@@ -170,6 +181,7 @@ class AgentRuntime:
         session_id: str | None = None,
         parent_run_id: str | None = None,
         config_fingerprint: str = "",
+        selected_mode_reason: str = "",
     ) -> RunTrace:
         enable_ast = mode == "ast"
         rid = run_id or f"{task.task_id}-{mode}-{uuid.uuid4().hex[:8]}"
@@ -194,7 +206,29 @@ class AgentRuntime:
             include_write_file=self.enable_v2_features,
             max_output_chars=self.max_output_chars,
             use_tool_output_limits=self.enable_v2_features,
+            enable_read_dedup=self.enable_v2_features,
         )
+        if registry is None and (self.enable_explore_subagent or mode in {"explore"}):
+            if tool_registry.get("explore_codebase") is None:
+                def _on_subagent_usage(sub_usage: TokenUsage, sub_llm_ms: int) -> None:
+                    trace.total_usage = trace.total_usage.add(sub_usage)
+                    trace.total_llm_ms += sub_llm_ms
+
+                def _remaining_tokens() -> int:
+                    return max(0, self.max_tokens - trace.total_usage.total_tokens)
+
+                tool_registry.register(
+                    make_explore_subagent_tool(
+                        sandbox,
+                        self.llm,
+                        parent_cancel_event=cancel_event,
+                        cmd_timeout_sec=self.cmd_timeout_sec,
+                        on_usage=_on_subagent_usage,
+                        remaining_tokens_fn=_remaining_tokens,
+                        artifacts_dir=self.compactor.artifacts_dir,
+                        transcripts_dir=self.compactor.transcripts_dir,
+                    )
+                )
         tool_schemas = tool_registry.schemas()
 
         # When allow_test_edits_in_sandbox=True (e.g. anti-cheat demo), keep PermissionEngine
@@ -230,6 +264,7 @@ class AgentRuntime:
             parent_run_id=parent_run_id,
             checkpoint_step=initial_step_index,
             config_fingerprint=config_fingerprint,
+            selected_mode_reason=selected_mode_reason,
         )
 
         if initial_messages:
@@ -257,6 +292,10 @@ class AgentRuntime:
         max_length_continuations = 2 if self.enable_v2_features else 0
         edited_any_source = False
         ran_tests_after_edit = False
+        last_test_passed: bool | None = None
+        last_test_output = ""
+        goal_judges_used = 0
+        prev_cached_tokens: int | None = None
 
         try:
             start_idx = initial_step_index + 1
@@ -274,7 +313,7 @@ class AgentRuntime:
                 # 1. Context budget check & progressive compaction.
                 if self.enable_v2_features:
                     messages, comp_evs, sum_usage = self.compactor.prepare(
-                        rid, step_idx, messages, self.context_char_budget, self.llm
+                        rid, step_idx, messages, self.context_char_budget, self.llm, rf_state=rf_state
                     )
                     if comp_evs:
                         step_compactions.extend(comp_evs)
@@ -333,7 +372,7 @@ class AgentRuntime:
                         ):
                             reactive_retried = True
                             messages, cev, sum_usage = self.compactor.reactive_compact(
-                                rid, step_idx, messages, self.llm
+                                rid, step_idx, messages, self.llm, rf_state=rf_state
                             )
                             trace.total_usage = trace.total_usage.add(sum_usage)
                             if cev is not None:
@@ -352,6 +391,21 @@ class AgentRuntime:
                 trace.total_llm_ms += llm_ms
                 trace.total_usage = trace.total_usage.add(llm_resp.usage)
 
+                # KV-cache hit-drop detector across consecutive steps.
+                cur_cached = int(llm_resp.usage.cached_prompt_tokens or 0)
+                if prev_cached_tokens is not None and prev_cached_tokens > 0:
+                    drop_tokens = prev_cached_tokens - cur_cached
+                    if drop_tokens > 2000 and drop_tokens > 0.10 * prev_cached_tokens:
+                        cb_ev = {
+                            "step_index": step_idx,
+                            "prev_cached": prev_cached_tokens,
+                            "cur_cached": cur_cached,
+                            "drop_tokens": drop_tokens,
+                        }
+                        trace.cache_break_events.append(cb_ev)
+                        self._emit(event_callback, "cache_break", {"run_id": rid, **cb_ev})
+                prev_cached_tokens = cur_cached
+
                 step = StepRecord(
                     step_index=step_idx,
                     thought=llm_resp.text,
@@ -368,6 +422,18 @@ class AgentRuntime:
                 # 3. Token budget check BEFORE accepting final answer or executing any tool.
                 if trace.total_usage.total_tokens >= self.max_tokens:
                     step.guardrail_event = "token_budget_exceeded"
+                    if llm_resp.tool_calls:
+                        for tc in llm_resp.tool_calls:
+                            step.tool_results.append(
+                                ToolResult(
+                                    tool_call_id=tc.id,
+                                    name=tc.name,
+                                    ok=False,
+                                    output="",
+                                    error="Tool call not executed: token_budget_exceeded",
+                                    permission_source="token_budget",
+                                )
+                            )
                     step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
                     trace.status = RunStatus.FAILED
                     trace.stop_reason = "token_budget_exceeded"
@@ -398,12 +464,13 @@ class AgentRuntime:
                         trace.stop_reason = f"model_{finish}"
                         break
 
-                    # Stop hook check (e.g., remind model to verify edits with run_tests).
+                    # Stop hook check (e.g., remind model to verify edits with run_tests or stop narrating).
                     force_prompt = hooks.run_stop(
                         step_idx,
                         ["<edited>"] if edited_any_source else [],
                         ran_tests_after_edit,
                         assistant_text=llm_resp.text or "",
+                        last_test_passed=last_test_passed,
                     )
                     if force_prompt and step_idx < end_idx - 1:
                         messages.append({"role": "assistant", "content": llm_resp.text or ""})
@@ -411,6 +478,65 @@ class AgentRuntime:
                         step.guardrail_event = "stop_verification_nudge"
                         step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
                         continue
+
+                    # Tool-less /goal Stop Judge: verify completion evidence before allowing stop.
+                    if self.goal_judge and goal_judges_used < self.max_goal_judges and step_idx < end_idx - 1:
+                        goal_judges_used += 1
+                        try:
+                            diff_summary = sandbox.git_diff()
+                        except Exception:
+                            diff_summary = ""
+                        try:
+                            verdict, judge_usage = evaluate_goal_judge(
+                                self.llm,
+                                task_description=task.description,
+                                assistant_text=llm_resp.text or "",
+                                last_test_passed=bool(last_test_passed),
+                                last_test_output=last_test_output,
+                                diff_summary=diff_summary,
+                            )
+                            trace.total_usage = trace.total_usage.add(judge_usage)
+                            gj_ev = {
+                                "step_index": step_idx,
+                                "ok": verdict["ok"],
+                                "impossible": verdict["impossible"],
+                                "reason": verdict["reason"],
+                                "tokens": judge_usage.total_tokens,
+                            }
+                            trace.goal_judge_events.append(gj_ev)
+                            self._emit(event_callback, "goal_judge", {"run_id": rid, **gj_ev})
+                            if not verdict["ok"] and not verdict["impossible"]:
+                                messages.append({"role": "assistant", "content": llm_resp.text or ""})
+                                messages.append(
+                                    {
+                                        "role": "user",
+                                        "content": (
+                                            f"[Goal Judge: incomplete] {verdict['reason']}\n"
+                                            "Continue working to resolve this gap and verify with `run_tests` before finishing."
+                                        ),
+                                    }
+                                )
+                                step.guardrail_event = "goal_judge_continue"
+                                step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
+                                continue
+                        except Exception as judge_exc:
+                            logger.warning(
+                                "Goal judge failed open on run %s step %d: %s: %s",
+                                rid,
+                                step_idx,
+                                type(judge_exc).__name__,
+                                judge_exc,
+                            )
+                            gj_ev = {
+                                "step_index": step_idx,
+                                "ok": True,
+                                "impossible": False,
+                                "reason": f"fail_open: {type(judge_exc).__name__}: {judge_exc}",
+                                "fail_open": True,
+                                "tokens": 0,
+                            }
+                            trace.goal_judge_events.append(gj_ev)
+                            self._emit(event_callback, "goal_judge", {"run_id": rid, **gj_ev})
 
                     step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
                     trace.final_summary = llm_resp.text
@@ -707,8 +833,17 @@ class AgentRuntime:
                             if tc.name in {"replace_in_file", "write_file"} and res.ok:
                                 edited_any_source = True
                                 ran_tests_after_edit = False
-                            elif tc.name == "run_tests" and res.ok:
-                                ran_tests_after_edit = True
+                                last_test_passed = False
+                            elif tc.name == "run_tests":
+                                out_str = (res.output or "").lstrip()
+                                passed = bool(
+                                    res.ok
+                                    and out_str.startswith("[EXIT=0")
+                                    and not out_str.startswith("[TIMEOUT")
+                                )
+                                last_test_passed = passed
+                                last_test_output = res.output if res.ok else f"ERROR: {res.error}"
+                                ran_tests_after_edit = passed
 
                 # Guarantee EVERY tool_call in llm_resp.tool_calls has a paired role="tool" message.
                 if repeat_tripped or aborted:

@@ -1,0 +1,43 @@
+{
+  "repository": "https://github.com/mahmoud/boltons",
+  "pull_request": "https://github.com/mahmoud/boltons/pull/513",
+  "license": "BSD-3-Clause",
+  "base": {
+    "commit": "961dcff3f42e73b245aef65e377fe82763b257bb",
+    "sha256": {
+      "LICENSE": "c301912653a8d8c99eab6212aa3aea8d164ea249d8ad53c941e0558a0a5ac1e3",
+      "boltons/__init__.py": "ba0f4ee941c9a000b66251d4a39263a8ed009c2a3e0b77b8665c8aeff7ebe730",
+      "boltons/ioutils.py": "36727e503a7483d1f91efc7cd837e502dc4b560e1bff5f7f9e66cda09421b6bc",
+      "tests/test_ioutils.py": "b6248a0d49a8610915acb1907d3c5f5e0540d281f23a51f7f9ccb8802c0491db"
+    }
+  },
+  "fix": {
+    "commit": "4e5faa3d7e4008d89e0d8bf1ea87b6d9a061a16d",
+    "sha256": {
+      "boltons/ioutils.py": "e4e73aaeb038bc240f687e8390c60f471a6b5b673a534c54cb9c9af101b995d2",
+      "tests/test_ioutils.py": "cc9b6dec8438ad98ffea457c730152d9f60135d1235f03dbb4e94bf4b6b9121f"
+    }
+  },
+  "visible_test_count": 82,
+  "hidden_tests": {
+    "source": "tests/test_ioutils.py",
+    "fix_lines_inclusive": [[284, 317], [394, 429]],
+    "expected_failures_on_base": [
+      "test_buffer_write_rollover_uses_byte_count",
+      "test_buffered_writer_flush",
+      "test_negative_destination_rejected_without_moving",
+      "test_relative_backwards_seek_uses_character_position",
+      "test_write_returns_byte_count",
+      "test_write_returns_character_count"
+    ]
+  },
+  "task": {
+    "task_id": "boltons-513",
+    "title": "Restore file-like behavior for spooled binary and Unicode streams",
+    "description": "io.BufferedWriter fails when flushing to SpooledBytesIO, and neither spooled stream reports how much it wrote. Accept bytes-like inputs for binary writes, use byte counts for rollover and return values, and report characters written for text. In SpooledStringIO, seeking backwards relative to the current position can leave subsequent reads at EOF. Use character positions and reject negative absolute destinations (SEEK_SET or SEEK_CUR) with ValueError without moving the cursor. Keep behavior consistent in memory and after rollover. Preserve existing tests.",
+    "visible_tests": ["tests/test_ioutils.py"],
+    "target_files": ["boltons/ioutils.py"],
+    "category": "bugfix",
+    "difficulty": "medium"
+  }
+}

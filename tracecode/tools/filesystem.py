@@ -37,13 +37,23 @@ class FileSnapshot:
 
 
 class ReadFileState:
-    """Thread-safe per-session read-before-edit & content-hash staleness guard."""
+    """Thread-safe per-session read-before-edit, content-hash staleness guard, and read-unchanged dedup cache."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._entries: dict[str, FileSnapshot] = {}
+        self._range_cache: dict[tuple[str, int, int], str] = {}
+        self._recent_reads: list[tuple[str, str]] = []
 
-    def record_read(self, rel_path: str, content: str, *, is_partial: bool = False) -> None:
+    def record_read(
+        self,
+        rel_path: str,
+        content: str,
+        *,
+        is_partial: bool = False,
+        start_line: int | None = None,
+        end_line: int | None = None,
+    ) -> None:
         digest = _sha256_text(content)
         total_lines = len(content.splitlines())
         with self._lock:
@@ -52,6 +62,31 @@ class ReadFileState:
                 total_lines=total_lines,
                 is_partial=is_partial,
             )
+            if start_line is not None and end_line is not None:
+                self._range_cache[(rel_path, int(start_line), int(end_line))] = digest
+            self._recent_reads = [(p, c) for p, c in self._recent_reads if p != rel_path]
+            self._recent_reads.append((rel_path, content))
+            if len(self._recent_reads) > 8:
+                self._recent_reads = self._recent_reads[-8:]
+
+    def is_range_unchanged(self, rel_path: str, start_line: int, end_line: int, current_sha256: str) -> bool:
+        with self._lock:
+            cached = self._range_cache.get((rel_path, int(start_line), int(end_line)))
+            return cached is not None and cached == current_sha256
+
+    def invalidate_path(self, rel_path: str) -> None:
+        with self._lock:
+            self._range_cache = {k: v for k, v in self._range_cache.items() if k[0] != rel_path}
+
+    def clear_range_cache(self) -> None:
+        with self._lock:
+            self._range_cache.clear()
+
+    def recent_files(self, limit: int = 2) -> list[tuple[str, str]]:
+        if limit <= 0:
+            return []
+        with self._lock:
+            return list(reversed(self._recent_reads[-limit:]))
 
     def get(self, rel_path: str) -> FileSnapshot | None:
         with self._lock:
@@ -75,6 +110,8 @@ class ReadFileState:
                 for k, v in (data or {}).items()
                 if isinstance(v, dict) and "sha256" in v
             }
+            self._range_cache.clear()
+            self._recent_reads.clear()
 
 
 def _strip_trailing_ws(text: str) -> str:
@@ -203,6 +240,7 @@ def make_filesystem_tools(
     run_id: str | None = None,
     include_write_file: bool = True,
     use_tool_output_limits: bool = True,
+    enable_read_dedup: bool = False,
 ) -> list[ToolDef]:
     rf_state = read_file_state if read_file_state is not None else ReadFileState()
 
@@ -254,14 +292,24 @@ def make_filesystem_tools(
         total = len(lines)
         if total > 0 and start_line > total:
             raise ValueError(f"start_line {start_line} exceeds file length {total} for {norm}.")
+        eff_end = min(end_line, total) if total > 0 else 0
+        cur_sha = _sha256_text(content)
+        if enable_read_dedup and total > 0 and rf_state.is_range_unchanged(norm, start_line, eff_end, cur_sha):
+            return f"[file_unchanged: {norm} lines {start_line}-{eff_end} unchanged (sha256 match); reuse earlier content]"
         is_partial = (start_line > 1) or (end_line < total)
         # Always record the full file sha256 so edit staleness checks stay exact.
-        rf_state.record_read(norm, content, is_partial=is_partial)
+        rf_state.record_read(
+            norm,
+            content,
+            is_partial=is_partial,
+            start_line=start_line if total > 0 else None,
+            end_line=eff_end if total > 0 else None,
+        )
         if total == 0:
             return f"{norm} (empty file)"
         slice_lines = lines[start_line - 1 : end_line]
         numbered = "\n".join(f"{start_line + i}: {ln}" for i, ln in enumerate(slice_lines))
-        return f"File: {norm} (lines {start_line}-{min(end_line, total)} of {total})\n{numbered}"
+        return f"File: {norm} (lines {start_line}-{eff_end} of {total})\n{numbered}"
 
     def _validate_edit_target(norm: str, content: str, *, verb: str) -> None:
         if not allow_test_edits and is_test_path(norm, extra_test_paths):
@@ -326,6 +374,7 @@ def make_filesystem_tools(
 
         updated = content[:first] + actual_new + content[first + len(actual_old) :]
         sandbox.write_file(norm, updated)
+        rf_state.invalidate_path(norm)
         rf_state.record_read(norm, updated, is_partial=False)
         line_no = content.count("\n", 0, first) + 1
         return (
@@ -358,6 +407,7 @@ def make_filesystem_tools(
                 "Verify workspace state before writing."
             )
         sandbox.write_file(norm, content)
+        rf_state.invalidate_path(norm)
         rf_state.record_read(norm, content, is_partial=False)
         verb = "Overwrote" if exists else "Created"
         return f"{verb} {norm} ({len(content.splitlines())} lines, {len(content)} chars)."

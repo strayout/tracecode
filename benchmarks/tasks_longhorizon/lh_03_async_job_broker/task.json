@@ -1,0 +1,11 @@
+{
+  "task_id": "lh_03_async_job_broker",
+  "title": "Fix stale-worker lease token validation and DLQ retry/backoff off-by-one",
+  "description": "In the priority job broker (`jobbroker/`), fix two coordinated reliability bugs without modifying tests:\n1. Lease ownership, token, and expiry enforcement (`jobbroker/broker.py`): `ack()`, `nack()`, and `renew_lease()` must strictly validate that the job currently has an active lease matching BOTH `worker_id` and `lease_token` and that the lease has not expired (`clock.now() < lease.expires_at`). Any stale, mismatched, or already-expired lease call must raise `StaleLeaseError` without mutating the job or disturbing a newer worker's active lease.\n2. Retry count off-by-one and backoff schedule (`jobbroker/broker.py` & `jobbroker/backoff.py`): `RetryPolicy(max_retries=k)` allows 1 initial attempt plus `k` retries (`k + 1` total attempts) before transitioning a failed or timed-out job to `JobState.DEAD_LETTER`. On retry number `r` (1-indexed: 1, 2, ..., k), `BackoffPolicy.compute_delay(r, job_id)` must compute exponential delay `base_delay_sec * (multiplier ** (r - 1))`, apply deterministic jitter, and clamp the final delay within `[0.0, max_delay_sec]`.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_jobbroker.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["jobbroker/broker.py", "jobbroker/backoff.py"],
+  "category": "long_horizon",
+  "difficulty": "hard"
+}

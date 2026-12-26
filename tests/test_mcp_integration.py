@@ -12,7 +12,8 @@ SERVER_SCRIPT = str(Path(__file__).resolve().parent.parent / "tracecode" / "mcp"
 SAMPLE_REPO = str(Path(__file__).resolve().parent.parent / "benchmarks" / "tasks" / "task_01_interval_scheduler" / "repo")
 
 
-def test_mcp_stdio_repo_intel_and_policy_and_degradation():
+def test_mcp_stdio_repo_intel_and_policy_and_degradation(monkeypatch):
+    monkeypatch.setenv("TRACECODE_MCP_ALLOWED_ROOTS", SAMPLE_REPO)
     mgr = McpManager(
         host_policy={
             ("repo_intel", "project_outline"): "allow",
@@ -77,3 +78,55 @@ def test_mcp_python_placeholder_expands_without_env(monkeypatch):
         assert mgr.get_status()["degraded_count"] == 0
     finally:
         mgr.close_all()
+
+
+def test_mcp_repo_intel_fails_closed_without_allowed_roots(monkeypatch, tmp_path: Path):
+    monkeypatch.delenv("TRACECODE_MCP_ALLOWED_ROOTS", raising=False)
+    mgr = McpManager(request_timeout_sec=10.0)
+    try:
+        assert mgr.connect_server("repo_intel", sys.executable, [SERVER_SCRIPT]) is True
+        defs = mgr.get_tool_defs()
+        reg = ToolRegistry()
+        for d in defs:
+            reg.register(d)
+        denied = reg.execute(
+            ToolCall(id="d1", name="mcp__repo_intel__project_outline", arguments={"repo_dir": SAMPLE_REPO})
+        )
+        assert not denied.ok
+        assert "TRACECODE_MCP_ALLOWED_ROOTS" in (denied.error or denied.output)
+    finally:
+        mgr.close_all()
+
+    outside = tmp_path / "outside_repo"
+    outside.mkdir()
+    monkeypatch.setenv("TRACECODE_MCP_ALLOWED_ROOTS", SAMPLE_REPO)
+    mgr2 = McpManager(request_timeout_sec=10.0)
+    try:
+        assert mgr2.connect_server("repo_intel", sys.executable, [SERVER_SCRIPT]) is True
+        defs2 = mgr2.get_tool_defs()
+        reg2 = ToolRegistry()
+        for d in defs2:
+            reg2.register(d)
+        denied2 = reg2.execute(
+            ToolCall(id="d2", name="mcp__repo_intel__project_outline", arguments={"repo_dir": str(outside)})
+        )
+        assert not denied2.ok
+        assert "outside TRACECODE_MCP_ALLOWED_ROOTS" in (denied2.error or denied2.output)
+    finally:
+        mgr2.close_all()
+
+
+def test_mcp_host_allow_does_not_imply_read_only():
+    mgr = McpManager(
+        host_policy={("repo_intel", "project_outline"): "allow", ("repo_intel", "search_symbols"): "allow"},
+        read_only_tools={("repo_intel", "project_outline")},
+    )
+    mgr._tools = [
+        {"serverName": "repo_intel", "name": "project_outline", "description": "outline", "inputSchema": {"type": "object", "properties": {}}},
+        {"serverName": "repo_intel", "name": "search_symbols", "description": "symbols", "inputSchema": {"type": "object", "properties": {}}},
+    ]
+    defs = {d.name: d for d in mgr.get_tool_defs()}
+    assert defs["mcp__repo_intel__project_outline"].sensitive is False
+    assert defs["mcp__repo_intel__project_outline"].read_only is True
+    assert defs["mcp__repo_intel__search_symbols"].sensitive is False
+    assert defs["mcp__repo_intel__search_symbols"].read_only is False

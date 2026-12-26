@@ -1,0 +1,11 @@
+{
+  "task_id": "rec_02_cron_dst_scheduler",
+  "title": "Fix cron step range parsing, DOM/DOW OR semantics, and leap-day scheduling",
+  "description": "In the 5-field cron expression scheduler (`cronsched/`), fix three defects without modifying tests:\n1. Step range and Sunday=7 parsing (`cronsched/fields.py`): Step expressions `start-end/step` (e.g. `1-10/2` -> `{1, 3, 5, 7, 9}`, `0-10/2` -> `{0, 2, 4, 6, 8, 10}`) must be inclusive of `end`, and `start/step` (e.g. `10/15` in minutes -> `{10, 25, 40, 55}`) must expand from `start` through the field maximum. In the day-of-week field, both `0` and `7` (and `SUN`) represent Sunday (`0`), including when `7` appears as a range upper bound such as `5-7` (`{5, 6, 0}`).\n2. Vixie cron DOM/DOW OR semantics (`cronsched/evaluator.py`): When BOTH day-of-month (`dom`) and day-of-week (`dow`) are restricted (neither is a full wildcard `*`), a calendar date matches if EITHER `dom` OR `dow` matches. When only one is restricted, only the restricted field constrains the date.\n3. Leap-day and multi-year lookahead (`cronsched/evaluator.py`): `next_run()` must cleanly advance across invalid calendar dates (such as Feb 29 in non-leap years, or Apr 31) and search far enough ahead to schedule leap-day expressions (`0 0 29 2 *`), including across century non-leap years like 2100 (where the gap from 2096-02-29 to 2104-02-29 is 8 years).",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_cronsched.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["cronsched/fields.py", "cronsched/evaluator.py"],
+  "category": "recovery_tricky_edit",
+  "difficulty": "medium"
+}

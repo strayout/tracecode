@@ -68,6 +68,10 @@ runs_table = Table(
     Column("parent_run_id", String(128)),
     Column("checkpoint_step", Integer, nullable=False, default=0),
     Column("config_fingerprint", String(128), default=""),
+    Column("cache_break_events_json", Text),
+    Column("selected_mode_reason", Text),
+    Column("user_prompt", LONGTEXT),
+    Column("goal_judge_events_json", Text),
     Column("started_at", String(64), nullable=False),
     Column("finished_at", String(64)),
     Column("error", Text),
@@ -205,6 +209,23 @@ class MysqlTraceRepository:
         with self.engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         metadata.create_all(self.engine)
+        self._ensure_v3_columns()
+
+    def _ensure_v3_columns(self) -> None:
+        v3_cols = {
+            "cache_break_events_json": "TEXT NULL",
+            "selected_mode_reason": "TEXT NULL",
+            "user_prompt": "LONGTEXT NULL",
+            "goal_judge_events_json": "TEXT NULL",
+        }
+        with self.engine.begin() as conn:
+            existing = {
+                row[0]
+                for row in conn.execute(text("SHOW COLUMNS FROM tc_runs")).fetchall()
+            }
+            for col, spec in v3_cols.items():
+                if col not in existing:
+                    conn.execute(text(f"ALTER TABLE tc_runs ADD COLUMN {col} {spec}"))
 
     def reserve_client_request_id(
         self,
@@ -234,7 +255,18 @@ class MysqlTraceRepository:
                     if row["params_hash"] == params_hash:
                         return "duplicate", str(row["run_id"])
                     return "conflict", str(row["run_id"])
-                return "duplicate", run_id
+                # Reservation disappeared or could not verify params_hash; refuse blind duplicate.
+                return "conflict", run_id
+
+    def delete_client_request_id(self, client_request_id: str, *, run_id: str | None = None) -> bool:
+        stmt = delete(reservations_table).where(
+            reservations_table.c.client_request_id == client_request_id
+        )
+        if run_id is not None:
+            stmt = stmt.where(reservations_table.c.run_id == run_id)
+        with self.engine.begin() as conn:
+            res = conn.execute(stmt)
+            return res.rowcount > 0
 
     def save_trace(self, trace: RunTrace, *, client_request_id: str | None = None) -> Path:
         safe_id = validate_run_id(trace.run_id)
@@ -265,6 +297,10 @@ class MysqlTraceRepository:
             "parent_run_id": trace.parent_run_id,
             "checkpoint_step": trace.checkpoint_step,
             "config_fingerprint": trace.config_fingerprint,
+            "cache_break_events_json": json.dumps(trace.cache_break_events, ensure_ascii=False),
+            "selected_mode_reason": trace.selected_mode_reason,
+            "user_prompt": trace.prompt,
+            "goal_judge_events_json": json.dumps(trace.goal_judge_events, ensure_ascii=False),
             "started_at": trace.started_at,
             "finished_at": trace.finished_at,
             "error": trace.error,
@@ -537,6 +573,10 @@ class MysqlTraceRepository:
             parent_run_id=row.get("parent_run_id"),
             checkpoint_step=row.get("checkpoint_step", 0) or 0,
             config_fingerprint=row.get("config_fingerprint") or "",
+            cache_break_events=json.loads(row.get("cache_break_events_json") or "[]"),
+            selected_mode_reason=row.get("selected_mode_reason") or "",
+            prompt=row.get("user_prompt") or "",
+            goal_judge_events=json.loads(row.get("goal_judge_events_json") or "[]"),
             started_at=row["started_at"],
             finished_at=row["finished_at"],
             stop_reason=row["stop_reason"] or "",

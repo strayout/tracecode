@@ -22,7 +22,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SLICE2_DIR = ROOT / "benchmarks" / "results" / "slice2"
 DEMO_DIR = ROOT / "benchmarks" / "results" / "slice2_demos"
 V2_EVAL_DIR = ROOT / "benchmarks" / "results" / "v2_eval"
+V3_EVAL_DIR = ROOT / "benchmarks" / "results" / "v3_eval"
 REAL_DEMO_DIR = ROOT / "benchmarks" / "results" / "real_project_demo"
+UPSTREAM_EVIDENCE_PATH = ROOT / "benchmarks" / "upstream" / "evidence" / "runs.json"
 BACKEND_STRESS_PATH = ROOT / "benchmarks" / "results" / "backend_stress.json"
 OUT_JSON = ROOT / "web" / "src" / "data" / "showcase_bundle.json"
 
@@ -146,8 +148,13 @@ def main() -> int:
     settings = load_settings()
     summary = json.loads((SLICE2_DIR / "summary.json").read_text(encoding="utf-8"))
     v2_eval = _load_json_if_exists(V2_EVAL_DIR / "summary.json")
+    v3_eval = _load_json_if_exists(V3_EVAL_DIR / "summary.json")
+    v3_subagent_accounting = _load_json_if_exists(V3_EVAL_DIR / "subagent_token_accounting.json")
+    v3_paired_gates = _load_json_if_exists(V3_EVAL_DIR / "paired_gates.json")
     backend_stress = _load_json_if_exists(BACKEND_STRESS_PATH)
     oh_meta = _load_json_if_exists(REAL_DEMO_DIR / "apply_rollback_proof.json")
+    oh_git_meta = _load_json_if_exists(REAL_DEMO_DIR / "git_apply_rollback_proof.json")
+    boltons_evidence = _load_json_if_exists(UPSTREAM_EVIDENCE_PATH)
 
     tasks_meta = []
     for t_root in [ROOT / "benchmarks" / "tasks", ROOT / "benchmarks" / "tasks_v2", ROOT / "benchmarks" / "tasks_realworld"]:
@@ -208,14 +215,29 @@ def main() -> int:
             "verdict": "已修复全部 4 HIGH + 关键 MEDIUM/LOW",
             "summary": "绑定 approval_id 防止重放串单、锁定服务端沙箱后端、原子化 stream_end 与容错种子加载。",
         },
+        {
+            "phase": "Audit #4 (V2.1)",
+            "verdict": "CLOSED — H1–H7 & 关键 MEDIUM 已闭合",
+            "summary": "修复 MCP ${PYTHON} 展开、Redis 2s 分片 BLPOP、formatDuration 进位、CHART 02 严格过滤与 V2.0→V2.1 56/56 指纹核验。",
+        },
+        {
+            "phase": "Audit #5 (V3.0)",
+            "verdict": "PASS (Post-Fix Verified)",
+            "summary": "闭合 H-V3-1（repo_intel MCP fail-closed 根目录白名单）、H-V3-2（explore_codebase 用量回卷父代理与预算）、M-V3-1~M-V3-7（CSRF Origin 守卫、Redis 终态短路、L1 保留 EXIT 行、MCP 只读白名单分离、L2 清缓存、工作台禁 oneshot、Windows taskkill 进程树回收）。",
+        },
     ]
 
     bundle = {
-        "bundle_version": "v2.0",
+        "bundle_version": "v3.0",
         "summary": summary,
         "v2_eval": v2_eval,
+        "v3_eval": v3_eval,
+        "v3_subagent_accounting": v3_subagent_accounting,
+        "v3_paired_gates": v3_paired_gates,
+        "boltons_513_evidence": boltons_evidence,
         "backend_stress": backend_stress,
         "openharmony_demo_meta": oh_meta,
+        "openharmony_git_proof": oh_git_meta,
         "tasks": tasks_meta,
         "runs": runs_bundle,
         "audit_highlights": audit_highlights,

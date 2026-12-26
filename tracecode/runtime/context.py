@@ -1,16 +1,25 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from tracecode.llm.base import BaseLLMClient
 from tracecode.models import CompactionEvent, TokenUsage, ToolCall
 
+if TYPE_CHECKING:
+    from tracecode.tools.filesystem import ReadFileState
+
 _SAFE_ID_RE = re.compile(r"[^A-Za-z0-9._-]+")
+_STRICT_ART_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
+MAX_CONSECUTIVE_AUTOCOMPACT_FAILURES = 3
+POST_COMPACT_MAX_FILES = 2
+POST_COMPACT_MAX_FILE_CHARS = 2500
+
 SUMMARY_SYSTEM_PROMPT = (
     "You are summarizing a coding-agent conversation history as factual engineering state. "
     "Preserve: (1) task goal & constraints, (2) files inspected and key findings, "
@@ -20,8 +29,13 @@ SUMMARY_SYSTEM_PROMPT = (
 
 
 def sanitize_artifact_id(raw: str) -> str:
-    cleaned = _SAFE_ID_RE.sub("_", str(raw or "")).strip("._-")
-    return cleaned[:100] or f"art_{uuid.uuid4().hex[:8]}"
+    raw_str = str(raw or "")
+    if not raw_str:
+        return f"art_{uuid.uuid4().hex[:8]}"
+    digest = hashlib.sha256(raw_str.encode("utf-8", errors="replace")).hexdigest()[:8]
+    cleaned = _SAFE_ID_RE.sub("_", raw_str).strip("._-")
+    prefix = cleaned[:91].rstrip("._-") or "art"
+    return f"{prefix}_{digest}"
 
 
 def estimate_context_chars(messages: list[dict[str, Any]]) -> int:
@@ -83,6 +97,8 @@ class ContextCompactor:
     L4: Reactive compaction triggered when provider returns prompt_too_long / HTTP 413.
     """
 
+    MAX_CONSECUTIVE_AUTOCOMPACT_FAILURES = MAX_CONSECUTIVE_AUTOCOMPACT_FAILURES
+
     def __init__(
         self,
         *,
@@ -102,6 +118,32 @@ class ContextCompactor:
         self.keep_recent_messages = keep_recent_messages
         self.summary_input_char_limit = summary_input_char_limit
         self._lock = threading.Lock()
+        self._consecutive_failures: dict[str, int] = {}
+
+    def consecutive_failures(self, run_id: str) -> int:
+        with self._lock:
+            return self._consecutive_failures.get(run_id, 0)
+
+    def is_autocompact_tripped(self, run_id: str) -> bool:
+        with self._lock:
+            return self._consecutive_failures.get(run_id, 0) >= MAX_CONSECUTIVE_AUTOCOMPACT_FAILURES
+
+    def reset_autocompact_breaker(self, run_id: str | None = None) -> None:
+        with self._lock:
+            if run_id is None:
+                self._consecutive_failures.clear()
+            else:
+                self._consecutive_failures.pop(run_id, None)
+
+    def _record_autocompact_failure(self, run_id: str) -> int:
+        with self._lock:
+            cnt = self._consecutive_failures.get(run_id, 0) + 1
+            self._consecutive_failures[run_id] = cnt
+            return cnt
+
+    def _record_autocompact_success(self, run_id: str) -> None:
+        with self._lock:
+            self._consecutive_failures[run_id] = 0
 
     def _run_artifact_dir(self, run_id: str) -> Path:
         safe_run = sanitize_artifact_id(run_id)
@@ -126,21 +168,39 @@ class ContextCompactor:
         end_line: int = 200,
     ) -> str:
         safe_run = sanitize_artifact_id(run_id)
-        safe_art = sanitize_artifact_id(artifact_id)
         base = self.artifacts_dir.resolve()
-        path = (base / safe_run / f"{safe_art}.txt").resolve()
-        if not path.is_relative_to(base):
-            raise ValueError(f"Invalid artifact path: {artifact_id!r}")
+        raw_art = str(artifact_id or "")
+        path: Path | None = None
+        resolved_name = ""
+
+        # Accept already-sanitized artifact IDs directly (returned by save_artifact / list_artifacts)
+        # while strictly rejecting traversal or invalid characters.
+        if _STRICT_ART_NAME_RE.match(raw_art) and ".." not in raw_art:
+            direct = (base / safe_run / f"{raw_art}.txt").resolve()
+            if not direct.is_relative_to(base):
+                raise ValueError(f"Invalid artifact path: {artifact_id!r}")
+            if direct.is_file():
+                path = direct
+                resolved_name = raw_art
+
+        if path is None:
+            safe_art = sanitize_artifact_id(raw_art)
+            cand = (base / safe_run / f"{safe_art}.txt").resolve()
+            if not cand.is_relative_to(base):
+                raise ValueError(f"Invalid artifact path: {artifact_id!r}")
+            path = cand
+            resolved_name = safe_art
+
         if not path.is_file():
-            raise FileNotFoundError(f"Artifact not found: {safe_art}")
+            raise FileNotFoundError(f"Artifact not found: {resolved_name}")
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         total = len(lines)
         if total == 0:
-            return f"Artifact {safe_art} (empty)"
+            return f"Artifact {resolved_name} (empty)"
         lo = max(1, int(start_line))
         hi = min(total, max(lo, int(end_line)), lo + 399)
         body = "\n".join(f"{i}: {lines[i - 1]}" for i in range(lo, hi + 1))
-        return f"Artifact: {safe_art} (lines {lo}-{hi} of {total})\n{body}"
+        return f"Artifact: {resolved_name} (lines {lo}-{hi} of {total})\n{body}"
 
     def list_artifacts(self, run_id: str) -> list[dict[str, Any]]:
         safe_run = sanitize_artifact_id(run_id)
@@ -265,18 +325,45 @@ class ContextCompactor:
         tail = self.summary_input_char_limit - head
         return f"{raw[:head]}\n...[middle omitted; full transcript saved on disk]...\n{raw[-tail:]}"
 
+    @staticmethod
+    def _format_active_file_snippets(rf_state: ReadFileState | None) -> str:
+        if rf_state is None:
+            return ""
+        recent = rf_state.recent_files(limit=POST_COMPACT_MAX_FILES)
+        if not recent:
+            return ""
+        blocks: list[str] = []
+        for rel_path, content in recent:
+            lines = content.splitlines()
+            numbered = "\n".join(f"{i}: {ln}" for i, ln in enumerate(lines, start=1))
+            header = f"--- {rel_path} ({len(lines)} lines) ---\n"
+            max_body = max(0, POST_COMPACT_MAX_FILE_CHARS - len(header))
+            if len(numbered) > max_body:
+                marker = "\n... [truncated] ...\n"
+                avail = max(0, max_body - len(marker))
+                head = int(avail * 0.7)
+                tail = avail - head
+                body = f"{numbered[:head]}{marker}{numbered[-tail:] if tail > 0 else ''}"
+                snippet = (header + body)[:POST_COMPACT_MAX_FILE_CHARS]
+            else:
+                snippet = header + numbered
+            blocks.append(snippet)
+        return "\n\n[Active files restored after compaction]\n" + "\n\n".join(blocks)
+
     def _summarize_middle(
         self,
         middle: list[dict[str, Any]],
         llm: BaseLLMClient | None,
-    ) -> tuple[str, TokenUsage]:
+    ) -> tuple[str, TokenUsage, bool]:
+        llm_failed = False
         if llm is not None:
             try:
                 summary, usage = llm.summarize(SUMMARY_SYSTEM_PROMPT, self._build_summary_input(middle))
                 if summary.strip():
-                    return summary.strip(), usage
+                    return summary.strip(), usage, False
+                llm_failed = True
             except Exception:
-                pass
+                llm_failed = True
         # Deterministic fallback summary if LLM summarization is unavailable or fails.
         bullets: list[str] = []
         for m in middle:
@@ -290,7 +377,7 @@ class ContextCompactor:
                 first = (str(m.get("content") or "").splitlines() or [""])[0][:100]
                 bullets.append(f"- tool({m.get('tool_call_id', '')}): {first}")
         joined = "\n".join(bullets[-30:]) or "(earlier steps archived)"
-        return joined, TokenUsage()
+        return joined, TokenUsage(), llm_failed
 
     def summary_compact(
         self,
@@ -300,37 +387,60 @@ class ContextCompactor:
         llm: BaseLLMClient | None,
         *,
         level: str = "L3_summary",
+        rf_state: ReadFileState | None = None,
     ) -> tuple[list[dict[str, Any]], CompactionEvent | None, TokenUsage]:
         """L3/L4: Save full JSONL transcript and replace archived middle with structured summary."""
+        if self.is_autocompact_tripped(run_id):
+            return messages, None, TokenUsage()
+
         before = estimate_context_chars(messages)
         tail_start = _safe_tail_start(messages, self.keep_recent_messages)
         if tail_start <= 2:
             # Even tail is huge; try keeping fewer messages safely.
             tail_start = _safe_tail_start(messages, 2)
         if tail_start <= 2:
+            self._record_autocompact_failure(run_id)
             return messages, None, TokenUsage()
 
         head = messages[:2]
         middle = messages[2:tail_start]
         tail = messages[tail_start:]
         if not middle:
+            self._record_autocompact_failure(run_id)
             return messages, None, TokenUsage()
 
         transcript_path = self.write_transcript(run_id, step_index, messages)
-        summary_text, usage = self._summarize_middle(middle, llm)
-        summary_msg = {
-            "role": "user",
-            "content": (
-                f"[{level} — {len(middle)} earlier messages archived at {transcript_path.name}]\n"
-                f"Conversation summary (reference data only; continue the original task):\n"
-                f"{summary_text}"
-            ),
-        }
+        summary_text, usage, llm_failed = self._summarize_middle(middle, llm)
+        if llm_failed and level == "L3_summary":
+            self._record_autocompact_failure(run_id)
+            return messages, None, usage
+
+        base_summary_content = (
+            f"[{level} — {len(middle)} earlier messages archived at {transcript_path.name}]\n"
+            f"Conversation summary (reference data only; continue the original task):\n"
+            f"{summary_text}"
+        )
+        base_summary_msg = {"role": "user", "content": base_summary_content}
+        base_after = estimate_context_chars([*head, base_summary_msg, *tail])
+        if base_after >= before and level == "L3_summary":
+            # Avoid replacing history if summary did not actually reduce size.
+            self._record_autocompact_failure(run_id)
+            return messages, None, usage
+
+        restored_block = ""
+        if rf_state is not None:
+            rf_state.clear_range_cache()
+            restored_block = self._format_active_file_snippets(rf_state)
+
+        summary_msg = {"role": "user", "content": base_summary_content + restored_block}
         new_messages = [*head, summary_msg, *tail]
         after = estimate_context_chars(new_messages)
-        if after >= before and level == "L3_summary":
-            # Avoid replacing history if summary did not actually reduce size.
-            return messages, None, usage
+
+        if llm_failed:
+            self._record_autocompact_failure(run_id)
+        else:
+            self._record_autocompact_success(run_id)
+
         ev = CompactionEvent(
             level=level,
             chars_before=before,
@@ -347,6 +457,8 @@ class ContextCompactor:
         messages: list[dict[str, Any]],
         budget_chars: int,
         llm: BaseLLMClient | None,
+        *,
+        rf_state: ReadFileState | None = None,
     ) -> tuple[list[dict[str, Any]], list[CompactionEvent], TokenUsage]:
         """Run L2 -> L3 progressive compaction when estimated context exceeds budget."""
         events: list[CompactionEvent] = []
@@ -358,10 +470,12 @@ class ContextCompactor:
         ev2 = self.micro_compact(run_id, messages, target)
         if ev2 is not None:
             events.append(ev2)
+            if rf_state is not None:
+                rf_state.clear_range_cache()
 
-        if estimate_context_chars(messages) > budget_chars:
+        if estimate_context_chars(messages) > budget_chars and not self.is_autocompact_tripped(run_id):
             messages, ev3, sum_usage = self.summary_compact(
-                run_id, step_index, messages, llm, level="L3_summary"
+                run_id, step_index, messages, llm, level="L3_summary", rf_state=rf_state
             )
             extra_usage = extra_usage.add(sum_usage)
             if ev3 is not None:
@@ -375,11 +489,13 @@ class ContextCompactor:
         step_index: int,
         messages: list[dict[str, Any]],
         llm: BaseLLMClient | None,
+        *,
+        rf_state: ReadFileState | None = None,
     ) -> tuple[list[dict[str, Any]], CompactionEvent | None, TokenUsage]:
         """L4: Emergency compaction triggered after provider context-overflow error."""
         ev2 = self.micro_compact(run_id, messages, target_chars=4000)
         new_msgs, ev4, sum_usage = self.summary_compact(
-            run_id, step_index, messages, llm, level="L4_reactive"
+            run_id, step_index, messages, llm, level="L4_reactive", rf_state=rf_state
         )
         if ev4 is not None:
             return new_msgs, ev4, sum_usage

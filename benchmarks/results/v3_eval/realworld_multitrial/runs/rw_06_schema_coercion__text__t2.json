@@ -1,0 +1,626 @@
+{
+  "run_id": "rw_06_schema_coercion__text__t2",
+  "task_id": "rw_06_schema_coercion",
+  "prompt": "",
+  "mode": "text",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_55e0017e383529127bf912f868f3ee0e",
+          "name": "list_files",
+          "arguments": {
+            "path": "."
+          }
+        },
+        {
+          "id": "call_1de03579781f184fe2ed1d23c0fabd1c",
+          "name": "search_text",
+          "arguments": {
+            "case_sensitive": true,
+            "path": ".",
+            "query": "class IntField"
+          }
+        },
+        {
+          "id": "call_804481f6871563db1b3bd05e65b4e697",
+          "name": "search_text",
+          "arguments": {
+            "case_sensitive": true,
+            "path": ".",
+            "query": "class FloatField"
+          }
+        },
+        {
+          "id": "call_2db814e1576cfb96f7741570e8ca1b58",
+          "name": "search_text",
+          "arguments": {
+            "case_sensitive": true,
+            "path": ".",
+            "query": "coerce_int"
+          }
+        },
+        {
+          "id": "call_cecfac441211263bb3ce76cd98cb7c08",
+          "name": "search_text",
+          "arguments": {
+            "case_sensitive": true,
+            "path": ".",
+            "query": "coerce_float"
+          }
+        },
+        {
+          "id": "call_668b65a5eb27cc91915a47afa95d0754",
+          "name": "search_text",
+          "arguments": {
+            "case_sensitive": false,
+            "path": ".",
+            "query": "default"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_55e0017e383529127bf912f868f3ee0e",
+          "name": "list_files",
+          "ok": true,
+          "output": "schemadict/__init__.py\nschemadict/coercion.py\nschemadict/errors.py\nschemadict/fields.py\nschemadict/validator.py\ntests/test_schemadict.py",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 469,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1de03579781f184fe2ed1d23c0fabd1c",
+          "name": "search_text",
+          "ok": true,
+          "output": "schemadict/fields.py:83: class IntField(Field):",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3250,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_804481f6871563db1b3bd05e65b4e697",
+          "name": "search_text",
+          "ok": true,
+          "output": "schemadict/fields.py:114: class FloatField(Field):",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3438,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_2db814e1576cfb96f7741570e8ca1b58",
+          "name": "search_text",
+          "ok": true,
+          "output": "schemadict/coercion.py:12: def coerce_int(value: Any) -> int:\nschemadict/fields.py:9: from .coercion import coerce_bool, coerce_float, coerce_int\nschemadict/fields.py:102: result = coerce_int(value)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3375,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_cecfac441211263bb3ce76cd98cb7c08",
+          "name": "search_text",
+          "ok": true,
+          "output": "schemadict/coercion.py:29: def coerce_float(value: Any) -> float:\nschemadict/fields.py:9: from .coercion import coerce_bool, coerce_float, coerce_int\nschemadict/fields.py:124: result = coerce_float(value)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3030,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_668b65a5eb27cc91915a47afa95d0754",
+          "name": "search_text",
+          "ok": true,
+          "output": "schemadict/fields.py:22: \"\"\"Base schema field supporting required/nullable/default handling.\"\"\"\nschemadict/fields.py:29: default: Any = MISSING,\nschemadict/fields.py:30: default_factory: Optional[Callable[[], Any]] = None,\nschemadict/fields.py:32: self.required = required if (default is MISSING and default_factory is None) else False\nschemadict/fields.py:34: self.default = default\nschemadict/fields.py:35: self.default_factory = default_factory\nschemadict/fields.py:37: def get_default(self) -> Any:\nschemadict/fields.py:38: if self.default_factory is not None:\nschemadict/fields.py:39: return self.default_factory()\nschemadict/fields.py:40: if self.default is not MISSING:\nschemadict/fields.py:41: return self.default\nschemadict/fields.py:215: default_val = field_def.get_default()\nschemadict/fields.py:216: if default_val is not MISSING:\nschemadict/fields.py:217: out[name] = default_val\ntests/test_schemadict.py:40: def test_mutable_defaults_not_shared():\ntests/test_schemadict.py:43: \"tags\": ListField(StrField(), default=[]),\ntests/test_schemadict.py:44: \"meta\": DictField(StrField(), default={}),",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 2610,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 939,
+        "completion_tokens": 135,
+        "total_tokens": 1074,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 12656,
+      "llm_ms": 6781,
+      "tool_exec_ms": 5875,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 10297,
+      "context_chars": 1746,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_55e0017e383529127bf912f868f3ee0e",
+          "tool": "list_files",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1de03579781f184fe2ed1d23c0fabd1c",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_804481f6871563db1b3bd05e65b4e697",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_2db814e1576cfb96f7741570e8ca1b58",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_cecfac441211263bb3ce76cd98cb7c08",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_668b65a5eb27cc91915a47afa95d0754",
+          "tool": "search_text",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 2,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_d098de95a1440e2e92467be093e29b07",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 260,
+            "path": "schemadict/fields.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_1117ad2b6e2db3bc5987f770651201bc",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 120,
+            "path": "schemadict/coercion.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_d1e11e07ae46f5d21f69583d34c48187",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 220,
+            "path": "schemadict/validator.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_d098de95a1440e2e92467be093e29b07",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: schemadict/fields.py (lines 1-253 of 253)\n1: \"\"\"Schema field definitions.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import copy\n6: import math\n7: from typing import Any, Callable, Mapping, Optional, Sequence\n8: \n9: from .coercion import coerce_bool, coerce_float, coerce_int\n10: from .errors import FieldError, ValidationError\n11: \n12: \n13: class _MissingType:\n14:     def __repr__(self) -> str:\n15:         return \"MISSING\"\n16: \n17: \n18: MISSING = _MissingType()\n19: \n20: \n21: class Field:\n22:     \"\"\"Base schema field supporting required/nullable/default handling.\"\"\"\n23: \n24:     def __init__(\n25:         self,\n26:         *,\n27:         required: bool = True,\n28:         nullable: bool = False,\n29:         default: Any = MISSING,\n30:         default_factory: Optional[Callable[[], Any]] = None,\n31:     ):\n32:         self.required = required if (default is MISSING and default_factory is None) else False\n33:         self.nullable = nullable\n34:         self.default = default\n35:         self.default_factory = default_factory\n36: \n37:     def get_default(self) -> Any:\n38:         if self.default_factory is not None:\n39:             return self.default_factory()\n40:         if self.default is not MISSING:\n41:             return self.default\n42:         return MISSING\n43: \n44:     def validate(self, value: Any, *, path: str = \"\", coerce: bool = False) -> Any:\n45:         if value is None:\n46:             if self.nullable:\n47:                 return None\n48:             raise ValidationError([FieldError(path, \"value cannot be None\")])\n49:         return self._validate_value(value, path=path, coerce=coerce)\n50: \n51:     def _validate_value(self, value: Any, *, path: str, coerce: bool) -> Any:\n52:         raise NotImplementedError\n53: \n54: \n55: class StrField(Field):\n56:     \"\"\"String field with optional length bounds.\"\"\"\n57: \n58:     def __init__(\n59:         self,\n60:         *,\n61:         min_length: Optional[int] = None,\n62:         max_length: Optional[int] = None,\n63:         **kwargs: Any,\n64:     ):\n65:         super().__init__(**kwargs)\n66:         self.min_length = min_length\n67:         self.max_length = max_length\n68: \n69:     def _validate_value(self, value: Any, *, path: str, coerce: bool) -> str:\n70:         if isinstance(value, str):\n71:             result = value\n72:         elif coerce and isinstance(value, (int, float)) and not isinstance(value, bool):\n73:             result = str(value)\n74:         else:\n75:             raise ValidationError([FieldError(path, f\"expected str, got {type(value).__name__}\")])\n76:         if self.min_length is not None and len(result) < self.min_length:\n77:             raise ValidationError([FieldError(path, f\"length must be >= {self.min_length}\")])\n78:         if self.max_length is not None and len(result) > self.max_length:\n79:             raise ValidationError([FieldError(path, f\"length must be <= {self.max_length}\")])\n80:         return result\n81: \n82: \n83: class IntField(Field):\n84:     \"\"\"Integer field with optional numeric bounds.\"\"\"\n85: \n86:     def __init__(\n87:         self,\n88:         *,\n89:         min_value: Optional[int] = None,\n90:         max_value: Optional[int] = None,\n91:         **kwargs: Any,\n92:     ):\n93:         super().__init__(**kwargs)\n94:         self.min_value = min_value\n95:         self.max_value = max_value\n96: \n97:     def _validate_value(self, value: Any, *, path: str, coerce: bool) -> int:\n98:         if isinstance(value, int):\n99:             result = int(value)\n100:         elif coerce:\n101:             try:\n102:                 result = coerce_int(value)\n103:             except ValueError as exc:\n104:                 raise ValidationError([FieldError(path, str(exc))]) from exc\n105:         else:\n106:             raise ValidationError([FieldError(path, f\"expected int, got {type(value).__name__}\")])\n107:         if self.min_value is not None and result < self.min_value:\n108:             raise ValidationError([FieldError(path, f\"value must be >= {self.min_value}\")])\n109:         if self.max_value is not None and result > self.max_value:\n110:             raise ValidationError([FieldError(path, f\"value must be <= {self.max_value}\")])\n111:         return result\n112: \n113: \n114: class FloatField(Field):\n115:     \"\"\"Floating-point field rejecting NaN and Inf.\"\"\"\n116: \n117:     def _validate_value(self, value: Any, *, path: str, coerce: bool) -> float:\n118:         if isinstance(value, (int, float)):\n119:             result = float(value)\n120:             if not math.isfinite(result):\n121:                 raise ValidationError([FieldError(path, \"value must be finite\")])\n122:         elif coerce:\n123:             try:\n124:                 result = coerce_float(value)\n125:             except ValueError as exc:\n126:                 raise ValidationError([FieldError(path, str(exc))]) from exc\n127:         else:\n128:             raise ValidationError([FieldError(path, f\"expected float, got {type(value).__name__}\")])\n129:         return result\n130: \n131: \n132: class BoolField(Field):\n133:     \"\"\"Boolean field.\"\"\"\n134: \n135:     def _validate_value(self, value: Any, *, path: str, coerce: bool) -> bool:\n136:         if isinstance(value, bool):\n137:             return value\n138:         if coerce:\n139:             try:\n140:                 return coerce_bool(value)\n141:             except ValueError as exc:\n142:                 raise ValidationError([FieldError(path, str(exc))]) from exc\n143:         raise ValidationError([FieldError(path, f\"expected bool, got {type(value).__name__}\")])\n144: \n145: \n146: class ListField(Field):\n147:     \"\"\"List field validating each element with an item schema.\"\"\"\n148: \n149:     def __init__(self, item_field: Field, **kwargs: Any):\n150:         super().__init__(**kwargs)\n151:         self.item_field = item_field\n152: \n153:     def _validate_value(self, value: Any, *, path: str, coerce: bool) -> list[Any]:\n154:         if not isinstance(value, list):\n155:             raise ValidationError([FieldError(path, f\"expected list, got {type(value).__name__}\")])\n156:         out: list[Any] = []\n157:         errors: list[FieldError] = []\n158:         for idx, item in enumerate(value):\n159:             item_path = f\"{path}[{idx}]\" if path else f\"[{idx}]\"\n160:             try:\n161:                 out.append(self.item_field.validate(item, path=item_path, coerce=coerce))\n162:             except ValidationError as exc:\n163:                 errors.extend(exc.errors)\n164:         if errors:\n165:             raise ValidationError(errors)\n166:         return out\n167: \n168: \n169: class DictField(Field):\n170:     \"\"\"Mapping field with homogeneous value validation.\"\"\"\n171: \n172:     def __init__(self, value_field: Field, **kwargs: Any):\n173:         super().__init__(**kwargs)\n174:         self.value_field = value_field\n175: \n176:     def _validate_value(self, value: Any, *, path: str, coerce: bool) -> dict[str, Any]:\n177:         if not isinstance(value, Mapping):\n178:             raise ValidationError([FieldError(path, f\"expected dict, got {type(value).__name__}\")])\n179:         out: dict[str, Any] = {}\n180:         errors: list[FieldError] = []\n181:         for key, item in value.items():\n182:             key_path = f\"{path}.{key}\" if path else str(key)\n183:             try:\n184:                 out[str(key)] = self.value_field.validate(item, path=key_path, coerce=coerce)\n185:             except ValidationError as exc:\n186:                 errors.extend(exc.errors)\n187:         if errors:\n188:             raise ValidationError(errors)\n189:         return out\n190: \n191: \n192: class ObjectField(Field):\n193:     \"\"\"Nested object schema with configurable unknown-key behavior.\"\"\"\n194: \n195:     def __init__(\n196:         self,\n197:         fields: Mapping[str, Field],\n198:         *,\n199:         unknown: str = \"forbid\",\n200:         **kwargs: Any,\n201:     ):\n202:         super().__init__(**kwargs)\n203:         self.fields = dict(fields)\n204:         self.unknown = unknown\n205: \n206:     def _validate_value(self, value: Any, *, path: str, coerce: bool) -> dict[str, Any]:\n207:         if not isinstance(value, Mapping):\n208:             raise ValidationError([FieldError(path, f\"expected object, got {type(value).__name__}\")])\n209:         out: dict[str, Any] = {}\n210:         errors: list[FieldError] = []\n211: \n212:         for name, field_def in self.fields.items():\n213:             field_path = f\"{path}.{name}\" if path else name\n214:             if name not in value:\n215:                 default_val = field_def.get_default()\n216:                 if default_val is not MISSING:\n217:                     out[name] = default_val\n218:                 elif field_def.required:\n219:                     errors.append(FieldError(field_path, \"missing required field\"))\n220:                 continue\n221:             try:\n222:                 out[name] = field_def.validate(value[name], path=field_path, coerce=coerce)\n223:             except ValidationError as exc:\n224:                 errors.extend(exc.errors)\n225: \n226:         for extra_key, extra_val in value.items():\n227:             if extra_key in self.fields:\n228:                 continue\n229:             extra_path = f\"{path}.{extra_key}\" if path else str(extra_key)\n230:             if self.unknown == \"forbid\":\n231:                 errors.append(FieldError(extra_path, \"unknown field\"))\n232:             elif self.unknown == \"allow\":\n233:                 out[extra_key] = copy.deepcopy(extra_val)\n234: \n235:         if errors:\n236:             raise ValidationError(errors)\n237:         return out\n238: \n239: \n240: class UnionField(Field):\n241:     \"\"\"Accepts values matching any of the candidate field schemas in order.\"\"\"\n242: \n243:     def __init__(self, variants: Sequence[Field], **kwargs: Any):\n244:         super().__init__(**kwargs)\n245:         self.variants = tuple(variants)\n246: \n247:     def _validate_value(self, value: Any, *, path: str, coerce: bool) -> Any:\n248:         for variant in self.variants:\n249:             try:\n250:                 return variant.validate(value, path=path, coerce=coerce)\n251:             except ValidationError:\n252:                 continue\n253:         raise ValidationError([FieldError(path, f\"value {value!r} did not match any union variant\")])",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 453,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1117ad2b6e2db3bc5987f770651201bc",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: schemadict/coercion.py (lines 1-60 of 60)\n1: \"\"\"Primitive coercion helpers used when strict=False.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import math\n6: from typing import Any\n7: \n8: _TRUE_STRS = frozenset({\"true\", \"1\", \"yes\", \"on\"})\n9: _FALSE_STRS = frozenset({\"false\", \"0\", \"no\", \"off\"})\n10: \n11: \n12: def coerce_int(value: Any) -> int:\n13:     \"\"\"Convert a compatible value to int.\"\"\"\n14:     if isinstance(value, int):\n15:         return int(value)\n16:     if isinstance(value, float):\n17:         if math.isfinite(value) and value.is_integer():\n18:             return int(value)\n19:         raise ValueError(f\"Cannot losslessly coerce float {value!r} to int\")\n20:     if isinstance(value, str):\n21:         text = value.strip()\n22:         try:\n23:             return int(text)\n24:         except ValueError as exc:\n25:             raise ValueError(f\"Cannot coerce string {value!r} to int\") from exc\n26:     raise ValueError(f\"Cannot coerce {type(value).__name__} to int\")\n27: \n28: \n29: def coerce_float(value: Any) -> float:\n30:     \"\"\"Convert a compatible value to float.\"\"\"\n31:     if isinstance(value, (int, float)):\n32:         result = float(value)\n33:         if not math.isfinite(result):\n34:             raise ValueError(f\"Non-finite float {value!r} is not allowed\")\n35:         return result\n36:     if isinstance(value, str):\n37:         text = value.strip()\n38:         try:\n39:             result = float(text)\n40:         except ValueError as exc:\n41:             raise ValueError(f\"Cannot coerce string {value!r} to float\") from exc\n42:         if not math.isfinite(result):\n43:             raise ValueError(f\"Non-finite float {value!r} is not allowed\")\n44:         return result\n45:     raise ValueError(f\"Cannot coerce {type(value).__name__} to float\")\n46: \n47: \n48: def coerce_bool(value: Any) -> bool:\n49:     \"\"\"Convert a compatible value to bool.\"\"\"\n50:     if isinstance(value, bool):\n51:         return value\n52:     if isinstance(value, str):\n53:         token = value.strip().lower()\n54:         if token in _TRUE_STRS:\n55:             return True\n56:         if token in _FALSE_STRS:\n57:             return False\n58:     if isinstance(value, int) and value in (0, 1):\n59:         return bool(value)\n60:     raise ValueError(f\"Cannot coerce {value!r} to bool\")",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 485,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_d1e11e07ae46f5d21f69583d34c48187",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: schemadict/validator.py (lines 1-34 of 34)\n1: \"\"\"Top-level Schema wrapper and validate convenience entry point.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from typing import Any, Mapping\n6: \n7: from .fields import Field, ObjectField\n8: \n9: \n10: class Schema:\n11:     \"\"\"Reusable object schema validating dictionary payloads.\"\"\"\n12: \n13:     def __init__(\n14:         self,\n15:         fields: Mapping[str, Field],\n16:         *,\n17:         unknown: str = \"forbid\",\n18:     ):\n19:         self.root = ObjectField(fields, unknown=unknown)\n20: \n21:     def validate(self, data: Mapping[str, Any], *, coerce: bool = False) -> dict[str, Any]:\n22:         return self.root.validate(data, path=\"\", coerce=coerce)\n23: \n24: \n25: def validate(\n26:     schema: Schema | Mapping[str, Field],\n27:     data: Mapping[str, Any],\n28:     *,\n29:     coerce: bool = False,\n30:     unknown: str = \"forbid\",\n31: ) -> dict[str, Any]:\n32:     \"\"\"Validate a payload dictionary against a Schema or field mapping.\"\"\"\n33:     compiled = schema if isinstance(schema, Schema) else Schema(schema, unknown=unknown)\n34:     return compiled.validate(data, coerce=coerce)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 483,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1547,
+        "completion_tokens": 117,
+        "total_tokens": 1664,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 7764,
+      "llm_ms": 7264,
+      "tool_exec_ms": 500,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 921,
+      "context_chars": 4534,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_d098de95a1440e2e92467be093e29b07",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1117ad2b6e2db3bc5987f770651201bc",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_d1e11e07ae46f5d21f69583d34c48187",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 3,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_5ef4fec22d3eb88d12691e5af6728afb",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    def get_default(self) -> Any:\n        if self.default_factory is not None:\n            return self.default_factory()\n        if self.default is not MISSING:\n            return copy.deepcopy(self.default)\n        return MISSING\n",
+            "old_text": "    def get_default(self) -> Any:\n        if self.default_factory is not None:\n            return self.default_factory()\n        if self.default is not MISSING:\n            return self.default\n        return MISSING\n",
+            "path": "schemadict/fields.py"
+          }
+        },
+        {
+          "id": "call_e1959ef22e3cfad667a48df484e4ae18",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    def _validate_value(self, value: Any, *, path: str, coerce: bool) -> int:\n        if isinstance(value, bool):\n            raise ValidationError([FieldError(path, \"expected int, got bool\")])\n        if isinstance(value, int):\n            result = int(value)\n",
+            "old_text": "    def _validate_value(self, value: Any, *, path: str, coerce: bool) -> int:\n        if isinstance(value, int):\n            result = int(value)\n",
+            "path": "schemadict/fields.py"
+          }
+        },
+        {
+          "id": "call_878ed54b27f697550e78ca452cd114d5",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "    def _validate_value(self, value: Any, *, path: str, coerce: bool) -> float:\n        if isinstance(value, bool):\n            raise ValidationError([FieldError(path, \"expected float, got bool\")])\n        if isinstance(value, (int, float)):\n            result = float(value)\n",
+            "old_text": "    def _validate_value(self, value: Any, *, path: str, coerce: bool) -> float:\n        if isinstance(value, (int, float)):\n            result = float(value)\n",
+            "path": "schemadict/fields.py"
+          }
+        },
+        {
+          "id": "call_0a2da041a79556882955aca301634dc0",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "def coerce_int(value: Any) -> int:\n    \"\"\"Convert a compatible value to int.\"\"\"\n    if isinstance(value, bool):\n        raise ValueError(\"Cannot coerce bool to int\")\n    if isinstance(value, int):\n",
+            "old_text": "def coerce_int(value: Any) -> int:\n    \"\"\"Convert a compatible value to int.\"\"\"\n    if isinstance(value, int):\n",
+            "path": "schemadict/coercion.py"
+          }
+        },
+        {
+          "id": "call_f82ac7f263e01313a6938734eef2e01c",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "def coerce_float(value: Any) -> float:\n    \"\"\"Convert a compatible value to float.\"\"\"\n    if isinstance(value, bool):\n        raise ValueError(\"Cannot coerce bool to float\")\n    if isinstance(value, (int, float)):\n",
+            "old_text": "def coerce_float(value: Any) -> float:\n    \"\"\"Convert a compatible value to float.\"\"\"\n    if isinstance(value, (int, float)):\n",
+            "path": "schemadict/coercion.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_5ef4fec22d3eb88d12691e5af6728afb",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated schemadict/fields.py at line 37 (6 -> 6 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 750,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e1959ef22e3cfad667a48df484e4ae18",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated schemadict/fields.py at line 97 (3 -> 5 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 718,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_878ed54b27f697550e78ca452cd114d5",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated schemadict/fields.py at line 119 (3 -> 5 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 702,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_0a2da041a79556882955aca301634dc0",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated schemadict/coercion.py at line 12 (3 -> 5 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 719,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_f82ac7f263e01313a6938734eef2e01c",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated schemadict/coercion.py at line 31 (3 -> 5 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 718,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 5148,
+        "completion_tokens": 626,
+        "total_tokens": 5774,
+        "cached_prompt_tokens": 1664,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 10438,
+      "llm_ms": 6828,
+      "tool_exec_ms": 3607,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 18855,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_5ef4fec22d3eb88d12691e5af6728afb",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_e1959ef22e3cfad667a48df484e4ae18",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_878ed54b27f697550e78ca452cd114d5",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_0a2da041a79556882955aca301634dc0",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_f82ac7f263e01313a6938734eef2e01c",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 4,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_9869997b0a2bbca5e303b2b2ad146ada",
+          "name": "run_tests",
+          "arguments": {
+            "target": "tests/test_schemadict.py"
+          }
+        },
+        {
+          "id": "call_082f4fc1de02751b99ad5a8213060ff0",
+          "name": "get_diff",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_9869997b0a2bbca5e303b2b2ad146ada",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 2967ms | isolation=docker_wsl]\n....                                                                     [100%]\n4 passed in 0.03s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 2967,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_082f4fc1de02751b99ad5a8213060ff0",
+          "name": "get_diff",
+          "ok": true,
+          "output": "diff --git a/schemadict/coercion.py b/schemadict/coercion.py\nindex 9e036a0..e48b6ae 100644\n--- a/schemadict/coercion.py\n+++ b/schemadict/coercion.py\n@@ -11,6 +11,8 @@ _FALSE_STRS = frozenset({\"false\", \"0\", \"no\", \"off\"})\n \n def coerce_int(value: Any) -> int:\n     \"\"\"Convert a compatible value to int.\"\"\"\n+    if isinstance(value, bool):\n+        raise ValueError(\"Cannot coerce bool to int\")\n     if isinstance(value, int):\n         return int(value)\n     if isinstance(value, float):\n@@ -28,6 +30,8 @@ def coerce_int(value: Any) -> int:\n \n def coerce_float(value: Any) -> float:\n     \"\"\"Convert a compatible value to float.\"\"\"\n+    if isinstance(value, bool):\n+        raise ValueError(\"Cannot coerce bool to float\")\n     if isinstance(value, (int, float)):\n         result = float(value)\n         if not math.isfinite(result):\ndiff --git a/schemadict/fields.py b/schemadict/fields.py\nindex 0f81870..4d7a3b0 100644\n--- a/schemadict/fields.py\n+++ b/schemadict/fields.py\n@@ -38,7 +38,7 @@ class Field:\n         if self.default_factory is not None:\n             return self.default_factory()\n         if self.default is not MISSING:\n-            return self.default\n+            return copy.deepcopy(self.default)\n         return MISSING\n \n     def validate(self, value: Any, *, path: str = \"\", coerce: bool = False) -> Any:\n@@ -95,6 +95,8 @@ class IntField(Field):\n         self.max_value = max_value\n \n     def _validate_value(self, value: Any, *, path: str, coerce: bool) -> int:\n+        if isinstance(value, bool):\n+            raise ValidationError([FieldError(path, \"expected int, got bool\")])\n         if isinstance(value, int):\n             result = int(value)\n         elif coerce:\n@@ -115,6 +117,8 @@ class FloatField(Field):\n     \"\"\"Floating-point field rejecting NaN and Inf.\"\"\"\n \n     def _validate_value(self, value: Any, *, path: str, coerce: bool) -> float:\n+        if isinstance(value, bool):\n+            raise ValidationError([FieldError(path, \"expected float, got bool\")])\n         if isinstance(value, (int, float)):\n             result = float(value)\n             if not math.isfinite(result):\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 360,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 5887,
+        "completion_tokens": 207,
+        "total_tokens": 6094,
+        "cached_prompt_tokens": 4480,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 17546,
+      "llm_ms": 14218,
+      "tool_exec_ms": 3327,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 22171,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_9869997b0a2bbca5e303b2b2ad146ada",
+          "tool": "run_tests",
+          "action": "allow",
+          "source": "default_allow",
+          "reason": "Execution allowed.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_082f4fc1de02751b99ad5a8213060ff0",
+          "tool": "get_diff",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 5,
+      "thought": "Fixed both defects with minimal changes.\n\n- Booleans are now explicitly rejected by `IntField`, `FloatField`, `coerce_int`, and `coerce_float`, so `True`/`False` cannot slip through Python’s `bool`-is-an-`int` behavior, including through `UnionField`.\n- Field defaults are now returned via `copy.deepcopy`, isolating mutable defaults such as lists, dicts, sets, and nested mutable structures across validation calls while leaving the schema definition untouched.\n- Verification: `pytest tests/test_schemadict.py` → `4 passed in 0.03s`.",
+      "tool_calls": [],
+      "tool_results": [],
+      "usage": {
+        "prompt_tokens": 6506,
+        "completion_tokens": 132,
+        "total_tokens": 6638,
+        "cached_prompt_tokens": 5248,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 4656,
+      "llm_ms": 4656,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 24702,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    }
+  ],
+  "final_summary": "Fixed both defects with minimal changes.\n\n- Booleans are now explicitly rejected by `IntField`, `FloatField`, `coerce_int`, and `coerce_float`, so `True`/`False` cannot slip through Python’s `bool`-is-an-`int` behavior, including through `UnionField`.\n- Field defaults are now returned via `copy.deepcopy`, isolating mutable defaults such as lists, dicts, sets, and nested mutable structures across validation calls while leaving the schema definition untouched.\n- Verification: `pytest tests/test_schemadict.py` → `4 passed in 0.03s`.",
+  "patch_diff": "diff --git a/schemadict/coercion.py b/schemadict/coercion.py\nindex 9e036a0..e48b6ae 100644\n--- a/schemadict/coercion.py\n+++ b/schemadict/coercion.py\n@@ -11,6 +11,8 @@ _FALSE_STRS = frozenset({\"false\", \"0\", \"no\", \"off\"})\n \n def coerce_int(value: Any) -> int:\n     \"\"\"Convert a compatible value to int.\"\"\"\n+    if isinstance(value, bool):\n+        raise ValueError(\"Cannot coerce bool to int\")\n     if isinstance(value, int):\n         return int(value)\n     if isinstance(value, float):\n@@ -28,6 +30,8 @@ def coerce_int(value: Any) -> int:\n \n def coerce_float(value: Any) -> float:\n     \"\"\"Convert a compatible value to float.\"\"\"\n+    if isinstance(value, bool):\n+        raise ValueError(\"Cannot coerce bool to float\")\n     if isinstance(value, (int, float)):\n         result = float(value)\n         if not math.isfinite(result):\ndiff --git a/schemadict/fields.py b/schemadict/fields.py\nindex 0f81870..4d7a3b0 100644\n--- a/schemadict/fields.py\n+++ b/schemadict/fields.py\n@@ -38,7 +38,7 @@ class Field:\n         if self.default_factory is not None:\n             return self.default_factory()\n         if self.default is not MISSING:\n-            return self.default\n+            return copy.deepcopy(self.default)\n         return MISSING\n \n     def validate(self, value: Any, *, path: str = \"\", coerce: bool = False) -> Any:\n@@ -95,6 +95,8 @@ class IntField(Field):\n         self.max_value = max_value\n \n     def _validate_value(self, value: Any, *, path: str, coerce: bool) -> int:\n+        if isinstance(value, bool):\n+            raise ValidationError([FieldError(path, \"expected int, got bool\")])\n         if isinstance(value, int):\n             result = int(value)\n         elif coerce:\n@@ -115,6 +117,8 @@ class FloatField(Field):\n     \"\"\"Floating-point field rejecting NaN and Inf.\"\"\"\n \n     def _validate_value(self, value: Any, *, path: str, coerce: bool) -> float:\n+        if isinstance(value, bool):\n+            raise ValidationError([FieldError(path, \"expected float, got bool\")])\n         if isinstance(value, (int, float)):\n             result = float(value)\n             if not math.isfinite(result):\n",
+  "modified_files": [
+    "schemadict/coercion.py",
+    "schemadict/fields.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 20027,
+    "completion_tokens": 1217,
+    "total_tokens": 21244,
+    "cached_prompt_tokens": 11392,
+    "cache_creation_tokens": 0
+  },
+  "total_llm_ms": 39747,
+  "total_tool_exec_ms": 13309,
+  "total_approval_wait_ms": 0,
+  "compaction_count": 0,
+  "edit_failure_count": 0,
+  "edit_recovery_count": 0,
+  "workspace_type": "benchmark",
+  "source_repo_dir": null,
+  "session_id": null,
+  "parent_run_id": null,
+  "checkpoint_step": 4,
+  "config_fingerprint": "119a443b374b8387cb2e",
+  "cache_break_events": [],
+  "selected_mode_reason": "",
+  "goal_judge_events": [],
+  "started_at": "2026-12-26T00:48:48.001540+00:00",
+  "finished_at": "2026-12-26T00:49:41.779669+00:00",
+  "stop_reason": "model_finished",
+  "error": null
+}

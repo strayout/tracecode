@@ -29,6 +29,7 @@ def build_tool_registry(
     include_write_file: bool = True,
     max_output_chars: int = 6000,
     use_tool_output_limits: bool = True,
+    enable_read_dedup: bool = False,
 ) -> ToolRegistry:
     registry = ToolRegistry(
         max_output_chars=max_output_chars,
@@ -48,6 +49,7 @@ def build_tool_registry(
         run_id=run_id,
         include_write_file=include_write_file,
         use_tool_output_limits=use_tool_output_limits,
+        enable_read_dedup=enable_read_dedup,
     ):
         registry.register(t)
     if enable_ast:

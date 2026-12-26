@@ -1,0 +1,421 @@
+{
+  "run_id": "rec_06_diff_patch_applier__text",
+  "task_id": "rec_06_diff_patch_applier",
+  "prompt": "",
+  "mode": "text",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_ddf0bed37226768a34e54b22bc86ff17",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 300,
+            "path": "patchkit/applier.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_1609bd7999289d6aa9720ac4ffa47bfa",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 300,
+            "path": "patchkit/parser.py",
+            "start_line": 1
+          }
+        },
+        {
+          "id": "call_84265bf9f121a0a0ca86e2ad5d4e0faf",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 400,
+            "path": "tests/test_patchkit.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_ddf0bed37226768a34e54b22bc86ff17",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: patchkit/applier.py (lines 1-161 of 161)\n1: \"\"\"Strict unified diff patch applier with context validation.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from patchkit.models import FilePatch, Hunk\n6: from patchkit.parser import parse_unified_diff\n7: \n8: \n9: class PatchApplyError(ValueError):\n10:     \"\"\"Raised when a hunk does not match the target file contents.\"\"\"\n11: \n12: \n13: def _detect_line_ending(content: str) -> str:\n14:     if \"\\r\\n\" in content:\n15:         return \"\\r\\n\"\n16:     return \"\\n\"\n17: \n18: \n19: def _split_source_lines(content: str) -> tuple[list[str], bool]:\n20:     \"\"\"Split file text into stripped logical lines plus `had_trailing_newline`.\"\"\"\n21:     if not content:\n22:         return [], False\n23:     normalized = content.replace(\"\\r\\n\", \"\\n\")\n24:     had_trailing_nl = normalized.endswith(\"\\n\")\n25:     lines = normalized.split(\"\\n\")\n26:     if had_trailing_nl:\n27:         lines.pop()\n28:     return lines, had_trailing_nl\n29: \n30: \n31: def _verify_and_build_replacement(\n32:     buf: list[str],\n33:     hunk: Hunk,\n34:     start_idx: int,\n35: ) -> tuple[int, list[str]]:\n36:     expected_old = hunk.old_lines()\n37:     end_idx = start_idx + len(expected_old)\n38:     if start_idx < 0 or end_idx > len(buf):\n39:         raise PatchApplyError(\n40:             f\"Hunk @@ -{hunk.old_start},{hunk.old_count} @@ out of bounds \"\n41:             f\"(index {start_idx}..{end_idx}, file has {len(buf)} lines)\"\n42:         )\n43: \n44:     for offset, expected_line in enumerate(expected_old):\n45:         actual = buf[start_idx + offset]\n46:         if actual != expected_line.text:\n47:             raise PatchApplyError(\n48:                 f\"Context mismatch at line {start_idx + offset + 1}: \"\n49:                 f\"expected {expected_line.text!r}, got {actual!r}\"\n50:             )\n51: \n52:     replacement = [ln.text for ln in hunk.new_lines()]\n53:     return end_idx, replacement\n54: \n55: \n56: def apply_file_patch(original_text: str, file_patch: FilePatch) -> str:\n57:     \"\"\"Apply all hunks of `file_patch` to `original_text` and return patched text.\"\"\"\n58:     lines, had_trailing_nl = _split_source_lines(original_text)\n59:     working = list(lines)\n60: \n61:     for hunk in file_patch.hunks:\n62:         if hunk.old_start == 0 and hunk.old_count == 0:\n63:             start_idx = 0\n64:         else:\n65:             start_idx = hunk.old_start - 1\n66: \n67:         end_idx, replacement = _verify_and_build_replacement(working, hunk, start_idx)\n68:         working[start_idx:end_idx] = replacement\n69: \n70:     if not working:\n71:         return \"\"\n72:     output = \"\\n\".join(working)\n73:     if had_trailing_nl or working:\n74:         output += \"\\n\"\n75:     return output\n76: \n77: \n78: def apply_patch(original_text: str, diff_text: str) -> str:\n79:     \"\"\"Parse a single-file unified diff and apply it to `original_text`.\"\"\"\n80:     patches = parse_unified_diff(diff_text)\n81:     if not patches:\n82:         return original_text\n83:     if len(patches) > 1:\n84:         raise PatchApplyError(f\"Expected 1 file patch, found {len(patches)}\")\n85:     return apply_file_patch(original_text, patches[0])\n86: \n87: \n88: def can_apply_patch(original_text: str, diff_text: str) -> tuple[bool, str]:\n89:     \"\"\"Dry-run patch application returning `(ok, error_message)`.\"\"\"\n90:     try:\n91:         apply_patch(original_text, diff_text)\n92:         return True, \"\"\n93:     except (PatchApplyError, ValueError) as exc:\n94:         return False, str(exc)\n95: \n96: \n97: def apply_multi_file_patch(\n98:     files: dict[str, str],\n99:     diff_text: str,\n100: ) -> dict[str, str]:\n101:     \"\"\"Atomically apply a multi-file unified diff to an in-memory file map.\"\"\"\n102:     patches = parse_unified_diff(diff_text)\n103:     staged: dict[str, str] = dict(files)\n104:     for fp in patches:\n105:         if fp.old_path == \"/dev/null\":\n106:             staged[fp.new_path] = apply_file_patch(\"\", fp)\n107:         elif fp.new_path == \"/dev/null\":\n108:             if fp.old_path not in staged:\n109:                 raise PatchApplyError(f\"Cannot delete missing file: {fp.old_path}\")\n110:             apply_file_patch(staged[fp.old_path], fp)\n111:             del staged[fp.old_path]\n112:         else:\n113:             target = fp.target_path\n114:             if target not in staged:\n115:                 raise PatchApplyError(f\"Target file not found: {target}\")\n116:             staged[target] = apply_file_patch(staged[target], fp)\n117:     return staged\n118: \n119: \n120: def patch_statistics(diff_text: str) -> dict[str, int]:\n121:     \"\"\"Return aggregate file, hunk, addition, and deletion counts for a diff.\"\"\"\n122:     patches = parse_unified_diff(diff_text)\n123:     hunks = 0\n124:     added = 0\n125:     removed = 0\n126:     for fp in patches:\n127:         hunks += len(fp.hunks)\n128:         for h in fp.hunks:\n129:             for ln in h.lines:\n130:                 if ln.kind == \"+\":\n131:                     added += 1\n132:                 elif ln.kind == \"-\":\n133:                     removed += 1\n134:     return {\n135:         \"files\": len(patches),\n136:         \"hunks\": hunks,\n137:         \"added\": added,\n138:         \"removed\": removed,\n139:     }\n140: \n141: \n142: def make_unified_diff(\n143:     old_text: str,\n144:     new_text: str,\n145:     *,\n146:     filename: str = \"file.txt\",\n147:     context_lines: int = 3,\n148: ) -> str:\n149:     \"\"\"Generate a unified diff string using Python's stdlib difflib.\"\"\"\n150:     import difflib\n151: \n152:     old_lines = old_text.splitlines(keepends=True)\n153:     new_lines = new_text.splitlines(keepends=True)\n154:     diff_iter = difflib.unified_diff(\n155:         old_lines,\n156:         new_lines,\n157:         fromfile=f\"a/{filename}\",\n158:         tofile=f\"b/{filename}\",\n159:         n=context_lines,\n160:     )\n161:     return \"\".join(diff_iter)",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 858,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1609bd7999289d6aa9720ac4ffa47bfa",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: patchkit/parser.py (lines 1-112 of 112)\n1: \"\"\"Unified diff parser producing structured FilePatch and Hunk models.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: import re\n6: \n7: from patchkit.models import FilePatch, Hunk, HunkLine\n8: \n9: _HUNK_HEADER_RE = re.compile(\n10:     r\"^@@ -(\\d+)(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@(.*)$\"\n11: )\n12: \n13: \n14: class PatchParseError(ValueError):\n15:     \"\"\"Raised when unified diff syntax is malformed or counts disagree.\"\"\"\n16: \n17: \n18: def _clean_diff_path(raw: str) -> str:\n19:     path = raw.split(\"\\t\", 1)[0].strip()\n20:     if path.startswith(\"a/\") or path.startswith(\"b/\"):\n21:         return path[2:]\n22:     return path\n23: \n24: \n25: def parse_unified_diff(diff_text: str) -> list[FilePatch]:\n26:     \"\"\"Parse one or more file patches from unified diff text.\"\"\"\n27:     lines = diff_text.replace(\"\\r\\n\", \"\\n\").replace(\"\\r\", \"\\n\").split(\"\\n\")\n28:     patches: list[FilePatch] = []\n29:     i = 0\n30:     n = len(lines)\n31: \n32:     while i < n:\n33:         ln = lines[i]\n34:         if ln.startswith(\"diff --git \") or ln.startswith(\"index \"):\n35:             i += 1\n36:             continue\n37:         if not ln.startswith(\"--- \"):\n38:             i += 1\n39:             continue\n40: \n41:         old_path = _clean_diff_path(ln[4:])\n42:         if i + 1 >= n or not lines[i + 1].startswith(\"+++ \"):\n43:             raise PatchParseError(f\"Line {i + 1}: expected '+++ ' after '--- '\")\n44:         new_path = _clean_diff_path(lines[i + 1][4:])\n45:         i += 2\n46: \n47:         hunks: list[Hunk] = []\n48:         while i < n:\n49:             cur = lines[i]\n50:             if cur.startswith(\"diff --git \") or cur.startswith(\"--- \"):\n51:                 break\n52:             if not cur:\n53:                 i += 1\n54:                 continue\n55:             m = _HUNK_HEADER_RE.match(cur)\n56:             if not m:\n57:                 raise PatchParseError(f\"Line {i + 1}: expected hunk header '@@ ... @@', got {cur!r}\")\n58:             old_start = int(m.group(1))\n59:             old_count = int(m.group(2)) if m.group(2) is not None else 1\n60:             new_start = int(m.group(3))\n61:             new_count = int(m.group(4)) if m.group(4) is not None else 1\n62:             header_ctx = m.group(5).strip()\n63:             i += 1\n64: \n65:             hunk_lines: list[HunkLine] = []\n66:             seen_old = 0\n67:             seen_new = 0\n68:             while i < n and (seen_old < old_count or seen_new < new_count):\n69:                 hl = lines[i]\n70:                 if not hl:\n71:                     hunk_lines.append(HunkLine(kind=\" \", text=\"\"))\n72:                     seen_old += 1\n73:                     seen_new += 1\n74:                     i += 1\n75:                     continue\n76:                 prefix = hl[0]\n77:                 if prefix == \" \":\n78:                     hunk_lines.append(HunkLine(kind=\" \", text=hl[1:]))\n79:                     seen_old += 1\n80:                     seen_new += 1\n81:                 elif prefix == \"-\":\n82:                     hunk_lines.append(HunkLine(kind=\"-\", text=hl[1:]))\n83:                     seen_old += 1\n84:                 elif prefix == \"+\":\n85:                     hunk_lines.append(HunkLine(kind=\"+\", text=hl[1:]))\n86:                     seen_new += 1\n87:                 else:\n88:                     raise PatchParseError(\n89:                         f\"Line {i + 1}: unexpected hunk line prefix {prefix!r} in {hl!r}\"\n90:                     )\n91:                 i += 1\n92: \n93:             if seen_old != old_count or seen_new != new_count:\n94:                 raise PatchParseError(\n95:                     f\"Hunk line count mismatch: expected (-{old_count},+{new_count}), \"\n96:                     f\"got (-{seen_old},+{seen_new})\"\n97:                 )\n98: \n99:             hunks.append(\n100:                 Hunk(\n101:                     old_start=old_start,\n102:                     old_count=old_count,\n103:                     new_start=new_start,\n104:                     new_count=new_count,\n105:                     lines=hunk_lines,\n106:                     header_context=header_ctx,\n107:                 )\n108:             )\n109: \n110:         patches.append(FilePatch(old_path=old_path, new_path=new_path, hunks=hunks))\n111: \n112:     return patches",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 812,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_84265bf9f121a0a0ca86e2ad5d4e0faf",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: tests/test_patchkit.py (lines 1-73 of 73)\n1: \"\"\"Visible tests for patchkit unified diff parser and applier.\"\"\"\n2: \n3: from patchkit import apply_patch\n4: \n5: \n6: def test_multi_hunk_offset_drift_with_insertions_and_deletions():\n7:     original = \"\\n\".join(f\"line {i}\" for i in range(1, 13)) + \"\\n\"\n8:     diff = (\n9:         \"--- a/sample.txt\\n\"\n10:         \"+++ b/sample.txt\\n\"\n11:         \"@@ -2,3 +2,5 @@\\n\"\n12:         \" line 2\\n\"\n13:         \"-line 3\\n\"\n14:         \"+line 3a\\n\"\n15:         \"+line 3b\\n\"\n16:         \"+line 3c\\n\"\n17:         \" line 4\\n\"\n18:         \"@@ -9,4 +11,3 @@\\n\"\n19:         \" line 9\\n\"\n20:         \"-line 10\\n\"\n21:         \"-line 11\\n\"\n22:         \"+line 10-merged\\n\"\n23:         \" line 12\\n\"\n24:     )\n25:     patched = apply_patch(original, diff)\n26:     assert patched == (\n27:         \"line 1\\nline 2\\nline 3a\\nline 3b\\nline 3c\\nline 4\\n\"\n28:         \"line 5\\nline 6\\nline 7\\nline 8\\nline 9\\nline 10-merged\\nline 12\\n\"\n29:     )\n30: \n31: \n32: def test_crlf_line_endings_preserved():\n33:     original = \"alpha\\r\\nbeta\\r\\ngamma\\r\\n\"\n34:     diff = (\n35:         \"--- a/win.txt\\n\"\n36:         \"+++ b/win.txt\\n\"\n37:         \"@@ -1,3 +1,4 @@\\n\"\n38:         \" alpha\\n\"\n39:         \"-beta\\n\"\n40:         \"+BETA_1\\n\"\n41:         \"+BETA_2\\n\"\n42:         \" gamma\\n\"\n43:     )\n44:     patched = apply_patch(original, diff)\n45:     assert patched == \"alpha\\r\\nBETA_1\\r\\nBETA_2\\r\\ngamma\\r\\n\"\n46: \n47: \n48: def test_no_newline_at_eof_removal_and_addition():\n49:     # Remove trailing newline\n50:     orig_with_nl = \"first\\nsecond\\n\"\n51:     diff_strip_nl = (\n52:         \"--- a/f.txt\\n\"\n53:         \"+++ b/f.txt\\n\"\n54:         \"@@ -1,2 +1,2 @@\\n\"\n55:         \" first\\n\"\n56:         \"-second\\n\"\n57:         \"+second_no_nl\\n\"\n58:         \"\\\\ No newline at end of file\\n\"\n59:     )\n60:     assert apply_patch(orig_with_nl, diff_strip_nl) == \"first\\nsecond_no_nl\"\n61: \n62:     # Add trailing newline back\n63:     orig_no_nl = \"first\\nsecond_no_nl\"\n64:     diff_add_nl = (\n65:         \"--- a/f.txt\\n\"\n66:         \"+++ b/f.txt\\n\"\n67:         \"@@ -1,2 +1,2 @@\\n\"\n68:         \" first\\n\"\n69:         \"-second_no_nl\\n\"\n70:         \"\\\\ No newline at end of file\\n\"\n71:         \"+second_with_nl\\n\"\n72:     )\n73:     assert apply_patch(orig_no_nl, diff_add_nl) == \"first\\nsecond_with_nl\\n\"",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 843,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1064,
+        "completion_tokens": 66,
+        "total_tokens": 1130,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 6000,
+      "llm_ms": 5141,
+      "tool_exec_ms": 858,
+      "approval_wait_ms": 0,
+      "parallel_batches": 1,
+      "parallel_saved_ms": 1655,
+      "context_chars": 2242,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_ddf0bed37226768a34e54b22bc86ff17",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1609bd7999289d6aa9720ac4ffa47bfa",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_84265bf9f121a0a0ca86e2ad5d4e0faf",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 2,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_4e36d4c2044bda03be4b0b65fdc89057",
+          "name": "read_file",
+          "arguments": {
+            "end_line": 300,
+            "path": "patchkit/models.py",
+            "start_line": 1
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_4e36d4c2044bda03be4b0b65fdc89057",
+          "name": "read_file",
+          "ok": true,
+          "output": "File: patchkit/models.py (lines 1-47 of 47)\n1: \"\"\"Data structures representing parsed unified diffs and hunks.\"\"\"\n2: \n3: from __future__ import annotations\n4: \n5: from dataclasses import dataclass, field\n6: \n7: \n8: @dataclass\n9: class HunkLine:\n10:     \"\"\"Single line inside a unified diff hunk (' ', '-', or '+').\"\"\"\n11: \n12:     kind: str  # \" \", \"-\", \"+\"\n13:     text: str\n14:     no_newline: bool = False\n15: \n16: \n17: @dataclass\n18: class Hunk:\n19:     \"\"\"Single @@ -old_start,old_count +new_start,new_count @@ hunk.\"\"\"\n20: \n21:     old_start: int\n22:     old_count: int\n23:     new_start: int\n24:     new_count: int\n25:     lines: list[HunkLine] = field(default_factory=list)\n26:     header_context: str = \"\"\n27: \n28:     def old_lines(self) -> list[HunkLine]:\n29:         return [ln for ln in self.lines if ln.kind in (\" \", \"-\")]\n30: \n31:     def new_lines(self) -> list[HunkLine]:\n32:         return [ln for ln in self.lines if ln.kind in (\" \", \"+\")]\n33: \n34: \n35: @dataclass\n36: class FilePatch:\n37:     \"\"\"Parsed unified diff targeting a single file path.\"\"\"\n38: \n39:     old_path: str\n40:     new_path: str\n41:     hunks: list[Hunk] = field(default_factory=list)\n42: \n43:     @property\n44:     def target_path(self) -> str:\n45:         if self.new_path and self.new_path != \"/dev/null\":\n46:             return self.new_path\n47:         return self.old_path",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 358,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 4744,
+        "completion_tokens": 46,
+        "total_tokens": 4790,
+        "cached_prompt_tokens": 1152,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 5406,
+      "llm_ms": 5047,
+      "tool_exec_ms": 358,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 15237,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_4e36d4c2044bda03be4b0b65fdc89057",
+          "tool": "read_file",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 3,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_02a3c687abe9fb68abade1246047dbb1",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "                prefix = hl[0]\n                if prefix == \" \":\n                    hunk_lines.append(HunkLine(kind=\" \", text=hl[1:]))\n                    seen_old += 1\n                    seen_new += 1\n                elif prefix == \"-\":\n                    hunk_lines.append(HunkLine(kind=\"-\", text=hl[1:]))\n                    seen_old += 1\n                elif prefix == \"+\":\n                    hunk_lines.append(HunkLine(kind=\"+\", text=hl[1:]))\n                    seen_new += 1\n                else:\n                    raise PatchParseError(\n                        f\"Line {i + 1}: unexpected hunk line prefix {prefix!r} in {hl!r}\"\n                    )\n                i += 1\n                if i < n and lines[i] == \"\\\\ No newline at end of file\":\n                    hunk_lines[-1].no_newline = True\n                    i += 1\n",
+            "old_text": "                prefix = hl[0]\n                if prefix == \" \":\n                    hunk_lines.append(HunkLine(kind=\" \", text=hl[1:]))\n                    seen_old += 1\n                    seen_new += 1\n                elif prefix == \"-\":\n                    hunk_lines.append(HunkLine(kind=\"-\", text=hl[1:]))\n                    seen_old += 1\n                elif prefix == \"+\":\n                    hunk_lines.append(HunkLine(kind=\"+\", text=hl[1:]))\n                    seen_new += 1\n                else:\n                    raise PatchParseError(\n                        f\"Line {i + 1}: unexpected hunk line prefix {prefix!r} in {hl!r}\"\n                    )\n                i += 1\n",
+            "path": "patchkit/parser.py"
+          }
+        },
+        {
+          "id": "call_1eea929bb57f541d0f621c95d980ddce",
+          "name": "replace_in_file",
+          "arguments": {
+            "new_text": "def apply_file_patch(original_text: str, file_patch: FilePatch) -> str:\n    \"\"\"Apply all hunks of `file_patch` to `original_text` and return patched text.\"\"\"\n    line_ending = _detect_line_ending(original_text)\n    lines, had_trailing_nl = _split_source_lines(original_text)\n    working = list(lines)\n    cumulative_delta = 0\n    trailing_nl = had_trailing_nl\n\n    for hunk in file_patch.hunks:\n        if hunk.old_start == 0 and hunk.old_count == 0:\n            start_idx = 0\n        else:\n            start_idx = hunk.old_start - 1 + cumulative_delta\n\n        end_idx, replacement = _verify_and_build_replacement(working, hunk, start_idx)\n        working[start_idx:end_idx] = replacement\n        cumulative_delta += len(replacement) - (end_idx - start_idx)\n\n        old_no_newline = any(ln.no_newline for ln in hunk.old_lines())\n        new_no_newline = any(ln.no_newline for ln in hunk.new_lines())\n        if new_no_newline:\n            trailing_nl = False\n        elif old_no_newline:\n            trailing_nl = True\n\n    if not working:\n        return \"\"\n    output = line_ending.join(working)\n    if trailing_nl:\n        output += line_ending\n    return output\n",
+            "old_text": "def apply_file_patch(original_text: str, file_patch: FilePatch) -> str:\n    \"\"\"Apply all hunks of `file_patch` to `original_text` and return patched text.\"\"\"\n    lines, had_trailing_nl = _split_source_lines(original_text)\n    working = list(lines)\n\n    for hunk in file_patch.hunks:\n        if hunk.old_start == 0 and hunk.old_count == 0:\n            start_idx = 0\n        else:\n            start_idx = hunk.old_start - 1\n\n        end_idx, replacement = _verify_and_build_replacement(working, hunk, start_idx)\n        working[start_idx:end_idx] = replacement\n\n    if not working:\n        return \"\"\n    output = \"\\n\".join(working)\n    if had_trailing_nl or working:\n        output += \"\\n\"\n    return output\n",
+            "path": "patchkit/applier.py"
+          }
+        },
+        {
+          "id": "call_cf54b3327e116eef2f2d4c8d57b0be6b",
+          "name": "run_tests",
+          "arguments": {
+            "target": "tests/test_patchkit.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_02a3c687abe9fb68abade1246047dbb1",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated patchkit/parser.py at line 76 (16 -> 19 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 860,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1eea929bb57f541d0f621c95d980ddce",
+          "name": "replace_in_file",
+          "ok": true,
+          "output": "Updated patchkit/applier.py at line 56 (20 -> 31 lines).",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 781,
+          "artifact_path": null,
+          "permission_source": "headless_allow",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_cf54b3327e116eef2f2d4c8d57b0be6b",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 3468ms | isolation=docker_wsl]\n...                                                                      [100%]\n3 passed in 0.04s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3468,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 5188,
+        "completion_tokens": 1063,
+        "total_tokens": 6251,
+        "cached_prompt_tokens": 4224,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 17891,
+      "llm_ms": 12781,
+      "tool_exec_ms": 5109,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 16787,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_02a3c687abe9fb68abade1246047dbb1",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1eea929bb57f541d0f621c95d980ddce",
+          "tool": "replace_in_file",
+          "action": "allow",
+          "source": "headless_allow",
+          "reason": "No interactive approver.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_cf54b3327e116eef2f2d4c8d57b0be6b",
+          "tool": "run_tests",
+          "action": "allow",
+          "source": "default_allow",
+          "reason": "Execution allowed.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 4,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_d8a1cedbef9ad0efaa5966dd91a0b652",
+          "name": "get_diff",
+          "arguments": {}
+        },
+        {
+          "id": "call_1fb879b14f34240d47599cb95d8ab3df",
+          "name": "run_tests",
+          "arguments": {}
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_d8a1cedbef9ad0efaa5966dd91a0b652",
+          "name": "get_diff",
+          "ok": true,
+          "output": "diff --git a/patchkit/applier.py b/patchkit/applier.py\nindex 7cbb46a..6ecfdea 100644\n--- a/patchkit/applier.py\n+++ b/patchkit/applier.py\n@@ -55,23 +55,34 @@ def _verify_and_build_replacement(\n \n def apply_file_patch(original_text: str, file_patch: FilePatch) -> str:\n     \"\"\"Apply all hunks of `file_patch` to `original_text` and return patched text.\"\"\"\n+    line_ending = _detect_line_ending(original_text)\n     lines, had_trailing_nl = _split_source_lines(original_text)\n     working = list(lines)\n+    cumulative_delta = 0\n+    trailing_nl = had_trailing_nl\n \n     for hunk in file_patch.hunks:\n         if hunk.old_start == 0 and hunk.old_count == 0:\n             start_idx = 0\n         else:\n-            start_idx = hunk.old_start - 1\n+            start_idx = hunk.old_start - 1 + cumulative_delta\n \n         end_idx, replacement = _verify_and_build_replacement(working, hunk, start_idx)\n         working[start_idx:end_idx] = replacement\n+        cumulative_delta += len(replacement) - (end_idx - start_idx)\n+\n+        old_no_newline = any(ln.no_newline for ln in hunk.old_lines())\n+        new_no_newline = any(ln.no_newline for ln in hunk.new_lines())\n+        if new_no_newline:\n+            trailing_nl = False\n+        elif old_no_newline:\n+            trailing_nl = True\n \n     if not working:\n         return \"\"\n-    output = \"\\n\".join(working)\n-    if had_trailing_nl or working:\n-        output += \"\\n\"\n+    output = line_ending.join(working)\n+    if trailing_nl:\n+        output += line_ending\n     return output\n \n \ndiff --git a/patchkit/parser.py b/patchkit/parser.py\nindex 3dd913f..6358c02 100644\n--- a/patchkit/parser.py\n+++ b/patchkit/parser.py\n@@ -89,6 +89,9 @@ def parse_unified_diff(diff_text: str) -> list[FilePatch]:\n                         f\"Line {i + 1}: unexpected hunk line prefix {prefix!r} in {hl!r}\"\n                     )\n                 i += 1\n+                if i < n and lines[i] == \"\\\\ No newline at end of file\":\n+                    hunk_lines[-1].no_newline = True\n+                    i += 1\n \n             if seen_old != old_count or seen_new != new_count:\n                 raise PatchParseError(\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 391,
+          "artifact_path": null,
+          "permission_source": "read_only_auto",
+          "permission_wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1fb879b14f34240d47599cb95d8ab3df",
+          "name": "run_tests",
+          "ok": true,
+          "output": "[EXIT=0 | 3375ms | isolation=docker_wsl]\n...                                                                      [100%]\n3 passed in 0.03s",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3375,
+          "artifact_path": null,
+          "permission_source": "default_allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 6230,
+        "completion_tokens": 10,
+        "total_tokens": 6240,
+        "cached_prompt_tokens": 4480,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 9625,
+      "llm_ms": 5858,
+      "tool_exec_ms": 3766,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 21248,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": [
+        {
+          "tool_call_id": "call_d8a1cedbef9ad0efaa5966dd91a0b652",
+          "tool": "get_diff",
+          "action": "allow",
+          "source": "read_only_auto",
+          "reason": "Read-only tool.",
+          "wait_ms": 0
+        },
+        {
+          "tool_call_id": "call_1fb879b14f34240d47599cb95d8ab3df",
+          "tool": "run_tests",
+          "action": "allow",
+          "source": "default_allow",
+          "reason": "Execution allowed.",
+          "wait_ms": 0
+        }
+      ]
+    },
+    {
+      "step_index": 5,
+      "thought": "Fixed all three patchkit defects with a minimal source-only change.\n\nRoot causes:\n- Subsequent hunks used raw `old_start - 1` against an already-mutated buffer, causing multi-hunk offset drift.\n- Output reconstruction always used `\\n`, losing CRLF line endings.\n- The parser treated `\\ No newline at end of file` as invalid syntax, and the applier always forced a final newline.\n\nFixes:\n- Track cumulative hunk delta and apply it to later hunk indices.\n- Detect the source line ending and reuse it for all reconstructed and inserted lines.\n- Parse no-newline markers onto the preceding hunk line and update final newline state accordingly.\n\nVerification:\n- `tests/test_patchkit.py`: 3 passed.\n- Full pytest suite: 3 passed in 0.03s.",
+      "tool_calls": [],
+      "tool_results": [],
+      "usage": {
+        "prompt_tokens": 6862,
+        "completion_tokens": 172,
+        "total_tokens": 7034,
+        "cached_prompt_tokens": 5504,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 4733,
+      "llm_ms": 4733,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 23770,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    }
+  ],
+  "final_summary": "Fixed all three patchkit defects with a minimal source-only change.\n\nRoot causes:\n- Subsequent hunks used raw `old_start - 1` against an already-mutated buffer, causing multi-hunk offset drift.\n- Output reconstruction always used `\\n`, losing CRLF line endings.\n- The parser treated `\\ No newline at end of file` as invalid syntax, and the applier always forced a final newline.\n\nFixes:\n- Track cumulative hunk delta and apply it to later hunk indices.\n- Detect the source line ending and reuse it for all reconstructed and inserted lines.\n- Parse no-newline markers onto the preceding hunk line and update final newline state accordingly.\n\nVerification:\n- `tests/test_patchkit.py`: 3 passed.\n- Full pytest suite: 3 passed in 0.03s.",
+  "patch_diff": "diff --git a/patchkit/applier.py b/patchkit/applier.py\nindex 7cbb46a..6ecfdea 100644\n--- a/patchkit/applier.py\n+++ b/patchkit/applier.py\n@@ -55,23 +55,34 @@ def _verify_and_build_replacement(\n \n def apply_file_patch(original_text: str, file_patch: FilePatch) -> str:\n     \"\"\"Apply all hunks of `file_patch` to `original_text` and return patched text.\"\"\"\n+    line_ending = _detect_line_ending(original_text)\n     lines, had_trailing_nl = _split_source_lines(original_text)\n     working = list(lines)\n+    cumulative_delta = 0\n+    trailing_nl = had_trailing_nl\n \n     for hunk in file_patch.hunks:\n         if hunk.old_start == 0 and hunk.old_count == 0:\n             start_idx = 0\n         else:\n-            start_idx = hunk.old_start - 1\n+            start_idx = hunk.old_start - 1 + cumulative_delta\n \n         end_idx, replacement = _verify_and_build_replacement(working, hunk, start_idx)\n         working[start_idx:end_idx] = replacement\n+        cumulative_delta += len(replacement) - (end_idx - start_idx)\n+\n+        old_no_newline = any(ln.no_newline for ln in hunk.old_lines())\n+        new_no_newline = any(ln.no_newline for ln in hunk.new_lines())\n+        if new_no_newline:\n+            trailing_nl = False\n+        elif old_no_newline:\n+            trailing_nl = True\n \n     if not working:\n         return \"\"\n-    output = \"\\n\".join(working)\n-    if had_trailing_nl or working:\n-        output += \"\\n\"\n+    output = line_ending.join(working)\n+    if trailing_nl:\n+        output += line_ending\n     return output\n \n \ndiff --git a/patchkit/parser.py b/patchkit/parser.py\nindex 3dd913f..6358c02 100644\n--- a/patchkit/parser.py\n+++ b/patchkit/parser.py\n@@ -89,6 +89,9 @@ def parse_unified_diff(diff_text: str) -> list[FilePatch]:\n                         f\"Line {i + 1}: unexpected hunk line prefix {prefix!r} in {hl!r}\"\n                     )\n                 i += 1\n+                if i < n and lines[i] == \"\\\\ No newline at end of file\":\n+                    hunk_lines[-1].no_newline = True\n+                    i += 1\n \n             if seen_old != old_count or seen_new != new_count:\n                 raise PatchParseError(\n",
+  "modified_files": [
+    "patchkit/applier.py",
+    "patchkit/parser.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 24088,
+    "completion_tokens": 1357,
+    "total_tokens": 25445,
+    "cached_prompt_tokens": 15360,
+    "cache_creation_tokens": 0
+  },
+  "total_llm_ms": 33560,
+  "total_tool_exec_ms": 10091,
+  "total_approval_wait_ms": 0,
+  "compaction_count": 0,
+  "edit_failure_count": 0,
+  "edit_recovery_count": 0,
+  "workspace_type": "benchmark",
+  "source_repo_dir": null,
+  "session_id": null,
+  "parent_run_id": null,
+  "checkpoint_step": 4,
+  "config_fingerprint": "146b70473ff670360b5e",
+  "cache_break_events": [],
+  "selected_mode_reason": "",
+  "goal_judge_events": [],
+  "started_at": "2026-12-26T00:36:33.566691+00:00",
+  "finished_at": "2026-12-26T00:37:18.311941+00:00",
+  "stop_reason": "model_finished",
+  "error": null
+}

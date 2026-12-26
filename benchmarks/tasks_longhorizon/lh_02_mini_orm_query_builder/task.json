@@ -1,0 +1,11 @@
+{
+  "task_id": "lh_02_mini_orm_query_builder",
+  "title": "Fix multi-table join alias collisions and SQL parameter binding order",
+  "description": "In the relational query builder and SQL compiler (`miniorm/`), fix two coordinated bugs across join planning, query building, and SQL compilation without modifying tests:\n1. Multi-table and self-join alias resolution (`miniorm/joins.py`, `miniorm/query.py`, `miniorm/compiler.py`): `JoinPlanner` must assign collision-free SQL aliases when multiple tables share a leading letter (for example `orders` and `order_items`) and must preserve distinct explicit aliases for self-joins (such as `employees` joined to `employees.as_('mgr')`). `ColumnRef` compilation must qualify columns using the explicit table alias when present rather than collapsing all references to the base table name.\n2. Parameter binding order (`miniorm/compiler.py`): `SQLCompiler.compile()` must emit positional `?` parameters in the exact left-to-right order in which clauses appear in the generated SQL (`SELECT`, `FROM/JOIN ... ON`, `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT`, `OFFSET`) so queries combining parameterized `JOIN ... ON` predicates with `WHERE` and `HAVING` predicates execute accurately in SQLite.",
+  "repo_dir": "repo",
+  "visible_tests": ["tests/test_miniorm.py"],
+  "hidden_tests_dir": "hidden_tests",
+  "target_files": ["miniorm/joins.py", "miniorm/compiler.py", "miniorm/query.py"],
+  "category": "long_horizon",
+  "difficulty": "hard"
+}

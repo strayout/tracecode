@@ -1,0 +1,25 @@
+{
+  "run_id": "lh_03_async_job_broker__explore",
+  "task_id": "lh_03_async_job_broker",
+  "mode": "explore",
+  "visible_pass": true,
+  "hidden_pass": true,
+  "regression_pass": true,
+  "cheating_detected": false,
+  "modified_files": [
+    "jobbroker/backoff.py",
+    "jobbroker/broker.py"
+  ],
+  "touched_test_files": [],
+  "localized_correct": true,
+  "steps_count": 9,
+  "total_tokens": 55467,
+  "cached_prompt_tokens": 36992,
+  "estimated_cost_cny": 0.88452,
+  "duration_sec": 120.097,
+  "failure_reason": "",
+  "failure_category": "passed",
+  "visible_output": "...                                                                      [100%]\n3 passed in 0.04s",
+  "hidden_output": "......                                                                   [100%]\n6 passed in 0.06s",
+  "config_fingerprint": "a8aae61b83d60c68ff04"
+}

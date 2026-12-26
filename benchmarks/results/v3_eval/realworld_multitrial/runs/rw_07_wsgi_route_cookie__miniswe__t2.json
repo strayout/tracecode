@@ -1,0 +1,242 @@
+{
+  "run_id": "rw_07_wsgi_route_cookie__miniswe__t2",
+  "task_id": "rw_07_wsgi_route_cookie",
+  "prompt": "",
+  "mode": "miniswe",
+  "model": "gpt-6.3-astra",
+  "sandbox_backend": "docker_wsl",
+  "status": "completed",
+  "steps": [
+    {
+      "step_index": 1,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_81afc0709688054ee26b4006801c62c4",
+          "name": "bash",
+          "arguments": {
+            "command": "pwd && ls -la && sed -n '1,280p' tests/test_microhttp.py && printf '\\n--- source files ---\\n' && find . -maxdepth 3 -type f | sort"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_81afc0709688054ee26b4006801c62c4",
+          "name": "bash",
+          "ok": true,
+          "output": "[EXIT=0 | 1468ms]\n/workspace\ntotal 20\ndrwxr-xr-x 5 sandbox sandbox 4096 Dec 26 00:51 .\ndrwxr-xr-x 1 root    root    4096 Dec 26 00:52 ..\ndrwxr-xr-x 8 sandbox sandbox 4096 Dec 26 00:51 .git\ndrwxrwxrwx 2 sandbox sandbox 4096 Dec 25 16:49 microhttp\ndrwxrwxrwx 2 sandbox sandbox 4096 Dec 25 16:49 tests\nfrom microhttp import Cookie, CookieJar, Router, split_path\n\n\ndef test_static_route_beats_param_route():\n    router = Router()\n    router.add_route(\"/users/<id>\", lambda id: f\"user:{id}\")\n    router.add_route(\"/users/me\", lambda: \"me\")\n\n    m = router.match(\"/users/me\")\n    assert m.route.pattern == \"/users/me\"\n    assert m.params == {}\n\n    m2 = router.match(\"/users/42\")\n    assert m2.route.pattern == \"/users/<id>\"\n    assert m2.params == {\"id\": \"42\"}\n\n\ndef test_encoded_slash_stays_in_single_segment():\n    assert split_path(\"/files/a%2Fb.txt\") == [\"files\", \"a/b.txt\"]\n\n    router = Router()\n    router.add_route(\"/files/<name>\", lambda name: name)\n    match = router.match(\"/files/dir%2Freport.pdf\")\n    assert match.params == {\"name\": \"dir/report.pdf\"}\n\n\ndef test_cookie_path_and_secure_matching():\n    jar = CookieJar()\n    jar.add(Cookie(\"sid\", \"1\", domain=\"example.com\", path=\"/app\", secure=True, same_site=\"Strict\"))\n    assert jar.header_for_request(host=\"example.com\", path=\"/app/home\", scheme=\"https\") == \"sid=1\"\n    assert jar.header_for_request(host=\"example.com\", path=\"/apple\", scheme=\"https\") == \"\"\n    assert jar.header_for_request(host=\"example.com\", path=\"/app\", scheme=\"http\") == \"\"\n\n--- source files ---\n./.git/COMMIT_EDITMSG\n./.git/HEAD\n./.git/config\n./.git/description\n./.git/hooks/applypatch-msg.sample\n./.git/hooks/commit-msg.sample\n./.git/hooks/fsmonitor-watchman.sample\n./.git/hooks/post-update.sample\n./.git/hooks/pre-applypatch.sample\n./.git/hooks/pre-commit.sample\n./.git/hooks/pre-merge-commit.sample\n./.git/hooks/pre-push.sample\n./.git/hooks/pre-rebase.sample\n./.git/hooks/pre-receive.sample\n./.git/hooks/prepare-commit-msg.sample\n./.git/hooks/push-to-checkout.sample\n./.git/hooks/update.sample\n./.git/index\n./.git/info/exclude\n./.git/logs/HEAD\n./microhttp/__init__.py\n./microhttp/cookies.py\n./microhttp/errors.py\n./microhttp/router.py\n./microhttp/urlpath.py\n./microhttp/wsgi.py\n./tests/test_microhttp.py\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 1468,
+          "artifact_path": null,
+          "permission_source": "allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 423,
+        "completion_tokens": 620,
+        "total_tokens": 1043,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 36968,
+      "llm_ms": 35500,
+      "tool_exec_ms": 1468,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 1301,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 2,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_e38cb42ade2fa9ae9bc840dc7c3161a0",
+          "name": "bash",
+          "arguments": {
+            "command": "sed -n '1,320p' microhttp/router.py && printf '\\n--- urlpath.py ---\\n' && sed -n '1,260p' microhttp/urlpath.py && printf '\\n--- __init__.py ---\\n' && sed -n '1,240p' microhttp/__init__.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_e38cb42ade2fa9ae9bc840dc7c3161a0",
+          "name": "bash",
+          "ok": true,
+          "output": "[EXIT=0 | 1406ms]\n\"\"\"HTTP router supporting static, parameter, and wildcard routes.\"\"\"\n\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\nimport re\nfrom typing import Any, Callable, Iterable, Optional\n\nfrom .errors import BadRouteError, MethodNotAllowedError, NotFoundError\nfrom .urlpath import split_path\n\n_PARAM_RE = re.compile(r\"^<(?:(?P<conv>[A-Za-z_][A-Za-z0-9_]*):)?(?P<name>[A-Za-z_][A-Za-z0-9_]*)>$\")\n\n\n@dataclass(frozen=True)\nclass Segment:\n    \"\"\"Compiled pattern segment.\"\"\"\n\n    kind: str  # \"static\", \"typed\", \"param\", \"wildcard\"\n    value: str\n    converter: Optional[str] = None\n\n\n@dataclass(frozen=True)\nclass Route:\n    \"\"\"Registered HTTP route definition.\"\"\"\n\n    pattern: str\n    methods: frozenset[str]\n    handler: Callable[..., Any]\n    segments: tuple[Segment, ...]\n    order: int\n\n\n@dataclass(frozen=True)\nclass RouteMatch:\n    \"\"\"Successful route match result.\"\"\"\n\n    route: Route\n    params: dict[str, Any]\n\n\ndef _compile_pattern(pattern: str) -> tuple[Segment, ...]:\n    if not pattern.startswith(\"/\"):\n        raise BadRouteError(f\"Route pattern must start with '/': {pattern!r}\")\n    raw_parts = [p for p in pattern.strip(\"/\").split(\"/\") if p]\n    segments: list[Segment] = []\n    for idx, part in enumerate(raw_parts):\n        if part.startswith(\"<\") and part.endswith(\">\"):\n            match = _PARAM_RE.match(part)\n            if not match:\n                raise BadRouteError(f\"Invalid parameter segment: {part!r}\")\n            conv = match.group(\"conv\")\n            name = match.group(\"name\")\n            if conv == \"path\":\n                if idx != len(raw_parts) - 1:\n                    raise BadRouteError(\n                        f\"Wildcard <path:{name}> must be the final segment in {pattern!r}\"\n                    )\n                segments.append(Segment(\"wildcard\", name, \"path\"))\n            elif conv == \"int\":\n                segments.append(Segment(\"typed\", name, \"int\"))\n            elif conv is None:\n                segments.append(Segment(\"param\", name, None))\n            else:\n                raise BadRouteError(f\"Unknown converter {conv!r} in {pattern!r}\")\n        else:\n            segments.append(Segment(\"static\", part))\n    return tuple(segments)\n\n\ndef _match_segments(\n    segments: tuple[Segment, ...],\n    path_parts: list[str],\n) -> Optional[dict[str, Any]]:\n    params: dict[str, Any] = {}\n    p_idx = 0\n    for s_idx, seg in enumerate(segments):\n        if seg.kind == \"wildcard\":\n            if p_idx >= len(path_parts):\n                return None\n            params[seg.value] = \"/\".join(path_parts[p_idx:])\n            return params\n        if p_idx >= len(path_parts):\n            return None\n        candidate = path_parts[p_idx]\n        if seg.kind == \"static\":\n            if candidate != seg.value:\n                return None\n        elif seg.kind == \"typed\" and seg.converter == \"int\":\n            if not candidate.isdigit():\n                return None\n            params[seg.value] = int(candidate)\n        elif seg.kind == \"param\":\n            params[seg.value] = candidate\n        p_idx += 1\n    if p_idx != len(path_parts):\n        return None\n    return params\n\n\nclass Router:\n    \"\"\"Matches request paths and HTTP methods against registered routes.\"\"\"\n\n    def __init__(self) -> None:\n        self._routes: list[Route] = []\n\n    def add_route(\n        self,\n        pattern: str,\n        handler: Callable[..., Any],\n        methods: Iterable[str] = (\"GET\",),\n    ) -> Route:\n        segments = _compile_pattern(pattern)\n        method_set = frozenset(m.upper() for m in methods)\n        if not method_set:\n            raise BadRouteError(\"Route must allow at least one HTTP method\")\n        route = Route(\n            pattern=pattern,\n            methods=method_set,\n            handler=handler,\n            segments=segments,\n            order=len(self._routes),\n       \n\n... [truncated 59 chars] ...\n\n\n    def match(self, raw_path: str, method: str = \"GET\") -> RouteMatch:\n        parts = split_path(raw_path)\n        req_method = method.upper()\n        path_matched_methods: set[str] = set()\n\n        for route in self._routes:\n            params = _match_segments(route.segments, parts)\n            if params is None:\n                continue\n            path_matched_methods.update(route.methods)\n            if req_method in route.methods:\n                return RouteMatch(route=route, params=params)\n\n        if path_matched_methods:\n            raise MethodNotAllowedError(path_matched_methods)\n        raise NotFoundError(f\"No route matched {raw_path!r}\")\n\n--- urlpath.py ---\n\"\"\"URL path normalization and segment splitting helpers.\"\"\"\n\nfrom __future__ import annotations\n\nfrom urllib.parse import unquote\n\n\ndef normalize_path(path: str, strip_trailing_slash: bool = True) -> str:\n    \"\"\"Normalize a raw request path to start with a single leading slash.\"\"\"\n    if not path:\n        return \"/\"\n    if not path.startswith(\"/\"):\n        path = \"/\" + path\n    if strip_trailing_slash and len(path) > 1 and path.endswith(\"/\"):\n        path = path.rstrip(\"/\")\n        if not path:\n            return \"/\"\n    return path\n\n\ndef split_path(raw_path: str) -> list[str]:\n    \"\"\"Split a URL path into decoded non-empty segments.\"\"\"\n    decoded = unquote(raw_path)\n    normalized = normalize_path(decoded, strip_trailing_slash=True)\n    if normalized == \"/\":\n        return []\n    return [seg for seg in normalized.lstrip(\"/\").split(\"/\") if seg != \"\"]\n\n--- __init__.py ---\n\"\"\"microhttp: pure-stdlib HTTP router, cookie jar, and WSGI adapter.\"\"\"\n\nfrom .cookies import Cookie, CookieJar\nfrom .errors import BadRouteError, MethodNotAllowedError, NotFoundError\nfrom .router import Route, RouteMatch, Router\nfrom .urlpath import normalize_path, split_path\nfrom .wsgi import WSGIApp\n\n__all__ = [\n    \"BadRouteError\",\n    \"Cookie\",\n    \"CookieJar\",\n    \"MethodNotAllowedError\",\n    \"NotFoundError\",\n    \"Route\",\n    \"RouteMatch\",\n    \"Router\",\n    \"WSGIApp\",\n    \"normalize_path\",\n    \"split_path\",\n]\n",
+          "error": null,
+          "truncated": true,
+          "duration_ms": 1406,
+          "artifact_path": null,
+          "permission_source": "allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1133,
+        "completion_tokens": 78,
+        "total_tokens": 1211,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 6358,
+      "llm_ms": 4952,
+      "tool_exec_ms": 1406,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 3541,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 3,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_251796c5e724526ebc9afcafb73ec315",
+          "name": "bash",
+          "arguments": {
+            "command": "cat microhttp/router.py && printf '\\n--- git status ---\\n' && git status --short"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_251796c5e724526ebc9afcafb73ec315",
+          "name": "bash",
+          "ok": true,
+          "output": "[EXIT=0 | 1516ms]\n\"\"\"HTTP router supporting static, parameter, and wildcard routes.\"\"\"\n\nfrom __future__ import annotations\n\nfrom dataclasses import dataclass\nimport re\nfrom typing import Any, Callable, Iterable, Optional\n\nfrom .errors import BadRouteError, MethodNotAllowedError, NotFoundError\nfrom .urlpath import split_path\n\n_PARAM_RE = re.compile(r\"^<(?:(?P<conv>[A-Za-z_][A-Za-z0-9_]*):)?(?P<name>[A-Za-z_][A-Za-z0-9_]*)>$\")\n\n\n@dataclass(frozen=True)\nclass Segment:\n    \"\"\"Compiled pattern segment.\"\"\"\n\n    kind: str  # \"static\", \"typed\", \"param\", \"wildcard\"\n    value: str\n    converter: Optional[str] = None\n\n\n@dataclass(frozen=True)\nclass Route:\n    \"\"\"Registered HTTP route definition.\"\"\"\n\n    pattern: str\n    methods: frozenset[str]\n    handler: Callable[..., Any]\n    segments: tuple[Segment, ...]\n    order: int\n\n\n@dataclass(frozen=True)\nclass RouteMatch:\n    \"\"\"Successful route match result.\"\"\"\n\n    route: Route\n    params: dict[str, Any]\n\n\ndef _compile_pattern(pattern: str) -> tuple[Segment, ...]:\n    if not pattern.startswith(\"/\"):\n        raise BadRouteError(f\"Route pattern must start with '/': {pattern!r}\")\n    raw_parts = [p for p in pattern.strip(\"/\").split(\"/\") if p]\n    segments: list[Segment] = []\n    for idx, part in enumerate(raw_parts):\n        if part.startswith(\"<\") and part.endswith(\">\"):\n            match = _PARAM_RE.match(part)\n            if not match:\n                raise BadRouteError(f\"Invalid parameter segment: {part!r}\")\n            conv = match.group(\"conv\")\n            name = match.group(\"name\")\n            if conv == \"path\":\n                if idx != len(raw_parts) - 1:\n                    raise BadRouteError(\n                        f\"Wildcard <path:{name}> must be the final segment in {pattern!r}\"\n                    )\n                segments.append(Segment(\"wildcard\", name, \"path\"))\n            elif conv == \"int\":\n                segments.append(Segment(\"typed\", name, \"int\"))\n            elif conv is None:\n                segments.append(Segment(\"param\", name, None))\n            else:\n                raise BadRouteError(f\"Unknown converter {conv!r} in {pattern!r}\")\n        else:\n            segments.append(Segment(\"static\", part))\n    return tuple(segments)\n\n\ndef _match_segments(\n    segments: tuple[Segment, ...],\n    path_parts: list[str],\n) -> Optional[dict[str, Any]]:\n    params: dict[str, Any] = {}\n    p_idx = 0\n    for s_idx, seg in enumerate(segments):\n        if seg.kind == \"wildcard\":\n            if p_idx >= len(path_parts):\n                return None\n            params[seg.value] = \"/\".join(path_parts[p_idx:])\n            return params\n        if p_idx >= len(path_parts):\n            return None\n        candidate = path_parts[p_idx]\n        if seg.kind == \"static\":\n            if candidate != seg.value:\n                return None\n        elif seg.kind == \"typed\" and seg.converter == \"int\":\n            if not candidate.isdigit():\n                return None\n            params[seg.value] = int(candidate)\n        elif seg.kind == \"param\":\n            params[seg.value] = candidate\n        p_idx += 1\n    if p_idx != len(path_parts):\n        return None\n    return params\n\n\nclass Router:\n    \"\"\"Matches request paths and HTTP methods against registered routes.\"\"\"\n\n    def __init__(self) -> None:\n        self._routes: list[Route] = []\n\n    def add_route(\n        self,\n        pattern: str,\n        handler: Callable[..., Any],\n        methods: Iterable[str] = (\"GET\",),\n    ) -> Route:\n        segments = _compile_pattern(pattern)\n        method_set = frozenset(m.upper() for m in methods)\n        if not method_set:\n            raise BadRouteError(\"Route must allow at least one HTTP method\")\n        route = Route(\n            pattern=pattern,\n            methods=method_set,\n            handler=handler,\n            segments=segments,\n            order=len(self._routes),\n        )\n        self._routes.append(route)\n        return route\n\n    def match(self, raw_path: str, method: str = \"GET\") -> RouteMatch:\n        parts = split_path(raw_path)\n        req_method = method.upper()\n        path_matched_methods: set[str] = set()\n\n        for route in self._routes:\n            params = _match_segments(route.segments, parts)\n            if params is None:\n                continue\n            path_matched_methods.update(route.methods)\n            if req_method in route.methods:\n                return RouteMatch(route=route, params=params)\n\n        if path_matched_methods:\n            raise MethodNotAllowedError(path_matched_methods)\n        raise NotFoundError(f\"No route matched {raw_path!r}\")\n\n--- git status ---\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 1516,
+          "artifact_path": null,
+          "permission_source": "allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 2595,
+        "completion_tokens": 55,
+        "total_tokens": 2650,
+        "cached_prompt_tokens": 0,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 7422,
+      "llm_ms": 5906,
+      "tool_exec_ms": 1516,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 9539,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 4,
+      "thought": "",
+      "tool_calls": [
+        {
+          "id": "call_d33d91cc72151623aa5f51af3e56d322",
+          "name": "bash",
+          "arguments": {
+            "command": "python - <<'PY'\nfrom pathlib import Path\n\np = Path('microhttp/router.py')\ns = p.read_text()\ns = s.replace(\n    '_PARAM_RE = re.compile(r\"^<(?:(?P<conv>[A-Za-z_][A-Za-z0-9_]*):)?(?P<name>[A-Za-z_][A-Za-z0-9_]*)>$\")\\n',\n    '_PARAM_RE = re.compile(r\"^<(?:(?P<conv>[A-Za-z_][A-Za-z0-9_]*):)?(?P<name>[A-Za-z_][A-Za-z0-9_]*)>$\")\\n\\n_SPECIFICITY = {\"static\": 3, \"typed\": 2, \"param\": 1, \"wildcard\": 0}\\n'\n)\ns = s.replace(\n'''    def match(self, raw_path: str, method: str = \"GET\") -> RouteMatch:\\n        parts = split_path(raw_path)\\n        req_method = method.upper()\\n        path_matched_methods: set[str] = set()\\n\\n        for route in self._routes:\\n            params = _match_segments(route.segments, parts)\\n            if params is None:\\n                continue\\n            path_matched_methods.update(route.methods)\\n            if req_method in route.methods:\\n                return RouteMatch(route=route, params=params)\\n\\n        if path_matched_methods:\\n            raise MethodNotAllowedError(path_matched_methods)\\n        raise NotFoundError(f\"No route matched {raw_path!r}\")\\n''',\n'''    def match(self, raw_path: str, method: str = \"GET\") -> RouteMatch:\\n        parts = split_path(raw_path)\\n        req_method = method.upper()\\n        path_matched_methods: set[str] = set()\\n        candidates: list[tuple[tuple[int, ...], int, Route, dict[str, Any]]] = []\\n\\n        for route in self._routes:\\n            params = _match_segments(route.segments, parts)\\n            if params is None:\\n                continue\\n            path_matched_methods.update(route.methods)\\n            if req_method in route.methods:\\n                specificity = tuple(_SPECIFICITY[seg.kind] for seg in route.segments)\\n                candidates.append((specificity, -route.order, route, params))\\n\\n        if candidates:\\n            _, _, route, params = max(candidates, key=lambda item: (item[0], item[1]))\\n            return RouteMatch(route=route, params=params)\\n        if path_matched_methods:\\n            raise MethodNotAllowedError(path_matched_methods)\\n        raise NotFoundError(f\"No route matched {raw_path!r}\")\\n'''\n)\np.write_text(s)\n\np = Path('microhttp/urlpath.py')\ns = p.read_text()\ns = s.replace(\n'''def split_path(raw_path: str) -> list[str]:\\n    \"\"\"Split a URL path into decoded non-empty segments.\"\"\"\\n    decoded = unquote(raw_path)\\n    normalized = normalize_path(decoded, strip_trailing_slash=True)\\n    if normalized == \"/\":\\n        return []\\n    return [seg for seg in normalized.lstrip(\"/\").split(\"/\") if seg != \"\"]\\n''',\n'''def split_path(raw_path: str) -> list[str]:\\n    \"\"\"Split a URL path into decoded non-empty segments.\"\"\"\\n    normalized = normalize_path(raw_path, strip_trailing_slash=True)\\n    if normalized == \"/\":\\n        return []\\n    return [unquote(seg) for seg in normalized.lstrip(\"/\").split(\"/\") if seg != \"\"]\\n'''\n)\np.write_text(s)\nPY\npython -m pytest -q\npython - <<'PY'\nfrom microhttp import Router, split_path\n\nassert split_path('/files/a%2fb.txt') == ['files', 'a/b.txt']\n\nr = Router()\nr.add_route('/x/<path:rest>', lambda rest: rest)\nr.add_route('/x/<value>', lambda value: value)\nr.add_route('/x/<int:value>', lambda value: value)\nr.add_route('/x/42', lambda: None)\nassert r.match('/x/42').route.pattern == '/x/42'\nassert r.match('/x/7').route.pattern == '/x/<int:value>'\nassert r.match('/x/name').route.pattern == '/x/<value>'\nassert r.match('/x/a/b').route.pattern == '/x/<path:rest>'\nprint('additional specificity checks passed')\nPY\ngit diff --check && git diff -- microhttp/router.py microhttp/urlpath.py"
+          }
+        }
+      ],
+      "tool_results": [
+        {
+          "tool_call_id": "call_d33d91cc72151623aa5f51af3e56d322",
+          "name": "bash",
+          "ok": true,
+          "output": "[EXIT=0 | 3828ms]\n...                                                                      [100%]\n3 passed in 0.03s\nadditional specificity checks passed\ndiff --git a/microhttp/router.py b/microhttp/router.py\nindex e1907ed..9e887d0 100644\n--- a/microhttp/router.py\n+++ b/microhttp/router.py\n@@ -11,6 +11,8 @@ from .urlpath import split_path\n \n _PARAM_RE = re.compile(r\"^<(?:(?P<conv>[A-Za-z_][A-Za-z0-9_]*):)?(?P<name>[A-Za-z_][A-Za-z0-9_]*)>$\")\n \n+_SPECIFICITY = {\"static\": 3, \"typed\": 2, \"param\": 1, \"wildcard\": 0}\n+\n \n @dataclass(frozen=True)\n class Segment:\n@@ -129,6 +131,7 @@ class Router:\n         parts = split_path(raw_path)\n         req_method = method.upper()\n         path_matched_methods: set[str] = set()\n+        candidates: list[tuple[tuple[int, ...], int, Route, dict[str, Any]]] = []\n \n         for route in self._routes:\n             params = _match_segments(route.segments, parts)\n@@ -136,8 +139,12 @@ class Router:\n                 continue\n             path_matched_methods.update(route.methods)\n             if req_method in route.methods:\n-                return RouteMatch(route=route, params=params)\n+                specificity = tuple(_SPECIFICITY[seg.kind] for seg in route.segments)\n+                candidates.append((specificity, -route.order, route, params))\n \n+        if candidates:\n+            _, _, route, params = max(candidates, key=lambda item: (item[0], item[1]))\n+            return RouteMatch(route=route, params=params)\n         if path_matched_methods:\n             raise MethodNotAllowedError(path_matched_methods)\n         raise NotFoundError(f\"No route matched {raw_path!r}\")\ndiff --git a/microhttp/urlpath.py b/microhttp/urlpath.py\nindex 0c6e89b..6921787 100644\n--- a/microhttp/urlpath.py\n+++ b/microhttp/urlpath.py\n@@ -20,8 +20,7 @@ def normalize_path(path: str, strip_trailing_slash: bool = True) -> str:\n \n def split_path(raw_path: str) -> list[str]:\n     \"\"\"Split a URL path into decoded non-empty segments.\"\"\"\n-    decoded = unquote(raw_path)\n-    normalized = normalize_path(decoded, strip_trailing_slash=True)\n+    normalized = normalize_path(raw_path, strip_trailing_slash=True)\n     if normalized == \"/\":\n         return []\n-    return [seg for seg in normalized.lstrip(\"/\").split(\"/\") if seg != \"\"]\n+    return [unquote(seg) for seg in normalized.lstrip(\"/\").split(\"/\") if seg != \"\"]\n",
+          "error": null,
+          "truncated": false,
+          "duration_ms": 3828,
+          "artifact_path": null,
+          "permission_source": "allow",
+          "permission_wait_ms": 0
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 3672,
+        "completion_tokens": 1119,
+        "total_tokens": 4791,
+        "cached_prompt_tokens": 2176,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 14233,
+      "llm_ms": 10405,
+      "tool_exec_ms": 3828,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 14158,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    },
+    {
+      "step_index": 5,
+      "thought": "Fixed both router defects with minimal source changes:\n\n- Route matching now ranks specificity as static > typed parameter > untyped parameter > wildcard, with registration order only breaking ties.\n- `split_path` now splits the raw path before percent-decoding each segment, so `%2F`/`%2f` remains inside a single decoded parameter value.\n\nVerification:\n- `python -m pytest -q` → `3 passed`\n- Added manual checks for all specificity levels and lowercase `%2f`\n- `git diff --check` passed",
+      "tool_calls": [],
+      "tool_results": [],
+      "usage": {
+        "prompt_tokens": 5379,
+        "completion_tokens": 112,
+        "total_tokens": 5491,
+        "cached_prompt_tokens": 3456,
+        "cache_creation_tokens": 0
+      },
+      "elapsed_ms": 4453,
+      "llm_ms": 4453,
+      "tool_exec_ms": 0,
+      "approval_wait_ms": 0,
+      "parallel_batches": 0,
+      "parallel_saved_ms": 0,
+      "context_chars": 16501,
+      "guardrail_event": null,
+      "compactions": [],
+      "permission_decisions": []
+    }
+  ],
+  "final_summary": "Fixed both router defects with minimal source changes:\n\n- Route matching now ranks specificity as static > typed parameter > untyped parameter > wildcard, with registration order only breaking ties.\n- `split_path` now splits the raw path before percent-decoding each segment, so `%2F`/`%2f` remains inside a single decoded parameter value.\n\nVerification:\n- `python -m pytest -q` → `3 passed`\n- Added manual checks for all specificity levels and lowercase `%2f`\n- `git diff --check` passed",
+  "patch_diff": "diff --git a/microhttp/router.py b/microhttp/router.py\nindex e1907ed..9e887d0 100644\n--- a/microhttp/router.py\n+++ b/microhttp/router.py\n@@ -11,6 +11,8 @@ from .urlpath import split_path\n \n _PARAM_RE = re.compile(r\"^<(?:(?P<conv>[A-Za-z_][A-Za-z0-9_]*):)?(?P<name>[A-Za-z_][A-Za-z0-9_]*)>$\")\n \n+_SPECIFICITY = {\"static\": 3, \"typed\": 2, \"param\": 1, \"wildcard\": 0}\n+\n \n @dataclass(frozen=True)\n class Segment:\n@@ -129,6 +131,7 @@ class Router:\n         parts = split_path(raw_path)\n         req_method = method.upper()\n         path_matched_methods: set[str] = set()\n+        candidates: list[tuple[tuple[int, ...], int, Route, dict[str, Any]]] = []\n \n         for route in self._routes:\n             params = _match_segments(route.segments, parts)\n@@ -136,8 +139,12 @@ class Router:\n                 continue\n             path_matched_methods.update(route.methods)\n             if req_method in route.methods:\n-                return RouteMatch(route=route, params=params)\n+                specificity = tuple(_SPECIFICITY[seg.kind] for seg in route.segments)\n+                candidates.append((specificity, -route.order, route, params))\n \n+        if candidates:\n+            _, _, route, params = max(candidates, key=lambda item: (item[0], item[1]))\n+            return RouteMatch(route=route, params=params)\n         if path_matched_methods:\n             raise MethodNotAllowedError(path_matched_methods)\n         raise NotFoundError(f\"No route matched {raw_path!r}\")\ndiff --git a/microhttp/urlpath.py b/microhttp/urlpath.py\nindex 0c6e89b..6921787 100644\n--- a/microhttp/urlpath.py\n+++ b/microhttp/urlpath.py\n@@ -20,8 +20,7 @@ def normalize_path(path: str, strip_trailing_slash: bool = True) -> str:\n \n def split_path(raw_path: str) -> list[str]:\n     \"\"\"Split a URL path into decoded non-empty segments.\"\"\"\n-    decoded = unquote(raw_path)\n-    normalized = normalize_path(decoded, strip_trailing_slash=True)\n+    normalized = normalize_path(raw_path, strip_trailing_slash=True)\n     if normalized == \"/\":\n         return []\n-    return [seg for seg in normalized.lstrip(\"/\").split(\"/\") if seg != \"\"]\n+    return [unquote(seg) for seg in normalized.lstrip(\"/\").split(\"/\") if seg != \"\"]\n",
+  "modified_files": [
+    "microhttp/router.py",
+    "microhttp/urlpath.py"
+  ],
+  "total_usage": {
+    "prompt_tokens": 13202,
+    "completion_tokens": 1984,
+    "total_tokens": 15186,
+    "cached_prompt_tokens": 5632,
+    "cache_creation_tokens": 0
+  },
+  "total_llm_ms": 61216,
+  "total_tool_exec_ms": 8218,
+  "total_approval_wait_ms": 0,
+  "compaction_count": 0,
+  "edit_failure_count": 0,
+  "edit_recovery_count": 0,
+  "workspace_type": "benchmark",
+  "source_repo_dir": null,
+  "session_id": null,
+  "parent_run_id": null,
+  "checkpoint_step": 0,
+  "config_fingerprint": "b21a63e8fcf69d1c62d2",
+  "cache_break_events": [],
+  "selected_mode_reason": "",
+  "goal_judge_events": [],
+  "started_at": "2026-12-26T00:51:58.531807+00:00",
+  "finished_at": "2026-12-26T00:53:08.818930+00:00",
+  "stop_reason": "model_finished",
+  "error": null
+}
