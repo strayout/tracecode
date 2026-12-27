@@ -1,0 +1,119 @@
+{
+  "repository": "https://github.com/python-validators/validators",
+  "pull_request": "https://github.com/python-validators/validators/pull/464",
+  "license": "MIT",
+  "base": {
+    "commit": "d23d964f83a2161c3d3a0cf26d189c19a59c63f0",
+    "sha256": {
+      "LICENSE.txt": "43f5c5d4ed194818baae8b6e2d2d09e9630752392efaa4b3f8da673d9a1a844a",
+      "src/validators/__init__.py": "afe86d69125abafcd19643e57fcc4b35823d78344d25431294143807801bbb2f",
+      "src/validators/_extremes.py": "17ea83b4c495dfe1e2b02c1560db0b8f0052856803d07ddcdcf74a5baff65be9",
+      "src/validators/_tld.txt": "3695e5b170dd0889c2a26bdbd421390e89e1b183094cf2c4776361e51918b8e3",
+      "src/validators/between.py": "7ad5f64992e334f0b64319bdffd36ad2c492bb82750da1b31555c7dd6c97b3a1",
+      "src/validators/card.py": "91f30b2d8e2eb58f9aef4140a2fa54ec31d02a3837f1ab939e63cd2b4bff550a",
+      "src/validators/country.py": "4ec18cef5df9ac86a0795710f96de4f5a53042563b44fbb208a04f3037200191",
+      "src/validators/cron.py": "ed0ae6fd85ae48d47a8d01a040b58d618abfa5991ca7b15596b0bf043af6eb0d",
+      "src/validators/crypto_addresses/__init__.py": "afcb55e3d0d83b170da50986326969b793890ef8f7c27b8c5f081ab4ad136129",
+      "src/validators/crypto_addresses/bsc_address.py": "94ad8387a0eacee6c34fa3d5f26900f1a8d7913013d3af14ccdad8da176101e5",
+      "src/validators/crypto_addresses/btc_address.py": "0f7f561f484ad5e60dce4bf2315679fe0e57a249197d7943d190ce4099b3fba3",
+      "src/validators/crypto_addresses/eth_address.py": "1b7e97650ab5139c32b8883402edc76d232ee1833ec2a808d4b135aeafdc56f0",
+      "src/validators/crypto_addresses/trx_address.py": "65da702e5ad216057e2be957d4a81c18a37dcbc49ae02a4b4fd3ec21346d5f46",
+      "src/validators/domain.py": "4486d4bf4f9afba9be85225e24066b5ff6e1a51420fe2bf0a1361dbb8c8fbbda",
+      "src/validators/email.py": "a949c8aa461fe3e1620f877901e549fc0baca634d5362bf54afe5b54ea89d4b0",
+      "src/validators/encoding.py": "58ff3cb6c0e5eea930da32e1f19045bb0244307d8ed2f88df18431d78f1fb1e2",
+      "src/validators/finance.py": "2ce95660060fbeddd4d13740cd00ff542dde053cc8dc173c8e945e2f2ba5ac99",
+      "src/validators/hashes.py": "22a8c90fa77e19a3af16c0b79fbddc9f1fbdbe4e52d04d050ba90060af094f5a",
+      "src/validators/hostname.py": "6a74b0dcd20b49a73fb0cb8cd8f6a5aeee00400b292b546a4bcf05e046894cd6",
+      "src/validators/i18n/__init__.py": "a91a8c92e39ebdf4d42df3d5515b00a591e73f02e1be7d00cbe7172b75e49ba0",
+      "src/validators/i18n/es.py": "e5fa18079f620299d44c96a381bc2f127717fcea4a6aad5c06f2b091272928e3",
+      "src/validators/i18n/fi.py": "bde6b0b7dd76ceff78603ee41c5304f0a8a8f189756762cb85fd912407cc23c0",
+      "src/validators/i18n/fr.py": "cc75263e36ed731e2dbda6d98a6dcf6c2b3b9aa8609211f590f1a5d8d50ccef0",
+      "src/validators/i18n/ind.py": "0f8ffadf1c7c822c2fc3eb099ee927495768e816189b49d4aca8bec4bbae68c3",
+      "src/validators/i18n/ru.py": "c61c7de8357aef45c6ff8c47a91952072470c5edac995c6b3492a86c256598d2",
+      "src/validators/iban.py": "bb6b3ecb91ed679f292c4a9a7475e1eff60cee7216784ce7a5d14475e73b1551",
+      "src/validators/ip_address.py": "7d0727c0c013147f6eb55d638b36996c75fd504b8a2c0dbb0368182ff0cb0f55",
+      "src/validators/length.py": "67b45c47d39bc04c97f0152436b2a17404b540f46e862d38a1eb33a7902a6c77",
+      "src/validators/mac_address.py": "53bca6c1d8b2d7755aa6ebb054113485c005cf147be87d49ba5c71c4fee93a65",
+      "src/validators/slug.py": "9374681739b886f4f32b89663608908073ce612ad77a44940fa13f7a14519445",
+      "src/validators/uri.py": "b83d4f684f025ba16dc0091dc231b619d023a2ee321a6775477910001b11ce56",
+      "src/validators/url.py": "fd9b36619991e6f3d940f8b46d50e4467536bb4b1efe7264e883cc69a67608d8",
+      "src/validators/utils.py": "f1840ca47947542471a543f887c091725f5b115396307ae2da109419b036484f",
+      "src/validators/uuid.py": "bf1b398387616dfc7108a7554d15f96b9a089e6953cb147dbd288c9f75b8d1a6",
+      "tests/test_iban.py": "5b3a85c89d8d17182915635f0e99a0ad657208150fcfd60a2871c91e2045a169"
+    }
+  },
+  "fix": {
+    "commit": "db19ffe77ae4e83ead37b64bd9ccbac9b5b17a2e",
+    "sha256": {
+      "src/validators/finance.py": "6fc303c0c35b463bcae7939bf28b78754bd7413760ec7571343599601174e4f9",
+      "tests/test_finance.py": "632abc7e2c2c22f00a4aa2023d3987e3c26328716f6733ce4f064fcd92276d4b"
+    }
+  },
+  "staging_map": {
+    "LICENSE.txt": "LICENSE.txt",
+    "src/validators/__init__.py": "validators/__init__.py",
+    "src/validators/_extremes.py": "validators/_extremes.py",
+    "src/validators/_tld.txt": "validators/_tld.txt",
+    "src/validators/between.py": "validators/between.py",
+    "src/validators/card.py": "validators/card.py",
+    "src/validators/country.py": "validators/country.py",
+    "src/validators/cron.py": "validators/cron.py",
+    "src/validators/crypto_addresses/__init__.py": "validators/crypto_addresses/__init__.py",
+    "src/validators/crypto_addresses/bsc_address.py": "validators/crypto_addresses/bsc_address.py",
+    "src/validators/crypto_addresses/btc_address.py": "validators/crypto_addresses/btc_address.py",
+    "src/validators/crypto_addresses/eth_address.py": "validators/crypto_addresses/eth_address.py",
+    "src/validators/crypto_addresses/trx_address.py": "validators/crypto_addresses/trx_address.py",
+    "src/validators/domain.py": "validators/domain.py",
+    "src/validators/email.py": "validators/email.py",
+    "src/validators/encoding.py": "validators/encoding.py",
+    "src/validators/finance.py": "validators/finance.py",
+    "src/validators/hashes.py": "validators/hashes.py",
+    "src/validators/hostname.py": "validators/hostname.py",
+    "src/validators/i18n/__init__.py": "validators/i18n/__init__.py",
+    "src/validators/i18n/es.py": "validators/i18n/es.py",
+    "src/validators/i18n/fi.py": "validators/i18n/fi.py",
+    "src/validators/i18n/fr.py": "validators/i18n/fr.py",
+    "src/validators/i18n/ind.py": "validators/i18n/ind.py",
+    "src/validators/i18n/ru.py": "validators/i18n/ru.py",
+    "src/validators/iban.py": "validators/iban.py",
+    "src/validators/ip_address.py": "validators/ip_address.py",
+    "src/validators/length.py": "validators/length.py",
+    "src/validators/mac_address.py": "validators/mac_address.py",
+    "src/validators/slug.py": "validators/slug.py",
+    "src/validators/uri.py": "validators/uri.py",
+    "src/validators/url.py": "validators/url.py",
+    "src/validators/utils.py": "validators/utils.py",
+    "src/validators/uuid.py": "validators/uuid.py",
+    "tests/test_iban.py": "tests/test_iban.py"
+  },
+  "extra_files": {
+    "tests/test_finance_smoke.py": "from validators import ValidationError, cusip, isin, sedol\n\n\ndef test_isin():\n    assert isin('US0378331005')\n    assert isinstance(isin('XCVF'), ValidationError)\n\n\ndef test_other_identifiers():\n    assert cusip('912796X38')\n    assert sedol('0263494')\n"
+  },
+  "hidden_tests": {
+    "source": "tests/test_finance.py",
+    "fix_lines_inclusive": [
+      [
+        4,
+        7
+      ],
+      [
+        27,
+        48
+      ]
+    ]
+  },
+  "setup": "Flatten src. The original finance test includes a wrong ISIN classified as valid that the PR replaces. Visible checks use upstream IBAN tests and a small compatibility smoke test. Hidden checks use the complete ISIN section of the PR.",
+  "task": {
+    "task_id": "validators_464",
+    "title": "Validate check digits in international securities identifiers",
+    "description": "The public isin validator accepts identifiers whose final digit is incorrect. Validate the ISIN checksum according to ISO 6166, including securities with letters in their national identifier. Reject malformed values using the existing ValidationError convention and retain correct handling of valid identifiers, CUSIP and SEDOL. Keep the public API and tests unchanged.",
+    "target_files": [
+      "validators/finance.py"
+    ],
+    "visible_tests": [
+      "tests"
+    ],
+    "category": "bugfix",
+    "difficulty": "medium"
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "repository": "https://github.com/jmespath/jmespath.py",
+  "pull_request": "https://github.com/jmespath/jmespath.py/pull/126",
+  "license": "MIT",
+  "base": {
+    "commit": "de035093b7e52c6a6ea4411f41d2aec10d499dcb",
+    "sha256": {
+      "LICENSE.txt": "66b313cce80ed0623fc7db3f24863a0c80fd83eb341a46b57864158ae74faa56",
+      "jmespath/__init__.py": "77929584993af4d72d1dcf5236ffe9416d3df66d29ee651e72f8a519cf3000f2",
+      "jmespath/ast.py": "4a21d133599d40f46dd76476aa442efc4cdb77e8219391cbcb51e5d631c0caff",
+      "jmespath/compat.py": "43f6be744386aca6bd3229ab85fa6eab9afef69a32073f590ef6f34a93c4d13c",
+      "jmespath/exceptions.py": "e47468b7806fdd209376f87994041d401b2a49d68a8ee4cf4b21a6934f334af0",
+      "jmespath/functions.py": "06f8dd841d44fd94124b3f0147fca57453f21667ae054130e3472aa5d5849dde",
+      "jmespath/lexer.py": "00358d1a44efd2537df633f309f0ac9af29a19a70698124957484c3004738d92",
+      "jmespath/parser.py": "5ad7bb0796cd0176254ae9b67d6ddf2b17c2c581a099e9d95c9217ae96a20474",
+      "jmespath/visitor.py": "eff5c061b6c63eb1abfc8e4841191d5f473dd91861af29537187f91f32395158",
+      "tests/__init__.py": "8eb29134076521362458c30ed8fb22bb4a095fa0abbb4b4df9f9db79d1178df1",
+      "tests/test_functions.py": "c601c18b3e53c15c923884ad3999c3289a29c1ac5aeaa2ac4f05ac951350344b",
+      "tests/test_lexer.py": "e1b060b9c5b716f86f11190b58a4de8367ee33defccb755b5a263ffdc1086a2f",
+      "tests/test_search.py": "d6e60b5e8acb385ac105b4a2507adbe37aab054723afeb91cb5ebbe037951465"
+    }
+  },
+  "fix": {
+    "commit": "51dc960b61f38118bffab6471c912279f0e4ecfe",
+    "sha256": {
+      "jmespath/visitor.py": "f90ecb21990126944e5fb1afe013eaf2267f7eb2965486bfc0cd18f94a0fbc21",
+      "tests/test_search.py": "92b5f235ac14ed59bc2fb327e7a16f2f8440a08db69b6609562fbf376f7467a1"
+    }
+  },
+  "staging_map": {
+    "LICENSE.txt": "LICENSE.txt",
+    "jmespath/__init__.py": "jmespath/__init__.py",
+    "jmespath/ast.py": "jmespath/ast.py",
+    "jmespath/compat.py": "jmespath/compat.py",
+    "jmespath/exceptions.py": "jmespath/exceptions.py",
+    "jmespath/functions.py": "jmespath/functions.py",
+    "jmespath/lexer.py": "jmespath/lexer.py",
+    "jmespath/parser.py": "jmespath/parser.py",
+    "jmespath/visitor.py": "jmespath/visitor.py",
+    "tests/__init__.py": "tests/__init__.py",
+    "tests/test_functions.py": "tests/test_functions.py",
+    "tests/test_lexer.py": "tests/test_lexer.py",
+    "tests/test_search.py": "tests/test_search.py"
+  },
+  "hidden_tests": {
+    "source": "tests/test_search.py",
+    "fix_lines_inclusive": [
+      [
+        1,
+        6
+      ],
+      [
+        41,
+        45
+      ]
+    ],
+    "expected_sha256": "e8cc84dfbf22c59bb61a853ac5758bf431953c8ef3fae16c6e9d67c554af277f"
+  },
+  "task": {
+    "task_id": "jmespath_126",
+    "title": "Restore string ordering in search expressions",
+    "description": "Ordering two string fields in jmespath.search currently returns null. Restore the Python implementation's lexicographic ordering behavior for pairs of strings, including years stored as text. Preserve comparisons between numbers, the special treatment of booleans, and equality semantics. Do not modify tests or coerce strings to numbers.",
+    "target_files": [
+      "jmespath/visitor.py"
+    ],
+    "visible_tests": [
+      "tests"
+    ],
+    "category": "bugfix",
+    "difficulty": "medium"
+  }
+}

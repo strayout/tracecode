@@ -1,0 +1,87 @@
+{
+  "repository": "https://github.com/pallets/click",
+  "pull_request": "https://github.com/pallets/click/pull/3434",
+  "license": "BSD-3-Clause",
+  "base": {
+    "commit": "63274a79d08fdc5c19220696144489f7144a8547",
+    "sha256": {
+      "LICENSE.txt": "9a8ad106a394e853bfe21f42f4e72d592819a22805d991b5f3275029292b658d",
+      "src/click/__init__.py": "1487767d7092241df27960fe7b6b8e37e9818456b661cf4cbd71a61eef0e5c6d",
+      "src/click/_compat.py": "80f36d5d0f6af86e908a5d9bf8c0b90ac1ec186710e2ee98496cbdfed966ba17",
+      "src/click/_termui_impl.py": "622a3cb702a52b57f5d874158ff77870b706385fc4f80d9c0cae07fd78c1cf58",
+      "src/click/_textwrap.py": "ed9d0ded59a7fbae933524d4c29e8e5c96dc5174666044fd87d736b9c0fca104",
+      "src/click/_utils.py": "782642b7026db180f941892435627c318ffc001223cbc31cce030cc95637dab4",
+      "src/click/_winconsole.py": "292c5f35b3256116ba18e26e08b82c8363dbddd56480934fa8b24f69ef8f6b5d",
+      "src/click/core.py": "b1e15bbdc3d71ed355b7655e074d72e51173c4a0d845e416acbdbd3136fba5a5",
+      "src/click/decorators.py": "c6047cbd90029615959338ad3f6da4ea311315184aada961f35cef03af42b1dd",
+      "src/click/exceptions.py": "4cdf64601ccbda51bbbffab3d4bb7490aa93dffdc299b1010d37b47b184eeee2",
+      "src/click/formatting.py": "03582ed53e4aceb9e78332eaf112060ba9c305e55cc6074eb71bdce4fd499cfb",
+      "src/click/globals.py": "80cf8d87a0383341c1fd2824685e4ce2770618c0c773f7e51d7bbdfe88781845",
+      "src/click/parser.py": "a09f9f53fde6bf1ba022e36d1da0804d9e7a9601261d18208c9892a84818ae30",
+      "src/click/shell_completion.py": "f40efb5f1e273958730c83dfaaa1d57fdc83e480bb09cb6ff3814a0d6563722a",
+      "src/click/termui.py": "fcf8a78a29ca9870f1563231c316aed86808b3d52ca26b0d97ba80d059e591e2",
+      "src/click/testing.py": "d24fefe41cbfe593b631c8c14fb953a90e7b5bc409b96d3fe52c7b77664b29e7",
+      "src/click/types.py": "09aa5ff9118dd468bb96fe862bdb36bae13fbc90764b4ce6b5500857048f04cf",
+      "src/click/utils.py": "65ec9266d2d5090620e30e1676596b81afd424c1ea6ceff6272c53004ddb5756",
+      "tests/conftest.py": "192be82444d6048fd222e2d73cd5c3bec768d65c6e10c0ffc230f307f363590b",
+      "tests/test_formatting.py": "b87b861620305260bb58c6f12bf06b9446ffdebe985c8295129a9049d414ba70"
+    }
+  },
+  "fix": {
+    "commit": "3bb230dcd5d751f8605b46e9df5a541639d5fd4e",
+    "sha256": {
+      "src/click/formatting.py": "a3ea68c2eec90e5be2480c58f55f3076774392eb625c68e7bf888fcde3d29fb5",
+      "tests/test_formatting.py": "8c77e1c8d772b461ce24e63b228880eb261e9b425c2bf5f54c22b169f29ecd37"
+    }
+  },
+  "staging_map": {
+    "LICENSE.txt": "LICENSE.txt",
+    "src/click/__init__.py": "click/__init__.py",
+    "src/click/_compat.py": "click/_compat.py",
+    "src/click/_termui_impl.py": "click/_termui_impl.py",
+    "src/click/_textwrap.py": "click/_textwrap.py",
+    "src/click/_utils.py": "click/_utils.py",
+    "src/click/_winconsole.py": "click/_winconsole.py",
+    "src/click/core.py": "click/core.py",
+    "src/click/decorators.py": "click/decorators.py",
+    "src/click/exceptions.py": "click/exceptions.py",
+    "src/click/formatting.py": "click/formatting.py",
+    "src/click/globals.py": "click/globals.py",
+    "src/click/parser.py": "click/parser.py",
+    "src/click/shell_completion.py": "click/shell_completion.py",
+    "src/click/termui.py": "click/termui.py",
+    "src/click/testing.py": "click/testing.py",
+    "src/click/types.py": "click/types.py",
+    "src/click/utils.py": "click/utils.py",
+    "tests/conftest.py": "tests/conftest.py",
+    "tests/test_formatting.py": "tests/test_formatting.py"
+  },
+  "hidden_tests": {
+    "source": "tests/test_formatting.py",
+    "fix_lines_inclusive": [
+      [
+        3,
+        4
+      ],
+      [
+        504,
+        616
+      ]
+    ],
+    "expected_sha256": "496e1809c74d9372efc1f126aef8d82f96f3876a49efdd8d2103fb6993586bc8",
+    "header": "from click.testing import CliRunner\nimport pytest\n\n@pytest.fixture\ndef runner():\n    return CliRunner()\n\n"
+  },
+  "task": {
+    "task_id": "click_3434",
+    "title": "Keep the program name in usage output without arguments",
+    "description": "Click can print a blank usage line or unnecessary whitespace when no arguments are present. Ensure HelpFormatter.write_usage renders a single line with the prefix and program name even for narrow terminals, custom prefixes or styled text. Commands suppressing the options placeholder should show meaningful usage. Preserve behavior with arguments, and leave tests unchanged.",
+    "target_files": [
+      "click/formatting.py"
+    ],
+    "visible_tests": [
+      "tests"
+    ],
+    "category": "bugfix",
+    "difficulty": "medium"
+  }
+}

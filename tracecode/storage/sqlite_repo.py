@@ -72,6 +72,7 @@ class SqliteTraceRepository:
                     cache_break_events_json TEXT NOT NULL DEFAULT '[]',
                     selected_mode_reason TEXT NOT NULL DEFAULT '',
                     user_prompt TEXT NOT NULL DEFAULT '',
+                    model_binding_json TEXT,
                     goal_judge_events_json TEXT NOT NULL DEFAULT '[]',
                     started_at TEXT NOT NULL,
                     finished_at TEXT,
@@ -188,6 +189,7 @@ class SqliteTraceRepository:
                     "cache_break_events_json": "TEXT NOT NULL DEFAULT '[]'",
                     "selected_mode_reason": "TEXT NOT NULL DEFAULT ''",
                     "user_prompt": "TEXT NOT NULL DEFAULT ''",
+                    "model_binding_json": "TEXT",
                     "goal_judge_events_json": "TEXT NOT NULL DEFAULT '[]'",
                 },
             )
@@ -285,8 +287,8 @@ class SqliteTraceRepository:
                     workspace_type, source_repo_dir, session_id, parent_run_id,
                     checkpoint_step, config_fingerprint,
                     cache_break_events_json, selected_mode_reason, goal_judge_events_json,
-                    user_prompt, started_at, finished_at, error, client_request_id
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    user_prompt, model_binding_json, started_at, finished_at, error, client_request_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(run_id) DO UPDATE SET
                     task_id=excluded.task_id,
                     mode=excluded.mode,
@@ -316,6 +318,7 @@ class SqliteTraceRepository:
                     cache_break_events_json=excluded.cache_break_events_json,
                     selected_mode_reason=excluded.selected_mode_reason,
                     user_prompt=excluded.user_prompt,
+                    model_binding_json=excluded.model_binding_json,
                     goal_judge_events_json=excluded.goal_judge_events_json,
                     started_at=excluded.started_at,
                     finished_at=excluded.finished_at,
@@ -353,6 +356,7 @@ class SqliteTraceRepository:
                     trace.selected_mode_reason,
                     json.dumps(trace.goal_judge_events, ensure_ascii=False),
                     trace.prompt,
+                    trace.model_binding.model_dump_json() if trace.model_binding else None,
                     trace.started_at,
                     trace.finished_at,
                     trace.error,
@@ -578,6 +582,7 @@ class SqliteTraceRepository:
             sandbox_backend=row["sandbox_backend"],
             status=RunStatus(row["status"]),
             steps=steps,
+            escalation_events=[r.escalation for s in steps for r in s.tool_results if r.escalation],
             final_summary=row["final_summary"] or "",
             patch_diff=row["patch_diff"] or "",
             modified_files=json.loads(row["modified_files_json"] or "[]"),
@@ -602,6 +607,7 @@ class SqliteTraceRepository:
             cache_break_events=json.loads(row.get("cache_break_events_json") or "[]"),
             selected_mode_reason=row.get("selected_mode_reason") or "",
             prompt=row.get("user_prompt") or "",
+            model_binding=json.loads(row.get("model_binding_json") or "null"),
             goal_judge_events=json.loads(row.get("goal_judge_events_json") or "[]"),
             started_at=row["started_at"],
             finished_at=row["finished_at"],

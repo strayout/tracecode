@@ -1,0 +1,42 @@
+{
+  "repository": "https://github.com/python-humanize/humanize",
+  "pull_request": "https://github.com/python-humanize/humanize/pull/329",
+  "license": "MIT",
+  "base": {
+    "commit": "7574e0cc377d80db0d2756fc2c5e0b8799a6f8b4",
+    "sha256": {
+      "LICENCE": "8ba6c18112a431400ad3c743f70670079b302545d98884fc2f28a91c383a0380",
+      "src/humanize/__init__.py": "d00d3181a59d96da8c1bc4fa8e15661895f06fecf66eb38dcb645e7e52702349",
+      "src/humanize/filesize.py": "1895d6dad77e0e87089417d1a76a5d40abc0cb6bfc23be5d1ae46c865e50bd20",
+      "src/humanize/i18n.py": "59437bd22945d6f921dbbd54afb37baff1d54d72d9f9763ceb63f80a325ed911",
+      "src/humanize/lists.py": "def0609522ce9aec413e0a46608a7eaf8d8b08aad682469dea4aff5dd4601754",
+      "src/humanize/number.py": "623ec8546451068b4b9357561dcc7758f7109313781638984296fdca21533e35",
+      "src/humanize/time.py": "1ea0504758558799dba64777919db0eb1c7810d8bb9302dd8f1979a5d1476016",
+      "tests/test_filesize.py": "c321179cc329551367fb7979a1c1a064623262700150a6c8cd963fca61d3fbe5"
+    }
+  },
+  "fix": {
+    "commit": "823ad6096e1e5ba82ea876ce761fc2efebd76157",
+    "sha256": {
+      "src/humanize/filesize.py": "cb231d8ec30d11a5c30c39da8ee016b9028f07ed8babad3963a0d33b6b9f14af",
+      "tests/test_filesize.py": "9771e9dc4f14bd733f636fbb518255cc5590b9b11c6a6208dfbb068b7172e46e"
+    }
+  },
+  "tests": {
+    "source": "tests/test_filesize.py",
+    "visible_lines_inclusive": [15, 84],
+    "added_lines_inclusive": [85, 93],
+    "visible_cases": 70,
+    "hidden_cases": 6,
+    "setup": "Use the upstream src layout with pytest pythonpath=src and a generated _version.py placeholder. No dependency beyond Python 3.11 and pytest is required."
+  },
+  "task": {
+    "task_id": "humanize_329",
+    "title": "Correct rounded file sizes at unit boundaries",
+    "description": "humanize.naturalsize sometimes displays a rounded quantity of 1000.0 kB where the user expects 1.0 MB. When rounding at the requested precision reaches the current unit's limit, use the next larger suffix if available. Cover decimal, binary and GNU formats, including negative inputs. Preserve the sign, custom formatting, unit spacing and existing behavior below a boundary and at the largest available suffix. Keep the public API and tests unchanged.",
+    "target_files": ["src/humanize/filesize.py"],
+    "visible_tests": ["tests/test_filesize.py"],
+    "category": "bugfix",
+    "difficulty": "medium"
+  }
+}

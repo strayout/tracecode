@@ -9,9 +9,22 @@ import sys
 from pathlib import Path
 from typing import Any
 
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from tracecode.tools.ast_tools import find_ast_references_in_sources, python_repo_map
+
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", ".venv", "venv", "node_modules", "dist", "build", "target", ".tracecode_backups"}
 
 TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "repo_map",
+        "description": "List Python modules and likely local import and call edges.",
+        "inputSchema": {"type": "object", "properties": {"repo_dir": {"type": "string"}},
+                        "required": ["repo_dir"]},
+        "annotations": {"readOnlyHint": True},
+    },
     {
         "name": "project_outline",
         "description": "Summarize Python module structure, file counts, LOC, and test files for a local repository directory.",
@@ -34,6 +47,20 @@ TOOLS: list[dict[str, Any]] = [
                 "query": {"type": "string", "description": "Case-insensitive substring to match symbol names."},
             },
             "required": ["repo_dir", "query"],
+        },
+        "annotations": {"readOnlyHint": True},
+    },
+    {
+        "name": "find_references",
+        "description": "Find cross-file Python AST references (imports, calls, inheritance, pickle contracts) for a symbol.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "repo_dir": {"type": "string", "description": "Absolute path to the repository directory."},
+                "symbol": {"type": "string", "description": "Symbol or Class.member name to locate references for."},
+                "include_tests": {"type": "boolean", "description": "Include test files in reference results (default false)."},
+            },
+            "required": ["repo_dir", "symbol"],
         },
         "annotations": {"readOnlyHint": True},
     },
@@ -80,26 +107,56 @@ def _validate_repo_dir(raw_dir: str) -> Path:
     return root
 
 
-def _handle_project_outline(args: dict[str, Any]) -> str:
+def _iter_workspace_py_sources(args: dict[str, Any]) -> tuple[str, list[tuple[str, str]]]:
+    """Return (repo_label, [(rel_posix_path, source_text), ...]) from sandbox snapshot or validated host repo_dir."""
+    sandbox_files = args.get("_sandbox_files")
+    if isinstance(sandbox_files, dict):
+        label = str(args.get("_sandbox_repo_name") or "sandbox_workspace")
+        pairs: list[tuple[str, str]] = []
+        for rel in sorted(sandbox_files):
+            rel_str = str(rel).replace("\\", "/").lstrip("./")
+            if rel_str.endswith(".py") and isinstance(sandbox_files[rel], str):
+                pairs.append((rel_str, sandbox_files[rel]))
+        return label, pairs
+
     root = _validate_repo_dir(str(args.get("repo_dir", "")))
+    pairs = []
+    for p in _iter_py_files(root):
+        rel = p.relative_to(root).as_posix()
+        try:
+            pairs.append((rel, p.read_text(encoding="utf-8", errors="replace")))
+        except OSError:
+            continue
+    return root.name, pairs
+
+
+def _is_test_rel(rel: str) -> bool:
+    parts = rel.lower().split("/")
+    fname = parts[-1]
+    return (
+        any(p in {"tests", "test", "hidden_tests", "_hidden_tests"} for p in parts[:-1])
+        or fname.startswith("test_")
+        or fname.endswith("_test.py")
+        or fname == "conftest.py"
+    )
+
+
+def _handle_project_outline(args: dict[str, Any]) -> str:
+    repo_name, pairs = _iter_workspace_py_sources(args)
     py_count = 0
     total_loc = 0
     test_files: list[str] = []
     module_entries: list[str] = []
-    for p in _iter_py_files(root):
-        rel = p.relative_to(root).as_posix()
-        try:
-            lines = len(p.read_text(encoding="utf-8", errors="replace").splitlines())
-        except OSError:
-            continue
+    for rel, src in pairs:
+        lines = len(src.splitlines())
         py_count += 1
         total_loc += lines
-        if rel.startswith("tests/") or p.name.startswith("test_"):
+        if _is_test_rel(rel):
             test_files.append(rel)
         elif len(module_entries) < 60:
             module_entries.append(f"- {rel} ({lines} LOC)")
     summary = [
-        f"Repository: {root.name}",
+        f"Repository: {repo_name}",
         f"Python files: {py_count} | Total LOC: {total_loc} | Test files: {len(test_files)}",
         "Source modules:",
         *(module_entries or ["(none)"]),
@@ -110,15 +167,13 @@ def _handle_project_outline(args: dict[str, Any]) -> str:
 
 
 def _handle_search_symbols(args: dict[str, Any]) -> str:
-    root = _validate_repo_dir(str(args.get("repo_dir", "")))
+    _repo_name, pairs = _iter_workspace_py_sources(args)
     query = str(args.get("query", "")).strip().lower()
     hits: list[str] = []
-    for p in _iter_py_files(root):
-        rel = p.relative_to(root).as_posix()
+    for rel, src in pairs:
         try:
-            src = p.read_text(encoding="utf-8", errors="replace")
             tree = ast.parse(src, filename=rel)
-        except (OSError, SyntaxError):
+        except SyntaxError:
             continue
         for node in tree.body:
             if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -136,6 +191,19 @@ def _handle_search_symbols(args: dict[str, Any]) -> str:
         if len(hits) >= 60:
             break
     return "\n".join(hits) if hits else f"No symbols matched {query!r}."
+
+
+def _handle_find_references(args: dict[str, Any]) -> str:
+    _repo_name, pairs = _iter_workspace_py_sources(args)
+    symbol = str(args.get("symbol", "")).strip()
+    include_tests = bool(args.get("include_tests", False))
+    filtered = [(rel, src) for rel, src in pairs if include_tests or not _is_test_rel(rel)]
+    hits, capped = find_ast_references_in_sources(filtered, symbol, cap=50)
+    if not hits:
+        return f"No Python AST references found for {symbol!r}."
+    if capped:
+        hits.append("... [reference limit 50 reached]")
+    return "\n".join(hits)
 
 
 def _respond(msg_id: Any, result: Any = None, error: dict[str, Any] | None = None) -> None:
@@ -181,6 +249,11 @@ def main() -> int:
                     out = _handle_project_outline(args)
                 elif name == "search_symbols":
                     out = _handle_search_symbols(args)
+                elif name == "find_references":
+                    out = _handle_find_references(args)
+                elif name == "repo_map":
+                    _, pairs = _iter_workspace_py_sources(args)
+                    out = python_repo_map(pairs)
                 else:
                     _respond(msg_id, error={"code": -32601, "message": f"Unknown tool: {name}"})
                     continue

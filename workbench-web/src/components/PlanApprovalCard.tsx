@@ -16,9 +16,9 @@ export function PlanApprovalCard({
   return (
     <div className="plan-card">
       <div className="plan-card-copy">
-        <div className="plan-card-title">Plan ready for execution</div>
+        <div className="plan-card-title">计划已就绪</div>
         <div className="plan-card-sub">
-          Read-only exploration completed cleanly. Choose how to proceed with code edits.
+          已完成只读分析，请选择如何执行计划。
         </div>
       </div>
       <div className="plan-card-actions">
@@ -29,7 +29,7 @@ export function PlanApprovalCard({
           onClick={onExecuteAuto}
         >
           <Play size={13} />
-          Execute Plan (Auto-edit)
+          自动编辑并执行
         </button>
         <button
           type="button"
@@ -38,7 +38,7 @@ export function PlanApprovalCard({
           onClick={onExecuteHitl}
         >
           <ShieldCheck size={13} />
-          Execute with HITL Approval
+          逐项审批后执行
         </button>
         <button
           type="button"
@@ -47,7 +47,7 @@ export function PlanApprovalCard({
           onClick={onRefine}
         >
           <SlidersHorizontal size={13} />
-          Refine Plan
+          调整计划
         </button>
       </div>
     </div>

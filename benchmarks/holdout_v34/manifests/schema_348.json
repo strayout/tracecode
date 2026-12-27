@@ -1,0 +1,49 @@
+{
+  "repository": "https://github.com/keleshev/schema",
+  "pull_request": "https://github.com/keleshev/schema/pull/348",
+  "license": "MIT",
+  "base": {
+    "commit": "27e268d4fc36a169b9a3296fe03d3b897fc0bf2f",
+    "sha256": {
+      "LICENSE-MIT": "f4360ca8f779e6a673cd2882f73419bc2c5f74184fd9db91d2e86a368cc04e0b",
+      "schema/__init__.py": "7b7a962cb45452646c9a47c1268fbb166eee8bd206c615f89096dd8da9f7e3d6",
+      "test_schema.py": "9c23ecd3dd772477932074a98bd6fb07b8a7e2ab4464ef3b42ef35250479c1a3"
+    }
+  },
+  "fix": {
+    "commit": "310a1239b62f500284ce3bd91b7dabf70467f23e",
+    "sha256": {
+      "schema/__init__.py": "a238b2743dfd9657abdf1b1dc63467efe1d53048bc82a5f92a3d277547dc894e",
+      "test_schema.py": "7de2063efe6871db1e9343c7c2efdd66a692da98afa9059b32ebb21687dd98ce"
+    }
+  },
+  "staging_map": {
+    "LICENSE-MIT": "LICENSE-MIT",
+    "schema/__init__.py": "schema/__init__.py",
+    "test_schema.py": "test_schema.py"
+  },
+  "hidden_tests": {
+    "source": "test_schema.py",
+    "fix_lines_inclusive": [
+      [
+        449,
+        477
+      ]
+    ],
+    "expected_sha256": "0609dbbf81577a529607fa2d210ff9c33dc780d238b0c9cb129736b2882aabe5",
+    "header": "import re\nfrom schema import And, Regex, Schema, SchemaWrongKeyError\n\n"
+  },
+  "task": {
+    "task_id": "schema_348",
+    "title": "Respect custom errors when a dictionary key is rejected",
+    "description": "When a key validator with a custom error rejects an unexpected dictionary key, validation reports only the default wrong-key message. Surface that validator's custom error in the SchemaWrongKeyError for the rejected key. Preserve the default error when no custom message was supplied and avoid reporting failures for keys accepted by other validators. Keep the public API and tests unchanged.",
+    "target_files": [
+      "schema/__init__.py"
+    ],
+    "visible_tests": [
+      "test_schema.py"
+    ],
+    "category": "bugfix",
+    "difficulty": "medium"
+  }
+}

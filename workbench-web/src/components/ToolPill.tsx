@@ -73,7 +73,7 @@ export function ToolPill({ call, result, running = false, parallel = false }: To
 
         <span className="tool-pill-right">
           {parallel && <span className="meta-micro-chip">∥</span>}
-          {deduped && <span className="meta-micro-chip chip-warm">Unchanged Dedup</span>}
+          {deduped && <span className="meta-micro-chip chip-warm">内容未变，已复用</span>}
           {pytestOutcome && pytestOutcome.state !== "unknown" && (
             <span
               className={`pytest-badge ${
@@ -103,29 +103,29 @@ export function ToolPill({ call, result, running = false, parallel = false }: To
             <div className="inline-edit-diff">
               <div className="inline-edit-pane old">
                 <div className="inline-edit-head">
-                  - old_text {typeof call.arguments?.path === "string" ? `· ${call.arguments.path}` : ""}
+                  − 修改前 {typeof call.arguments?.path === "string" ? `· ${call.arguments.path}` : ""}
                 </div>
-                <pre>{String(call.arguments?.old_text ?? "") || "(empty)"}</pre>
+                <pre>{String(call.arguments?.old_text ?? "") || "（空）"}</pre>
               </div>
               <div className="inline-edit-pane new">
                 <div className="inline-edit-head">
-                  + new_text {typeof call.arguments?.path === "string" ? `· ${call.arguments.path}` : ""}
+                  + 修改后 {typeof call.arguments?.path === "string" ? `· ${call.arguments.path}` : ""}
                 </div>
-                <pre>{String(call.arguments?.new_text ?? "") || "(empty)"}</pre>
+                <pre>{String(call.arguments?.new_text ?? "") || "（空）"}</pre>
               </div>
             </div>
           ) : call.name === "write_file" ? (
             <div className="tool-detail-section">
               <div className="tool-detail-label">
-                File Content {typeof call.arguments?.path === "string" ? `· ${call.arguments.path}` : ""}
+                文件内容 {typeof call.arguments?.path === "string" ? `· ${call.arguments.path}` : ""}
               </div>
               <pre className="tool-detail-pre">
-                {String(call.arguments?.content ?? "").slice(0, 4000) || "(empty)"}
+                {String(call.arguments?.content ?? "").slice(0, 4000) || "（空）"}
               </pre>
             </div>
           ) : (
             <div className="tool-detail-section">
-              <div className="tool-detail-label">Arguments</div>
+              <div className="tool-detail-label">参数</div>
               <pre className="tool-detail-pre">
                 {JSON.stringify(call.arguments ?? {}, null, 2)}
               </pre>
@@ -135,14 +135,14 @@ export function ToolPill({ call, result, running = false, parallel = false }: To
           {result && (
             <div className="tool-detail-section">
               <div className="tool-detail-label">
-                Output {result.truncated ? "(truncated)" : ""}
+                输出 {result.truncated ? "（已截断）" : ""}
               </div>
               <pre
                 className={`tool-detail-pre ${isTestTool ? "terminal" : ""} ${
                   isError ? "error-text" : ""
                 }`}
               >
-                {outputText || "(no output)"}
+                {outputText || "（无输出）"}
               </pre>
             </div>
           )}

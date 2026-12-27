@@ -1,0 +1,262 @@
+{
+  "protocol_sha256": "dd9adb15cc17821f82b57693862d0c6fd2c6be67ff94a6aa63bb02e5b785a21b",
+  "post_hoc": true,
+  "image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+  "untouched_base": [
+    {
+      "task_id": "attrs_1513",
+      "visible": [
+        "tests"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 0,
+          "timed_out": false,
+          "counts": {
+            "passed": 162
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "bidict-411",
+      "visible": [
+        "tests"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 0,
+          "timed_out": false,
+          "counts": {
+            "passed": 3
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "click_3434",
+      "visible": [
+        "tests"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 0,
+          "timed_out": false,
+          "counts": {
+            "passed": 27
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "distro_319",
+      "visible": [
+        "tests/test_distro.py::TestOSRelease::test_opensuse42_os_release",
+        "tests/test_distro.py::TestOSRelease::test_debian8_os_release",
+        "tests/test_distro.py::TestOSRelease::test_fedora19_os_release"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 1,
+          "timed_out": false,
+          "counts": {
+            "failed": 144,
+            "passed": 61
+          }
+        },
+        {
+          "target": "tests/test_distro.py::TestOSRelease",
+          "exit_code": 1,
+          "timed_out": false,
+          "counts": {
+            "failed": 22,
+            "passed": 3
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "jmespath_126",
+      "visible": [
+        "tests"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 0,
+          "timed_out": false,
+          "counts": {
+            "passed": 26
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "marshmallow_3016",
+      "visible": [
+        "tests"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 0,
+          "timed_out": false,
+          "counts": {
+            "passed": 217
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "pathspec-197",
+      "visible": [
+        "tests"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 0,
+          "timed_out": false,
+          "counts": {
+            "passed": 13,
+            "skipped": 57
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "pyflakes_907",
+      "visible": [
+        "pyflakes/test/test_type_annotations.py"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 0,
+          "timed_out": false,
+          "counts": {
+            "passed": 57,
+            "skipped": 9
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "python_dotenv_680",
+      "visible": [
+        "tests/test_parser.py"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 0,
+          "timed_out": false,
+          "counts": {
+            "passed": 45
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "schema_348",
+      "visible": [
+        "test_schema.py"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 0,
+          "timed_out": false,
+          "counts": {
+            "passed": 119
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "sqlparse-867",
+      "visible": [
+        "tests"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 0,
+          "timed_out": false,
+          "counts": {
+            "passed": 99
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "tabulate-337",
+      "visible": [
+        "test"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 0,
+          "timed_out": false,
+          "counts": {
+            "passed": 37,
+            "skipped": 2
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "tenacity-741",
+      "visible": [
+        "tests/test_tenacity.py::TestWaitConditions"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 0,
+          "timed_out": false,
+          "counts": {
+            "passed": 141
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "tomlkit_759",
+      "visible": [
+        "tests/test_container_updates.py"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 0,
+          "timed_out": false,
+          "counts": {
+            "passed": 11
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "validators_464",
+      "visible": [
+        "tests"
+      ],
+      "base_only": [
+        {
+          "target": "all",
+          "exit_code": 0,
+          "timed_out": false,
+          "counts": {
+            "passed": 6
+          }
+        }
+      ]
+    }
+  ]
+}

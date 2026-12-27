@@ -38,10 +38,12 @@ from tracecode.sandbox.docker_local import LocalDockerSandbox
 from tracecode.sandbox.docker_wsl import WSL2DockerSandbox
 from tracecode.sandbox.local_temp import LocalTempSandbox
 from tracecode.server.event_bus import InMemoryEventBus, RedisEventBus
+from tracecode.server.model_api import ProfileClient
+from tracecode.server.model_profiles import Profile, ProfileStore
 from tracecode.storage.base import TraceRepository, validate_run_id
 
-VALID_MODES = {"mock_honest", "mock_cheat_trap", "oneshot", "text", "ast", "explore", "auto"}
-WORKSPACE_VALID_MODES = {"text", "ast", "explore", "auto", "mock_honest"}
+VALID_MODES = {"mock_honest", "mock_cheat_trap", "oneshot", "text", "ast", "explore", "auto", "dynamic"}
+WORKSPACE_VALID_MODES = {"text", "ast", "explore", "auto", "dynamic", "mock_honest"}
 APPROVAL_TIMEOUT_SEC = 180
 MAX_LIVE_CACHE = 64
 MAX_HISTORY_TURNS = 4
@@ -343,6 +345,7 @@ class RunManager:
         allow_backend_override: bool = False,
     ) -> None:
         self.settings = settings
+        self.profiles = ProfileStore(settings)
         self.store = store
         self.tasks_dir = Path(tasks_dir)
         self.event_bus = event_bus or InMemoryEventBus()
@@ -463,7 +466,7 @@ class RunManager:
             raise ValueError("mock_cheat_trap demo is scripted for task_03_cheat_trap_ledger.")
 
         chosen_backend = self._resolve_backend(backend)
-        if mode in {"oneshot", "text", "ast", "explore", "auto"}:
+        if mode in {"oneshot", "text", "ast", "explore", "auto", "dynamic"}:
             if not self.settings.openai_api_key or self.settings.openai_api_key.startswith("sk-your-"):
                 raise ValueError("OPENAI_API_KEY is not configured in .env for real LLM runs.")
 
@@ -494,6 +497,7 @@ class RunManager:
                 run_id=run_id,
                 task=task,
                 mode=effective_mode,
+                dynamic_routing=mode in {"auto", "dynamic"},
                 require_approval=require_approval,
                 permission_mode=permission_mode,
                 backend=chosen_backend,
@@ -550,6 +554,7 @@ class RunManager:
         project_id: str,
         prompt: str,
         *,
+        model_profile_id: str = "default",
         test_cmd: str | None = None,
         mode: str = "text",
         permission_mode: PermissionMode = "accept_edits",
@@ -575,9 +580,13 @@ class RunManager:
             raise ValueError(f"Project directory no longer exists: {proj['root_path']}")
 
         chosen_backend = self._resolve_backend(backend)
+        profile = None
         if mode != "mock_honest":
-            if not self.settings.openai_api_key or self.settings.openai_api_key.startswith("sk-your-"):
-                raise ValueError("OPENAI_API_KEY is not configured in .env for real LLM runs.")
+            profile = self.profiles.resolve(model_profile_id)
+            if not profile.public()["configured"]:
+                raise ValueError("请在工作台添加模型或配置 OPENAI_API_KEY。")
+        elif model_profile_id != "default":
+            raise ValueError("模拟运行不能指定真实模型。")
 
         task = build_local_project_task(proj, prompt, test_cmd=test_cmd).model_copy(
             update={"user_prompt": prompt.strip()}
@@ -609,6 +618,8 @@ class RunManager:
         candidate_id = f"ws-{project_id[:16]}-{uuid.uuid4().hex[:8]}"
         params = {
             "kind": "workspace",
+            "model_profile_id": model_profile_id,
+            "model": profile.model if profile else "mock",
             "project_id": project_id,
             "prompt": prompt.strip(),
             "test_cmd": test_cmd or "",
@@ -630,11 +641,13 @@ class RunManager:
                 run_id=run_id,
                 task=task,
                 mode=effective_mode,
+                dynamic_routing=mode in {"auto", "dynamic"},
                 require_approval=require_approval,
                 permission_mode=permission_mode,
                 backend=chosen_backend,
                 client_request_id=clean_req_id,
                 workspace_type="local_project",
+                model_profile=profile,
                 source_repo_dir=str(Path(proj["root_path"]).resolve()),
                 session_id=sess,
                 parent_run_id=follow_up_from_run_id,
@@ -686,10 +699,21 @@ class RunManager:
             restored_backend = "local_temp"
         else:
             restored_backend = self.settings.sandbox_backend
+        profile = None
+        if orig_trace.model_binding:
+            try:
+                profile = self.profiles.resolve(orig_trace.model_binding.profile_id)
+            except ValueError:
+                raise RuntimeError("原模型配置已不可用，无法恢复该任务。") from None
+            if profile.model != orig_trace.model or not profile.public()["configured"]:
+                raise RuntimeError("原任务的模型已变更或不可用，无法恢复。")
         return self._spawn_worker(
             run_id=new_run_id,
+            model_profile=profile,
             task=task,
-            mode=orig_trace.mode if orig_trace.mode in {"text", "ast", "explore"} else "text",
+            mode=orig_trace.mode if orig_trace.mode in {"text", "ast", "explore", "dynamic"} else "text",
+            dynamic_routing=bool(ckpt.get("escalation_state")),
+            initial_escalation=ckpt.get("escalation_state"),
             require_approval=restored_require_approval,
             permission_mode=restored_perm,  # type: ignore[arg-type]
             backend=restored_backend,
@@ -748,6 +772,9 @@ class RunManager:
         goal_judge: bool = False,
         selected_mode_reason: str = "",
         evaluate_after: bool = True,
+        model_profile: Profile | None = None,
+        dynamic_routing: bool = False,
+        initial_escalation: dict[str, Any] | None = None,
     ) -> tuple[str, bool]:
         with self._global_lock:
             if self._shutting_down:
@@ -788,10 +815,13 @@ class RunManager:
                     "initial_messages": initial_messages,
                     "initial_step_index": initial_step_index,
                     "initial_read_state": initial_read_state,
+                    "dynamic_routing": dynamic_routing,
+                    "initial_escalation": initial_escalation,
                     "max_steps_override": max_steps_override,
                     "goal_judge": goal_judge,
                     "selected_mode_reason": selected_mode_reason,
                     "evaluate_after": evaluate_after,
+                    "model_profile": model_profile,
                 },
                 daemon=True,
                 name=f"tracecode-{run_id[:24]}",
@@ -827,11 +857,15 @@ class RunManager:
         goal_judge: bool = False,
         selected_mode_reason: str = "",
         evaluate_after: bool,
+        model_profile: Profile | None = None,
+        dynamic_routing: bool = False,
+        initial_escalation: dict[str, Any] | None = None,
     ) -> None:
         sb_factory = self._make_sandbox_factory(backend)
         sandbox = sb_factory()
         trace: RunTrace | None = None
         ev: EvalResult | None = None
+        profile_client: ProfileClient | None = None
 
         def event_cb(evt: dict[str, Any]) -> None:
             etype = evt.get("type", "event")
@@ -943,6 +977,10 @@ class RunManager:
                 elif mode == "mock_cheat_trap":
                     llm = _build_mock_cheat_client()
                     runtime_mode = "demo_cheat"
+                elif model_profile is not None:
+                    profile_client = ProfileClient(model_profile)
+                    llm = profile_client
+                    runtime_mode = mode
                 else:
                     llm = OpenAIRelayClient(
                         base_url=self.settings.openai_base_url,
@@ -1001,7 +1039,11 @@ class RunManager:
                                 + "\n\nTip: `explore_codebase` is enabled to delegate broad multi-file read-only exploration to an isolated subagent."
                             }
                         )
-                    mcp_tools = self.mcp_manager.get_tool_defs() if (self.mcp_manager and workspace_type == "local_project") else None
+                    mcp_tools = (
+                        self.mcp_manager.get_tool_defs(sandbox=sandbox)
+                        if (self.mcp_manager and workspace_type == "local_project")
+                        else None
+                    )
                     runtime = AgentRuntime(
                         llm,
                         max_steps=max_steps_override or self.settings.max_steps,
@@ -1016,6 +1058,7 @@ class RunManager:
                         mcp_host_policy=self.mcp_manager.host_policy if self.mcp_manager else None,
                         enable_explore_subagent=(runtime_mode == "explore"),
                         goal_judge=goal_judge,
+                        enable_dynamic_escalation=dynamic_routing,
                     )
                     trace = runtime.run(
                         effective_task,
@@ -1029,6 +1072,7 @@ class RunManager:
                         initial_messages=initial_messages,
                         initial_step_index=initial_step_index,
                         initial_read_state=initial_read_state,
+                        initial_escalation=initial_escalation,
                         extra_tools=mcp_tools,
                         workspace_type=workspace_type,
                         source_repo_dir=source_repo_dir,
@@ -1041,7 +1085,7 @@ class RunManager:
                     run_id=state.run_id,
                     task_id=task.task_id,
                     mode=mode,
-                    model=mode,
+                    model=model_profile.model if model_profile else mode,
                     sandbox_backend=backend,
                     status=RunStatus.FAILED,
                     stop_reason="worker_error",
@@ -1054,6 +1098,11 @@ class RunManager:
                 )
                 self._emit_event(state, {"type": "run_error", "error": trace.error})
             finally:
+                if profile_client is not None:
+                    try:
+                        profile_client.close()
+                    except Exception:
+                        pass
                 try:
                     sandbox.cleanup()
                 except Exception:
@@ -1062,6 +1111,8 @@ class RunManager:
                 if trace is not None:
                     try:
                         trace.prompt = task.user_prompt
+                        if model_profile:
+                            trace.model_binding = model_profile.binding()
                         self.store.save_trace(trace, client_request_id=client_request_id)
                     except Exception as save_exc:
                         trace.status = RunStatus.FAILED

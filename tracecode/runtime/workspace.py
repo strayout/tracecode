@@ -26,8 +26,14 @@ from tracecode.sandbox.base import (
     validate_rel_path,
 )
 from tracecode.storage.base import validate_run_id
+from tracecode.sandbox.docker_wsl import verification_snapshot
 
-DEFAULT_OPENHARMONY_PATH = Path(r"E:\resume\01-求职\实战交付\harmony-doc-qa-local")
+def _default_seed_project_path() -> Path | None:
+    raw = os.getenv("TRACECODE_DEFAULT_PROJECT_PATH", "").strip()
+    return Path(raw) if raw else None
+
+
+DEFAULT_OPENHARMONY_PATH: Path | None = _default_seed_project_path()
 BACKUP_ROOT_NAME = ".tracecode_backups"
 
 
@@ -401,15 +407,16 @@ class WorkspaceService:
         self.settings = settings
 
     def seed_default_projects(self) -> None:
-        """Auto-register OpenHarmony RAG if present on this machine (read-only registration)."""
-        if DEFAULT_OPENHARMONY_PATH.is_dir():
+        """Auto-register an optional default project configured via TRACECODE_DEFAULT_PROJECT_PATH."""
+        seed_path = DEFAULT_OPENHARMONY_PATH or _default_seed_project_path()
+        if seed_path is not None and seed_path.is_dir():
             existing = self.repo.get_project("openharmony-rag")
             if existing is None:
                 self.repo.upsert_project(
                     {
                         "project_id": "openharmony-rag",
-                        "name": "OpenHarmony RAG (harmony-doc-qa)",
-                        "root_path": str(DEFAULT_OPENHARMONY_PATH.resolve()),
+                        "name": seed_path.name,
+                        "root_path": str(seed_path.resolve()),
                         "default_test_cmd": "tests/test_rag.py",
                     }
                 )
@@ -607,7 +614,10 @@ class WorkspaceService:
             "rolled_back": rolled_back,
         }
 
-    def apply_patch_to_project(self, run_id: str, *, target_root: str | Path | None = None) -> dict[str, Any]:
+    def apply_patch_to_project(
+        self, run_id: str, *, target_root: str | Path | None = None,
+        precondition: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
         safe_id, root, patch_diff = self._resolve_target_root(run_id, target_root)
         with _project_lock(root):
             manifest_path = _manifest_path(root, safe_id)
@@ -627,6 +637,14 @@ class WorkspaceService:
             try:
                 for rel, digest in baseline.items():
                     _check_state(root, rel, digest, "Apply")
+                # A clean git apply can still be stale if a test or a dependency
+                # changed since the verification. Compare under the writer lock.
+                if precondition is not None:
+                    if hashlib.sha256(patch_diff.encode()).hexdigest() != precondition.get("patch_sha256"):
+                        raise RuntimeError("Patch changed since verification. Verify it again before applying.")
+                    current = hashlib.sha256(verification_snapshot(root)).hexdigest()
+                    if current != precondition.get("snapshot_sha256"):
+                        raise RuntimeError("Project changed since verification. Verify it again before applying.")
                 pre = {rel: digest for rel, digest in baseline.items() if digest is not None}
                 post = {rel: _sha256_file(stage / rel) for rel in modified + created}
                 if set(pre) != set(modified + deleted) or set(paths) != pre.keys() | post.keys():
@@ -656,6 +674,7 @@ class WorkspaceService:
                     "deleted_files": deleted,
                     "pre_sha256": pre,
                     "post_sha256": post,
+                    "apply_precondition": precondition,
                 }
                 committed = {**manifest, "applied": True}
                 _commit_changes(

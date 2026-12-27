@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import shutil
 import sys
 import tempfile
 import time
@@ -121,8 +120,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--export-dir", type=Path, required=True)
     args = parser.parse_args()
-    if args.export_dir.exists():
-        shutil.rmtree(args.export_dir)
+    if args.export_dir.exists() and (not args.export_dir.is_dir() or any(args.export_dir.iterdir())):
+        parser.error("Use a new or empty --export-dir. Existing files will not be removed.")
     args.export_dir.mkdir(parents=True, exist_ok=True)
     for name in DEFAULT_MANIFESTS:
         spec, hsha = stage_upstream_task(UPSTREAM_DIR / name, args.export_dir)

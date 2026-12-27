@@ -176,7 +176,11 @@ def test_invalid_ancestor_chain_fails_before_spawn(manager, monkeypatch, bad):
 def test_auto_router_keeps_permission_checks_in_both_entry_points(manager, monkeypatch, options, expected):
     captured = _capture(manager, monkeypatch)
     manager.start_workspace_run("alpha", "small edit", mode="auto", **options)
-    assert captured["mode"] == expected
+    # V3.1 keeps the full tool loop for every workspace run. The same small
+    # checkout is eligible for oneshot only through the benchmark entry point.
+    assert captured["mode"] == "text"
+    assert "workspace runs require full agent loop" in captured["selected_mode_reason"]
+    assert captured["dynamic_routing"] is True
     task = build_local_project_task(manager.store.get_project("alpha"), "small edit")
     manager._tasks[task.task_id] = task
     manager.start_run(task.task_id, "auto", **options)

@@ -1,1 +1,0 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/components/diffviewer.tsx","./src/components/evalcard.tsx","./src/components/toolcallcard.tsx","./src/data/bundle.ts","./src/utils/format.ts","./src/views/ablationtab.tsx","./src/views/livetab.tsx","./src/views/overviewtab.tsx","./src/views/replaytab.tsx"],"version":"5.9.3"}

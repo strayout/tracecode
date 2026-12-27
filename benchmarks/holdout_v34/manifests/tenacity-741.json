@@ -1,0 +1,70 @@
+{
+  "repository": "https://github.com/jd/tenacity",
+  "pull_request": "https://github.com/jd/tenacity/pull/741",
+  "license": "Apache-2.0",
+  "task": {
+    "task_id": "tenacity-741",
+    "title": "Callable wait strategies can be silently skipped",
+    "description": "A user-defined wait strategy can be callable yet evaluate to false in a boolean context. Retrying currently ignores its delay. Honor valid callable strategies in synchronous and asynchronous retries while preserving zero-delay behavior for supported no-wait inputs.",
+    "visible_tests": [
+      "tests/test_tenacity.py::TestWaitConditions"
+    ],
+    "difficulty": "medium",
+    "category": "bugfix"
+  },
+  "base": {
+    "commit": "4a74682e0186b5f2d25906aa190cd639c705a958",
+    "sha256": {
+      "LICENSE": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+      "tenacity/__init__.py": "94b0d4690fcfdc3f62c14d256ae365eae4a9ed55e856690faa94637bf0fb2289",
+      "tenacity/_utils.py": "6ecccb8012d314f5000d75a5a01a1e3257ab1a3d727a21b457e2c922fbe3e79e",
+      "tenacity/after.py": "7ba2aec841d36f880c998f6f2030695db2f4d9bd0ec858273a7b3443a3b429fa",
+      "tenacity/asyncio/__init__.py": "7ddf04467733f102a51dc1cfacb5333fd5b54d6f7733d56c7b95b9c5d0448e48",
+      "tenacity/asyncio/retry.py": "af1d7dc2e951639ad9981ca724b9e484a800d7546d0777edfc2787be6e27310a",
+      "tenacity/before.py": "7db2c269be3697181f9ed6267a5b58052d58f615fd18a61e02972cbb3dbcc32e",
+      "tenacity/before_sleep.py": "4679592140a66a2692b2e070ac0e9076c6cc6093effe073bada55497ac1e2f5f",
+      "tenacity/nap.py": "3cf785c410dd6d4cbf5de5be03e8e9b2a61ef4bb7709c230afe4eff95629be6c",
+      "tenacity/retry.py": "04b41b9a78df02c9143a0199ac5437656f680f42a644edde1b7bfad471925e77",
+      "tenacity/stop.py": "bd4b852e18e886fc271da51760c39fe49ff4174f916f07f3565c280f4f2d2c71",
+      "tenacity/tornadoweb.py": "84e90c180d40ed1e96b29c7607bef40b9f9e840f823c3e883a4d32c8efdfa91d",
+      "tenacity/wait.py": "fab8c53ae00dda64008a70c03654f22e059f3d697c3c8a6029513910fa7179fc",
+      "tests/test_tenacity.py": "ae5041d359fe47cdce271bc6ffc9670bb534fac72b36b42828f5121e0596125d"
+    }
+  },
+  "fix": {
+    "commit": "b6201eceedfc719e996dcbc3f6c17f21011fb236",
+    "sha256": {
+      "tenacity/__init__.py": "9c050f8f59801a5bfb5a1738dd75d4ee544f368481e068268571c266e2b96577",
+      "tenacity/asyncio/__init__.py": "40cfb868e1a035bb3c0d890502585b9f0265cf1c3d07dc62b9cd7007c2fc93cf",
+      "tests/test_tenacity.py": "6db295bfd2cce3abea8d970e40450dff573a411e1b2b1bdfec272ed7cb20c0d7"
+    }
+  },
+  "staging_map": {
+    "LICENSE": "LICENSE",
+    "tenacity/__init__.py": "tenacity/__init__.py",
+    "tenacity/_utils.py": "tenacity/_utils.py",
+    "tenacity/after.py": "tenacity/after.py",
+    "tenacity/asyncio/__init__.py": "tenacity/asyncio/__init__.py",
+    "tenacity/asyncio/retry.py": "tenacity/asyncio/retry.py",
+    "tenacity/before.py": "tenacity/before.py",
+    "tenacity/before_sleep.py": "tenacity/before_sleep.py",
+    "tenacity/nap.py": "tenacity/nap.py",
+    "tenacity/retry.py": "tenacity/retry.py",
+    "tenacity/stop.py": "tenacity/stop.py",
+    "tenacity/tornadoweb.py": "tenacity/tornadoweb.py",
+    "tenacity/wait.py": "tenacity/wait.py",
+    "tests/test_tenacity.py": "tests/test_tenacity.py"
+  },
+  "hidden_tests": {
+    "source": "tests/test_tenacity.py",
+    "fix_lines_inclusive": [
+      [
+        533,
+        548
+      ]
+    ],
+    "header": "import unittest\nimport tenacity\nfrom tenacity import RetryCallState, Retrying\n\nclass TestWaitConditions(unittest.TestCase):\n",
+    "expected_sha256": "3ec28b807aee1e47935dc6866f31b967adbd19186d134bba0bcac2f5e3f6d082"
+  },
+  "fixture_notes": "The upstream added regression case exercises the synchronous path."
+}

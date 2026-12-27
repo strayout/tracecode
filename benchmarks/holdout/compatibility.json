@@ -1,0 +1,103 @@
+{
+  "post_hoc": true,
+  "protocol_sha256": "8e5862048edb3d192bf587fd6f5afd6e426080cccd551efa75d0ade578f8d87a",
+  "image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+  "task_id": "humanize_329",
+  "cases": [
+    [
+      3000,
+      "%.2f"
+    ],
+    [
+      3000,
+      "~%.2f"
+    ],
+    [
+      -3000,
+      "%+.1f!"
+    ],
+    [
+      999999,
+      "%.1f"
+    ],
+    [
+      999999,
+      "~%.1f"
+    ]
+  ],
+  "outputs": {
+    "base": [
+      {
+        "value": "3.00 kB"
+      },
+      {
+        "value": "~3.00 kB"
+      },
+      {
+        "value": "-3.0! kB"
+      },
+      {
+        "value": "1000.0 kB"
+      },
+      {
+        "value": "~1000.0 kB"
+      }
+    ],
+    "upstream": [
+      {
+        "value": "3.00 kB"
+      },
+      {
+        "error": "ValueError"
+      },
+      {
+        "error": "ValueError"
+      },
+      {
+        "value": "1.0 MB"
+      },
+      {
+        "error": "ValueError"
+      }
+    ],
+    "text": [
+      {
+        "value": "3.00 kB"
+      },
+      {
+        "error": "ValueError"
+      },
+      {
+        "error": "ValueError"
+      },
+      {
+        "value": "1.0 MB"
+      },
+      {
+        "error": "ValueError"
+      }
+    ],
+    "ast": [
+      {
+        "value": "3.00 kB"
+      },
+      {
+        "value": "~3.00 kB"
+      },
+      {
+        "value": "-3.0! kB"
+      },
+      {
+        "value": "1.0 MB"
+      },
+      {
+        "value": "~1.0 MB"
+      }
+    ]
+  },
+  "fixed_sha256": "cb231d8ec30d11a5c30c39da8ee016b9028f07ed8babad3963a0d33b6b9f14af",
+  "patches": {
+    "text": "5e1879d0de93a2233826e1660a0c8330db620bfce6d5835dd8317d81cd1f0d16",
+    "ast": "e48ed6e7a03dbe74bf4ff96841df31431a5586fba7f9534ed266b0d6bb19b77e"
+  }
+}

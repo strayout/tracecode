@@ -3,11 +3,12 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -22,6 +23,7 @@ from tracecode.runtime.workspace import WorkspaceService
 from tracecode.server.event_bus import create_event_bus
 from tracecode.server.verification import verification_router
 from tracecode.server.manager import VALID_MODES, RequestConflictError, RunManager
+from tracecode.server.model_api import model_router, require_local
 from tracecode.storage import create_repository
 
 
@@ -37,6 +39,7 @@ class StartRunRequest(BaseModel):
 
 class StartWorkspaceRunRequest(BaseModel):
     project_id: str
+    model_profile_id: str = "default"
     prompt: str
     test_cmd: str | None = None
     mode: str = "text"
@@ -64,6 +67,15 @@ class ApproveRequest(BaseModel):
 
 class ApplyRequest(BaseModel):
     target_root: str | None = None
+
+
+class ApplyPrecondition(BaseModel, extra="forbid"):
+    snapshot_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    patch_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class PatchRequest(ApplyRequest, extra="forbid"):
+    precondition: ApplyPrecondition | None = None
 
 
 class ResumeRequest(BaseModel):
@@ -97,11 +109,14 @@ def create_app(
     tasks_dir = PROJECT_ROOT / "benchmarks" / "tasks"
     res_dir = Path(results_dir) if results_dir is not None else PROJECT_ROOT / "benchmarks" / "results" / "slice2"
     d_dir = Path(demo_dir) if demo_dir is not None else PROJECT_ROOT / "benchmarks" / "results" / "slice2_demos"
-    console_dist_dir = Path(static_dir) if static_dir is not None else PROJECT_ROOT / "web" / "dist"
+    # Frozen sidecars carry both UIs. Keep settings, runs and project data outside
+    # the temporary PyInstaller extraction directory.
+    ui_root = Path(getattr(sys, "_MEIPASS", PROJECT_ROOT))
+    console_dist_dir = Path(static_dir) if static_dir is not None else ui_root / "web" / "dist"
     wb_dist_dir = (
         Path(workbench_static_dir)
         if workbench_static_dir is not None
-        else PROJECT_ROOT / "workbench-web" / "dist"
+        else ui_root / "workbench-web" / "dist"
     )
 
     # Seed archived runs & real-project demos idempotently.
@@ -138,7 +153,7 @@ def create_app(
         yield
         manager.shutdown()
 
-    app = FastAPI(title="TraceCode Control Plane", version="3.0.0", lifespan=lifespan)
+    app = FastAPI(title="TraceCode Control Plane", version="3.3.0", lifespan=lifespan)
     _allowed_origins = [
         "http://127.0.0.1:5173",
         "http://localhost:5173",
@@ -161,7 +176,13 @@ def create_app(
     async def _csrf_origin_guard(request, call_next):
         if request.method in {"POST", "PUT", "DELETE", "PATCH"}:
             origin = request.headers.get("origin")
-            if origin and origin not in _allowed_origins:
+            # A custom --port must work for same-origin loopback pages. Do not
+            # trust arbitrary Host values or allow other loopback ports globally.
+            same_loopback = (
+                request.url.hostname in {"localhost", "127.0.0.1", "::1"}
+                and origin == f"{request.url.scheme}://{request.url.netloc}"
+            )
+            if origin and origin not in _allowed_origins and not same_loopback:
                 return JSONResponse(status_code=403, content={"detail": "Disallowed cross-origin mutating request."})
         return await call_next(request)
 
@@ -172,13 +193,17 @@ def create_app(
     app.state.mcp_manager = mcp_mgr
     app.state.settings = cfg
     app.include_router(verification_router(store, cfg))
+    app.include_router(model_router(manager.profiles))
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
         return {
             "status": "ok",
-            "version": "3.0.0",
+            "service": "tracecode",
+            "version": "3.3.0",
             "model": cfg.model,
+            "model_profiles": True,
+            "dynamic_escalation": True,
             "estimated_cny_per_million": {
                 "input": cfg.input_cost_per_1m_usd * cfg.usd_to_cny,
                 "output": cfg.output_cost_per_1m_usd * cfg.usd_to_cny,
@@ -482,11 +507,14 @@ def create_app(
         )
 
     @app.post("/api/workspace/runs")
-    def start_workspace_run(body: StartWorkspaceRunRequest) -> JSONResponse:
+    def start_workspace_run(body: StartWorkspaceRunRequest, request: Request) -> JSONResponse:
+        if body.model_profile_id != "default":
+            require_local(request)
         try:
             run_id, deduplicated = manager.start_workspace_run(
                 body.project_id,
                 body.prompt,
+                model_profile_id=body.model_profile_id,
                 test_cmd=body.test_cmd,
                 mode=body.mode,
                 permission_mode=body.permission_mode,
@@ -614,10 +642,11 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/runs/{run_id}/apply")
-    def apply_run_patch(run_id: str, body: ApplyRequest | None = None) -> dict[str, Any]:
+    def apply_run_patch(run_id: str, body: PatchRequest | None = None) -> dict[str, Any]:
         try:
             checked = _verify_target_root(run_id, body.target_root if body else None)
-            return ws_service.apply_patch_to_project(run_id, target_root=checked)
+            condition = body.precondition.model_dump() if body and body.precondition else None
+            return ws_service.apply_patch_to_project(run_id, target_root=checked, precondition=condition)
         except HTTPException:
             raise
         except KeyError as exc:

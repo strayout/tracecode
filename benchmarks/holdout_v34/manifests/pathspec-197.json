@@ -1,0 +1,115 @@
+{
+  "repository": "https://github.com/cpburnz/python-pathspec",
+  "pull_request": "https://github.com/cpburnz/python-pathspec/pull/197",
+  "license": "MIT",
+  "task": {
+    "task_id": "pathspec-197",
+    "title": "Direct pattern matches disagree with path specification results",
+    "description": "Checking a file directly with an inactive RegexPattern can produce a match or invoke an expression that should have been ignored. Make direct checks honor inactive patterns without suppressing matches from exclusion patterns. Support custom regex-like objects too.",
+    "visible_tests": [
+      "tests"
+    ],
+    "difficulty": "medium",
+    "category": "bugfix"
+  },
+  "base": {
+    "commit": "74b1b133598d30c10203db11d7ac50b780e769c0",
+    "sha256": {
+      "LICENSE-MIT": "d242056285735cde7a0ed4513a50138f67feb6cacc002189f8f8b0ff0c2fb84c",
+      "pathspec/__init__.py": "459f9abee528ad41ca5fd93e928b9f913fc9099b9045eb39be8896f186b5681c",
+      "pathspec/_backends/__init__.py": "0a3817e2e48f302e541f88b2fc8add157adc2d0fe0c0af0c296e506eca73fee1",
+      "pathspec/_backends/_utils.py": "508e7dcc8dea16e1f45edb75275d3c445984c90dc21fb957330af9e98c2635e0",
+      "pathspec/_backends/agg.py": "3a47ae5c7db4e7ff15f66777d2099aa45da08fd36716756c908de5d9de503217",
+      "pathspec/_backends/hyperscan/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pathspec/_backends/hyperscan/_base.py": "68bceba36a6c898c05e7531a6de3e33646957fcafe1076c18c0e30d051ffe73e",
+      "pathspec/_backends/hyperscan/base.py": "a1f7d052f47f396033172833c36f7ce3b5089c769366ce97f8db474c34ca56c2",
+      "pathspec/_backends/hyperscan/gitignore.py": "64fd7f2c2d2c97083fdb3dc44da48bc25600f5d9c60257b18e44b0329e3f49ef",
+      "pathspec/_backends/hyperscan/pathspec.py": "0384b4a563f16c82cf32c0a8055b4f26fada48333ca857d8e4f5abcda9217534",
+      "pathspec/_backends/re2/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pathspec/_backends/re2/_base.py": "d18cd841d6e4d231e6f57cccb92abd7a86dbc2022adba44be55bb51e488f9595",
+      "pathspec/_backends/re2/base.py": "6186fe38a1b77d6a45afa38aad0a06eb89a9e8f60af32e6119fbd4fe212afe0b",
+      "pathspec/_backends/re2/gitignore.py": "05dd8306413b7cf829e1afaacf8790ddf8ee4cd85cd51b2184c164744aca175e",
+      "pathspec/_backends/re2/pathspec.py": "0ff99da841ac75b3f74f5529a02e6406885dc91383ac1409426f0c9ea23ce0a5",
+      "pathspec/_backends/simple/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pathspec/_backends/simple/gitignore.py": "cf15c8490e2158246a0db6d42ad4b11dbfb568357bda76b75e1f0e78cf1e9a8f",
+      "pathspec/_backends/simple/pathspec.py": "67379bb2dd9ebcdf3e8ee66be70e95070228c7b2d3a184f82b6cc3e09a7733b5",
+      "pathspec/_meta.py": "6d77368dda8362e64d2fa8d200965c5e5853590041ef57a4e711d93c49f95fcf",
+      "pathspec/_typing.py": "7d9ec9b490a3afdea49965573dbd5f86bceb4ea32dfe955a6883fef3b98c5be9",
+      "pathspec/_version.py": "074dff733b0c2ae215dda3037257710ce1d90a5de46ac141345286b24931b640",
+      "pathspec/backend.py": "1e12c5e239fbaf990fd970376eb930d3a0dab8097fcab5b31580fe6a5eab3a7b",
+      "pathspec/gitignore.py": "22dab0fc38e4340e11b57ce36e6a3d161c42f0909634a5f2a58df30bc18fbe3f",
+      "pathspec/pathspec.py": "5a344a103974bb1270b6b38afb740fcb63a6159f10be1f302853b4382b7077b3",
+      "pathspec/pattern.py": "6b102ff4225c941568f41f07e2129b2b7a9cef84ba296dc441ac608bd6cac470",
+      "pathspec/patterns/__init__.py": "4c5c227638b8babd28c1ff6c5e42f22aca7dd006fcd4803e372e8936a72727e5",
+      "pathspec/patterns/gitignore/__init__.py": "31a48065dd030e0d2f087f64d4bb256898c1270e43917e2dcbe16e2e6075cffe",
+      "pathspec/patterns/gitignore/base.py": "6dd9d651693a8d7afcf1c24a3b6ce8e4c31287738e9e34af1590cc0423d782dd",
+      "pathspec/patterns/gitignore/basic.py": "c0d34f937af5f5e97bf0364b70100d4e2c4c486f0f1bba0c02c6677a3adcd8bc",
+      "pathspec/patterns/gitignore/spec.py": "6a8dd2e2707f9eb4350bbbbabc08366799480119cda2fb7cc997b09047b52f0c",
+      "pathspec/patterns/gitwildmatch.py": "6c5d8f52d73d80e147b85c07274df9c7dd72dd1f009f9748639a1189bca5b1ca",
+      "pathspec/util.py": "8fd10d4a17bcb0bc78faf8d7ecdd26958849b00e1087d97607e8510dbfe5d4d6",
+      "tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "tests/test_08_regex_flags.py": "de6e570596c725455c69242bebb7ee922b4acf7bc2f924ad33e1eaac25494b39",
+      "tests/util.py": "08cf15d3aa970bb4387f0e31e81cd27c740c54aa7302348e13424c38c6c4830f"
+    }
+  },
+  "fix": {
+    "commit": "1ae5f97b048d9b690b26b97097837a913a88a22e",
+    "sha256": {
+      "pathspec/pattern.py": "04eef60a7bbe5ba238cbb80a448002c86059d16ac5471ff7690d2f82070641c2",
+      "tests/test_08_regex_flags.py": "95e1b52429c4df0caa4af7220ff716bc428426267feb4c28db3ad3b3cf728b2a"
+    }
+  },
+  "staging_map": {
+    "LICENSE-MIT": "LICENSE-MIT",
+    "pathspec/__init__.py": "pathspec/__init__.py",
+    "pathspec/_backends/__init__.py": "pathspec/_backends/__init__.py",
+    "pathspec/_backends/_utils.py": "pathspec/_backends/_utils.py",
+    "pathspec/_backends/agg.py": "pathspec/_backends/agg.py",
+    "pathspec/_backends/hyperscan/__init__.py": "pathspec/_backends/hyperscan/__init__.py",
+    "pathspec/_backends/hyperscan/_base.py": "pathspec/_backends/hyperscan/_base.py",
+    "pathspec/_backends/hyperscan/base.py": "pathspec/_backends/hyperscan/base.py",
+    "pathspec/_backends/hyperscan/gitignore.py": "pathspec/_backends/hyperscan/gitignore.py",
+    "pathspec/_backends/hyperscan/pathspec.py": "pathspec/_backends/hyperscan/pathspec.py",
+    "pathspec/_backends/re2/__init__.py": "pathspec/_backends/re2/__init__.py",
+    "pathspec/_backends/re2/_base.py": "pathspec/_backends/re2/_base.py",
+    "pathspec/_backends/re2/base.py": "pathspec/_backends/re2/base.py",
+    "pathspec/_backends/re2/gitignore.py": "pathspec/_backends/re2/gitignore.py",
+    "pathspec/_backends/re2/pathspec.py": "pathspec/_backends/re2/pathspec.py",
+    "pathspec/_backends/simple/__init__.py": "pathspec/_backends/simple/__init__.py",
+    "pathspec/_backends/simple/gitignore.py": "pathspec/_backends/simple/gitignore.py",
+    "pathspec/_backends/simple/pathspec.py": "pathspec/_backends/simple/pathspec.py",
+    "pathspec/_meta.py": "pathspec/_meta.py",
+    "pathspec/_typing.py": "pathspec/_typing.py",
+    "pathspec/_version.py": "pathspec/_version.py",
+    "pathspec/backend.py": "pathspec/backend.py",
+    "pathspec/gitignore.py": "pathspec/gitignore.py",
+    "pathspec/pathspec.py": "pathspec/pathspec.py",
+    "pathspec/pattern.py": "pathspec/pattern.py",
+    "pathspec/patterns/__init__.py": "pathspec/patterns/__init__.py",
+    "pathspec/patterns/gitignore/__init__.py": "pathspec/patterns/gitignore/__init__.py",
+    "pathspec/patterns/gitignore/base.py": "pathspec/patterns/gitignore/base.py",
+    "pathspec/patterns/gitignore/basic.py": "pathspec/patterns/gitignore/basic.py",
+    "pathspec/patterns/gitignore/spec.py": "pathspec/patterns/gitignore/spec.py",
+    "pathspec/patterns/gitwildmatch.py": "pathspec/patterns/gitwildmatch.py",
+    "pathspec/util.py": "pathspec/util.py",
+    "tests/__init__.py": "tests/__init__.py",
+    "tests/test_08_regex_flags.py": "tests/test_08_regex_flags.py",
+    "tests/util.py": "tests/util.py"
+  },
+  "hidden_tests": {
+    "source": "tests/test_08_regex_flags.py",
+    "fix_lines_inclusive": [
+      [
+        282,
+        285
+      ],
+      [
+        287,
+        294
+      ]
+    ],
+    "header": "import re\nimport unittest\nfrom pathspec import RegexPattern\n\nclass RegexFlagsTest(unittest.TestCase):\n",
+    "expected_sha256": "0c6d4e5078f563dbc9df3c8411b623b7c6ff51638848a1ddd33c029774ca47c1"
+  },
+  "fixture_notes": "The upstream dual-license package is used under its MIT option."
+}

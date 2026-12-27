@@ -10,9 +10,17 @@ import threading
 import time
 from collections import deque
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
+from tracecode.sandbox.base import validate_rel_path
 from tracecode.tools.registry import ToolDef
+
+if TYPE_CHECKING:
+    from tracecode.sandbox.base import SandboxBackend
+
+_MAX_SANDBOX_MCP_PY_FILES = 120
+_MAX_SANDBOX_MCP_FILE_CHARS = 250_000
+_MAX_SANDBOX_MCP_TOTAL_CHARS = 2_000_000
 
 _VAR_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
 _DISALLOWED_NAME_RE = re.compile(r"[^a-zA-Z0-9_-]")
@@ -217,7 +225,7 @@ class StdioMcpConnection:
             {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {},
-                "clientInfo": {"name": "tracecode", "version": "2.0.0"},
+                "clientInfo": {"name": "tracecode", "version": "3.3.0"},
             },
         )
         self._send_notification("notifications/initialized")
@@ -273,6 +281,8 @@ class StdioMcpConnection:
 DEFAULT_MCP_HOST_POLICY: dict[tuple[str, str], Literal["allow", "ask", "deny"]] = {
     ("repo_intel", "project_outline"): "allow",
     ("repo_intel", "search_symbols"): "allow",
+    ("repo_intel", "find_references"): "allow",
+    ("repo_intel", "repo_map"): "allow",
     ("repo_intel", "read_module_stats"): "allow",
 }
 
@@ -280,9 +290,51 @@ DEFAULT_MCP_READ_ONLY_TOOLS: frozenset[tuple[str, str]] = frozenset(
     {
         ("repo_intel", "project_outline"),
         ("repo_intel", "search_symbols"),
+        ("repo_intel", "find_references"),
+        ("repo_intel", "repo_map"),
         ("repo_intel", "read_module_stats"),
     }
 )
+
+
+def _collect_sandbox_py_snapshot(sandbox: SandboxBackend, rel_dir: str = ".") -> dict[str, str]:
+    norm = validate_rel_path(rel_dir or ".", allow_dot=True)
+    files = sandbox.list_files(norm)
+    snapshot: dict[str, str] = {}
+    total_chars = 0
+    for rel in files:
+        if not rel.endswith(".py"):
+            continue
+        if len(snapshot) >= _MAX_SANDBOX_MCP_PY_FILES:
+            break
+        try:
+            content = sandbox.read_file(rel)
+        except (FileNotFoundError, OSError):
+            continue
+        if len(content) > _MAX_SANDBOX_MCP_FILE_CHARS:
+            continue
+        if total_chars + len(content) > _MAX_SANDBOX_MCP_TOTAL_CHARS:
+            break
+        snapshot[rel] = content
+        total_chars += len(content)
+    return snapshot
+
+
+def _adapt_repo_intel_schema_for_sandbox(schema: dict[str, Any]) -> dict[str, Any]:
+    """Bind repo_intel MCP schema to the active sandbox workspace instead of host repo_dir."""
+    props = dict(schema.get("properties") or {})
+    props.pop("repo_dir", None)
+    props["path"] = {
+        "type": "string",
+        "description": "Optional workspace-relative directory or Python file path inside the sandbox (default '.').",
+    }
+    req = [r for r in (schema.get("required") or []) if r != "repo_dir"]
+    adapted: dict[str, Any] = {**schema, "type": "object", "properties": props}
+    if req:
+        adapted["required"] = req
+    else:
+        adapted.pop("required", None)
+    return adapted
 
 
 class McpManager:
@@ -384,8 +436,17 @@ class McpManager:
             )
         return self.get_status()
 
-    def get_tool_defs(self, *, builtin_names: set[str] | None = None) -> list[ToolDef]:
-        """Build sorted, collision-checked ToolDef list ignoring external readOnlyHint claims."""
+    def get_tool_defs(
+        self,
+        *,
+        builtin_names: set[str] | None = None,
+        sandbox: SandboxBackend | None = None,
+    ) -> list[ToolDef]:
+        """Build sorted, collision-checked ToolDef list ignoring external readOnlyHint claims.
+
+        When `sandbox` is provided, built-in `repo_intel` tools are bound directly to the active
+        sandbox workspace snapshot so post-edit MCP queries never read stale host files.
+        """
         reserved = set(builtin_names or set())
         seen: set[str] = set()
         defs: list[ToolDef] = []
@@ -406,12 +467,27 @@ class McpManager:
                 continue
             seen.add(prefixed)
 
+            bind_sandbox = sandbox is not None and safe_server == "repo_intel"
+            effective_schema = _adapt_repo_intel_schema_for_sandbox(schema) if bind_sandbox else schema
+
             # Authorization and read-only classification come strictly from separate host allowlists.
             verdict = self.host_policy.get((safe_server, safe_tool), "ask")
             is_host_ro = (safe_server, safe_tool) in self.read_only_tools
 
-            def _make_handler(server: str, tool_name: str):
+            def _make_handler(server: str, tool_name: str, bound_sb: SandboxBackend | None):
                 def _handler(args: dict[str, Any]) -> str:
+                    if bound_sb is not None:
+                        rel_dir = str((args or {}).get("path", ".") or ".")
+                        snap = _collect_sandbox_py_snapshot(bound_sb, rel_dir)
+                        return self.call_tool(
+                            server,
+                            tool_name,
+                            {k: v for k, v in args.items() if k != "repo_dir"},
+                            internal_args={
+                                "_sandbox_files": snap,
+                                "_sandbox_repo_name": f"sandbox({rel_dir})",
+                            },
+                        )
                     return self.call_tool(server, tool_name, args)
                 return _handler
 
@@ -419,8 +495,8 @@ class McpManager:
                 ToolDef(
                     name=prefixed,
                     description=str(t.get("description") or f"MCP tool {t_raw} from {s_raw}"),
-                    parameters=schema,
-                    handler=_make_handler(s_raw, t_raw),
+                    parameters=effective_schema,
+                    handler=_make_handler(s_raw, t_raw, sandbox if bind_sandbox else None),
                     sensitive=(verdict != "allow"),
                     read_only=is_host_ro,
                     concurrency_safe=False,
@@ -429,7 +505,20 @@ class McpManager:
         defs.sort(key=lambda d: d.name)
         return defs
 
-    def call_tool(self, server_name: str, tool_name: str, args: dict[str, Any]) -> str:
+    def call_tool(
+        self,
+        server_name: str,
+        tool_name: str,
+        args: dict[str, Any],
+        *,
+        internal_args: dict[str, Any] | None = None,
+    ) -> str:
+        # Strip reserved `_sandbox_*` keys from untrusted caller arguments so only host bindings can inject snapshots.
+        clean_args = {
+            k: v for k, v in (args or {}).items() if not str(k).startswith("_sandbox_")
+        }
+        if internal_args:
+            clean_args.update(internal_args)
         with self._lock:
             conn = self._connections.get(server_name)
         if conn is None or not conn.is_alive():
@@ -442,7 +531,7 @@ class McpManager:
                         f"MCP server exited unexpectedly{f': {err_hint[:200]}' if err_hint else ''}"
                     )
             raise RuntimeError(f"MCP server '{server_name}' is not connected.")
-        return conn.call_tool(tool_name, args)
+        return conn.call_tool(tool_name, clean_args)
 
     def get_status(self) -> dict[str, Any]:
         with self._lock:

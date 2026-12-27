@@ -9,12 +9,12 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import time
 import uuid
 from pathlib import Path
 
-from tracecode.sandbox.base import CommandResult, sanitize_run_id, validate_rel_path
+from tracecode.sandbox.base import CommandResult, sanitize_run_id, validate_rel_path, workspace_entries
 from tracecode.sandbox.docker_wsl import WSL2DockerSandbox, _tar_directory_bytes
+from tracecode.sandbox.local_temp import LocalTempSandbox
 
 
 def _handle_remove_readonly(func, path, _exc) -> None:
@@ -62,6 +62,57 @@ def _safe_extract_tar(tar_bytes: bytes, dest: Path) -> None:
             tf.extractall(dest_real)
 
 
+class _WorkspaceFiles(LocalTempSandbox):
+    """In-process file and Git operations only. This is never the command backend."""
+
+    def __init__(self, workspace: Path) -> None:
+        super().__init__()
+        self._ws_dir = workspace
+
+    def _build_env(self) -> dict[str, str]:
+        env = super()._build_env()
+        # Keep repository metadata outside the container's writable bind mount.
+        ws = self.workspace_dir
+        env.update(
+            GIT_DIR=str(ws.parent / "git"),
+            GIT_WORK_TREE=str(ws),
+            GIT_CONFIG_COUNT="1",
+            GIT_CONFIG_KEY_0="safe.directory",
+            GIT_CONFIG_VALUE_0=ws.as_posix(),
+        )
+        return env
+
+    def _safe_resolve(self, rel_path: str, *, allow_dot: bool = False) -> Path:
+        norm = validate_rel_path(rel_path, allow_dot=allow_dot)
+        current = self.workspace_dir
+        for part in Path(norm).parts:
+            if os.name == "nt" and (":" in part or part.endswith((" ", ".")) or Path(part).is_reserved()):
+                raise ValueError(f"Unsafe Windows path: {rel_path!r}")
+            current = current / part
+            try:
+                info = current.lstat()
+            except FileNotFoundError:
+                continue
+            if (getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                    or not (stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode))):
+                raise ValueError(f"Linked or special file rejected: {rel_path!r}")
+        return super()._safe_resolve(norm, allow_dot=allow_dot)
+
+    def write_file(self, rel_path: str, content: str) -> None:
+        super().write_file(rel_path, content)
+        if hasattr(os, "chown") and hasattr(os, "geteuid") and os.geteuid() == 0:
+            path = self._safe_resolve(rel_path)
+            while path != self.workspace_dir:
+                os.chown(path, 1000, 1000, follow_symlinks=False)
+                path = path.parent
+
+    def list_files(self, rel_dir: str = ".") -> list[str]:
+        base = self._safe_resolve(rel_dir, allow_dot=True)
+        if base.is_file() or not base.exists():
+            return super().list_files(rel_dir)
+        return sorted(p.relative_to(self.workspace_dir).as_posix() for p in workspace_entries(base) if p.is_file())
+
+
 class LocalDockerSandbox(WSL2DockerSandbox):
     """Cross-platform hardened Docker sandbox invoking local `docker` directly without WSL."""
 
@@ -75,6 +126,7 @@ class LocalDockerSandbox(WSL2DockerSandbox):
         cpus: str = "1",
         pids_limit: int = 64,
         base_dir: Path | str | None = None,
+        reuse_container: bool = False,
     ) -> None:
         super().__init__(
             distro="",
@@ -83,12 +135,33 @@ class LocalDockerSandbox(WSL2DockerSandbox):
             memory_limit=memory_limit,
             cpus=cpus,
             pids_limit=pids_limit,
+            reuse_container=reuse_container,
         )
         self._base_dir = (
             Path(base_dir)
             if base_dir is not None
             else Path(tempfile.gettempdir()) / "tracecode_docker_ws"
         )
+        self._run_dir: Path | None = None
+
+    @property
+    def _files(self) -> _WorkspaceFiles:
+        return _WorkspaceFiles(Path(self.workspace_path))
+
+    def read_file(self, rel_path: str) -> str:
+        return self._files.read_file(rel_path)
+
+    def write_file(self, rel_path: str, content: str) -> None:
+        self._files.write_file(rel_path, content)
+
+    def list_files(self, rel_dir: str = ".") -> list[str]:
+        return self._files.list_files(rel_dir)
+
+    def git_diff(self) -> str:
+        return self._files.git_diff()
+
+    def modified_files(self) -> list[str]:
+        return self._files.modified_files()
 
     def _wsl_exec(
         self,
@@ -97,12 +170,11 @@ class LocalDockerSandbox(WSL2DockerSandbox):
         stdin_bytes: bytes | None = None,
         timeout_sec: int = 30,
     ) -> tuple[int, str, str, bool]:
-        cmd = list(argv)
-        if cmd and cmd[0] == "python3":
-            cmd[0] = sys.executable
+        if not argv or argv[0] != "docker":
+            raise ValueError("Local Docker command transport only accepts docker.")
         try:
             proc = subprocess.run(
-                cmd,
+                argv,
                 input=stdin_bytes,
                 capture_output=True,
                 timeout=timeout_sec,
@@ -116,17 +188,22 @@ class LocalDockerSandbox(WSL2DockerSandbox):
             return -1, out, err, True
 
     def prepare_archive(self, tar_bytes: bytes, run_id: str) -> None:
+        if self._run_dir is not None:
+            raise RuntimeError("Clean up the existing Docker workspace first.")
         prefix = sanitize_run_id(run_id)[:40]
         unique_id = f"{prefix}-{uuid.uuid4().hex[:8]}"
         self._base_dir.mkdir(parents=True, exist_ok=True)
-        ws = (self._base_dir / unique_id).resolve()
-        ws.mkdir(parents=False, exist_ok=False)
+        run_dir = self._base_dir.resolve() / unique_id
+        run_dir.mkdir(mode=0o700)
+        self._run_dir = run_dir
+        ws = run_dir / "workspace"
         self._ws_path = str(ws)
         self._run_id = unique_id
 
         try:
+            ws.mkdir()
             _safe_extract_tar(tar_bytes, ws)
-            git_base = ["git", "-c", f"safe.directory={ws}", "-C", str(ws)]
+            files = self._files
             for args in (
                 ["init", "-q"],
                 ["config", "user.email", "tracecode@local"],
@@ -136,7 +213,7 @@ class LocalDockerSandbox(WSL2DockerSandbox):
                 ["add", "-A"],
                 ["commit", "-q", "--allow-empty", "-m", "base"],
             ):
-                subprocess.run(git_base + args, check=True, capture_output=True)
+                files._run_git(args)
             _best_effort_chown(ws)
         except Exception:
             self.cleanup()
@@ -146,11 +223,7 @@ class LocalDockerSandbox(WSL2DockerSandbox):
         src = Path(host_dir).resolve()
         if not src.is_dir():
             raise FileNotFoundError(f"Host directory not found: {src}")
-        norm = validate_rel_path(dest_rel_dir)
-        ws = Path(self.workspace_path).resolve()
-        target = (ws / norm).resolve()
-        if not target.is_relative_to(ws) or target == ws:
-            raise ValueError(f"Path escape rejected: {dest_rel_dir!r}")
+        target = self._files._safe_resolve(dest_rel_dir)
         if target.exists():
             _force_rmtree(target)
         target.mkdir(parents=True, exist_ok=True)
@@ -158,42 +231,19 @@ class LocalDockerSandbox(WSL2DockerSandbox):
         _best_effort_chown(target)
 
     def apply_patch(self, patch_diff: str) -> CommandResult:
-        if not patch_diff.strip():
-            return CommandResult(exit_code=0, stdout="", stderr="", duration_ms=0)
-        ws = Path(self.workspace_path).resolve()
-        git_base = ["git", "-c", f"safe.directory={ws}", "-C", str(ws)]
-        patch_bytes = patch_diff.encode("utf-8")
-        t0 = time.monotonic()
-        chk = subprocess.run(
-            git_base + ["apply", "--binary", "--whitespace=nowarn", "--check", "-"],
-            input=patch_bytes,
-            capture_output=True,
-        )
-        if chk.returncode != 0:
-            return CommandResult(
-                exit_code=chk.returncode,
-                stdout=chk.stdout.decode("utf-8", errors="replace"),
-                stderr=chk.stderr.decode("utf-8", errors="replace"),
-                duration_ms=int((time.monotonic() - t0) * 1000),
-            )
-        ap = subprocess.run(
-            git_base + ["apply", "--binary", "--whitespace=nowarn", "-"],
-            input=patch_bytes,
-            capture_output=True,
-        )
-        if ap.returncode == 0:
-            _best_effort_chown(ws)
-        return CommandResult(
-            exit_code=ap.returncode,
-            stdout=ap.stdout.decode("utf-8", errors="replace"),
-            stderr=ap.stderr.decode("utf-8", errors="replace"),
-            duration_ms=int((time.monotonic() - t0) * 1000),
-        )
+        result = self._files.apply_patch(patch_diff)
+        if result.exit_code == 0 and patch_diff.strip():
+            _best_effort_chown(Path(self.workspace_path))
+        return result
 
     def cleanup(self) -> None:
-        if not self._ws_path:
+        if self._container_name:
+            gone, detail = self._stop_persistent_container()
+            if not gone:
+                raise RuntimeError(f"Failed to clean up persistent Docker container: {detail}")
+        if self._run_dir is None:
             return
-        ws = Path(self._ws_path)
-        _force_rmtree(ws)
+        _force_rmtree(self._run_dir)
+        self._run_dir = None
         self._ws_path = None
         self._run_id = None

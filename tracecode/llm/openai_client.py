@@ -4,7 +4,9 @@ import json
 import time
 from collections.abc import Callable
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
+import httpx
 from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI
 
 from tracecode.llm.base import BaseLLMClient, LLMResponse
@@ -140,6 +142,8 @@ class OpenAIRelayClient(BaseLLMClient):
         api_mode: Literal["auto", "chat", "responses"] = "auto",
         timeout_sec: float = 90.0,
         max_retries: int = 2,
+        output_limit: int | None = None,
+        restrict_redirects: bool = False,
     ) -> None:
         if not api_key:
             raise ValueError("OPENAI_API_KEY is required for OpenAIRelayClient.")
@@ -150,7 +154,11 @@ class OpenAIRelayClient(BaseLLMClient):
         }
         if base_url:
             client_kwargs["base_url"] = base_url
+        if restrict_redirects:
+            local = urlsplit(base_url).hostname in {"127.0.0.1", "::1", "localhost"}
+            client_kwargs["http_client"] = httpx.Client(follow_redirects=False, timeout=timeout_sec, trust_env=not local)
         self._client = OpenAI(**client_kwargs)
+        self._output_limit = output_limit
         self.model_name = model
         self._configured_mode = api_mode
         self._detected_mode: Literal["chat", "responses"] | None = (
@@ -158,6 +166,9 @@ class OpenAIRelayClient(BaseLLMClient):
         )
         self._max_retries = max_retries
         self._stream_supported = True
+
+    def close(self) -> None:
+        self._client.close()
 
     @property
     def active_mode(self) -> str:
@@ -239,6 +250,8 @@ class OpenAIRelayClient(BaseLLMClient):
         if tools:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
+        if self._output_limit:
+            kwargs["max_completion_tokens"] = self._output_limit
 
         if on_text_delta is not None and self._stream_supported:
             try:
@@ -252,7 +265,14 @@ class OpenAIRelayClient(BaseLLMClient):
             except (KeyError, AttributeError, TypeError, ValueError):
                 self._stream_supported = False
 
-        resp = self._client.chat.completions.create(**kwargs)
+        try:
+            resp = self._client.chat.completions.create(**kwargs)
+        except APIStatusError as exc:
+            # Some compatible servers only recognize the older output limit.
+            if not self._output_limit or exc.status_code not in (400, 422) or "max_completion_tokens" not in str(exc):
+                raise
+            kwargs["max_tokens"] = kwargs.pop("max_completion_tokens")
+            resp = self._client.chat.completions.create(**kwargs)
         choice = resp.choices[0]
         msg = choice.message
         parsed_calls: list[ToolCall] = []
@@ -383,6 +403,8 @@ class OpenAIRelayClient(BaseLLMClient):
         }
         if instructions:
             kwargs["instructions"] = instructions
+        if self._output_limit:
+            kwargs["max_output_tokens"] = self._output_limit
         if tools:
             kwargs["tools"] = _chat_tools_to_responses_tools(tools)
 

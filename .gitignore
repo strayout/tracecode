@@ -13,12 +13,8 @@ dist/
 build/
 
 # Runtime data & local artifacts
-data/runs/
-data/artifacts/
-data/transcripts/
-data/demo_workspaces/
-data/*.db
-data/*.db-*
+/data/
+/benchmarks/upstream/evidence/raw_suite_runs*/
 *.db
 *.sqlite
 *.sqlite3
@@ -35,7 +31,7 @@ desktop/sidecar_test*
 # Frontend
 node_modules/
 web/dist/
-workbench-web/*.tsbuildinfo
+*.tsbuildinfo
 
 # Course deliverable binaries / temp
 期末作业交付/

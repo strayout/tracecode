@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowUpRight, CheckCircle2, XCircle } from "lucide-react";
+import { HoldoutPanel } from "./HoldoutPanel";
 import type {
   BenchmarkSummary,
   Boltons513Evidence,
@@ -10,6 +11,7 @@ import type {
   UpstreamSuiteEvidence,
   V2EvalSummary,
   V2SuiteSummary,
+  V31VsV32Comparison,
   V3EvalSummary,
   V3SubagentAccounting,
 } from "../types";
@@ -32,6 +34,7 @@ interface AblationTabProps {
   routerGate?: RouterCalibrationSummary | null;
   boltonsEvidence?: Boltons513Evidence | null;
   upstreamSuite?: UpstreamSuiteEvidence | null;
+  v31VsV32?: V31VsV32Comparison | null;
   tasks: TaskSpec[];
   runs: BundleRun[];
   onJumpToRun: (runId: string) => void;
@@ -47,11 +50,31 @@ export function AblationTab({
   routerGate,
   boltonsEvidence,
   upstreamSuite,
+  v31VsV32,
   tasks,
   runs,
   onJumpToRun,
 }: AblationTabProps) {
   const [hoveredTaskIdx, setHoveredTaskIdx] = useState<number | null>(null);
+  const [onlyFailures, setOnlyFailures] = useState(false);
+  const upstreamRows = [
+    ...(boltonsEvidence?.rounds.flatMap(rd => rd.runs.map(run => ({
+      id: boltonsEvidence.task_id,
+      repository: "https://github.com/mahmoud/boltons",
+      source: "https://github.com/mahmoud/boltons/pull/513",
+      label: `${boltonsEvidence.license} · R${rd.round} (${rd.max_steps}/${formatInt(rd.max_tokens)})`,
+      run,
+    }))) ?? []),
+    ...(upstreamSuite?.tasks.flatMap(t => t.runs.map(run => ({
+      id: t.task_id, repository: t.repository, source: t.pull_request,
+      label: `${t.license} · ${formatInt(t.source_loc)} LOC`, run,
+    }))) ?? []),
+  ];
+  const passed = upstreamRows.filter(({run}) => run.original_verdict.regression_pass);
+  const solved = passed.filter(({run}) => run.completed_normally);
+  const replays = [boltonsEvidence?.verified_replay, upstreamSuite?.verified_replay];
+  const matched = replays.reduce((n, r) => n + (r?.verdicts_matched ?? 0), 0);
+  const checked = replays.reduce((n, r) => n + (r?.verdicts_checked ?? 0), 0);
 
   // Build task_id -> mode -> BundleRun map (real benchmark runs only)
   const matrixMap = useMemo(() => {
@@ -126,6 +149,7 @@ export function AblationTab({
 
   return (
     <div>
+      <HoldoutPanel />
       <div className="section-head" style={{ marginBottom: 16 }}>
         <div>
           <div className="section-kicker">CONTROLLED ABLATION DASHBOARD · 12 TASKS × 3 MODES</div>
@@ -604,7 +628,7 @@ export function AblationTab({
         </section>
       )}
 
-      {/* V3.1 Evaluation Dashboard: Multi-Trial, Subagent Token Accounting, Router Calibration & 4-Repo Upstream OSS */}
+      {/* V3.1 Evaluation Dashboard: Multi-Trial, Subagent Token Accounting, Router Calibration & Upstream OSS */}
       {(v3Eval || v3SubagentAccounting || boltonsEvidence || upstreamSuite) && (
         <section style={{ marginTop: 28, display: "flex", flexDirection: "column", gap: 18 }}>
           <div className="section-head" style={{ marginBottom: 0 }}>
@@ -613,7 +637,7 @@ export function AblationTab({
                 TRACECODE V3.1 EMPIRICAL SUITE · MODEL: {v3Eval?.model ?? "gpt-6.3-astra"}
               </div>
               <h2 className="editorial-h2" style={{ fontSize: 22 }}>
-                V3.1 多轮稳定性、诚实子代理账本、路由校准与 4 仓真实开源基准
+                V3.1 多轮稳定性、子代理用量、路由校准与上游缺陷复验
               </h2>
             </div>
             {v3Eval && (
@@ -703,8 +727,69 @@ export function AblationTab({
             </div>
           )}
 
-          {/* 2. 4-Repo Real Upstream OSS Benchmark */}
-          {(boltonsEvidence || upstreamSuite) && (
+          {/* Both budget rounds count, including attempts that produced no patch. */}
+          {upstreamRows.length > 0 && (
+            <div className="card" style={{ overflow: "hidden" }}>
+              <div style={{ padding: "16px 18px", borderBottom: "1px solid var(--border)" }}>
+                <div className="section-kicker">UPSTREAM · DOCKER REPLAY</div>
+                <h3 style={{ margin: "5px 0 12px", fontSize: 17 }}>
+                  开源缺陷复验 · {new Set(upstreamRows.map(r => r.repository)).size} 个仓库，{new Set(upstreamRows.map(r => r.id)).size} 个 PR
+                </h3>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  <span className="badge badge-green tabular">判定复现 {matched}/{checked}</span>
+                  <span className="badge badge-blue tabular">补丁过测 {passed.length}/{upstreamRows.length}</span>
+                  <span className="badge tabular">正常完成且过测 {solved.length}/{upstreamRows.length}</span>
+                  <label style={{ marginLeft: "auto", cursor: "pointer", fontSize: 13 }}>
+                    <input type="checkbox" checked={onlyFailures} onChange={e => setOnlyFailures(e.target.checked)} />
+                    {" "}只看未完成或未通过
+                  </label>
+                </div>
+              </div>
+              <div className="matrix-wrap" style={{ marginBottom: 0 }}>
+                <table className="matrix-table">
+                  <thead>
+                    <tr>
+                      <th>任务 / 条件</th><th>模式</th><th>运行状态</th><th>补丁过测</th>
+                      <th>步数</th><th>总 Token（缓存）</th><th>耗时</th><th>估价</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {upstreamRows.filter(({run}) => !onlyFailures || !run.completed_normally || !run.original_verdict.regression_pass)
+                      .map(({id, source, label, run}) => (
+                        <tr key={[id, label, run.mode].join("/")}>
+                          <td>
+                            <a className="mono" href={source} target="_blank" rel="noreferrer">{id} ↗</a>
+                            <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>{label}</div>
+                          </td>
+                          <td><span className="badge badge-mono">{run.mode}</span></td>
+                          <td title={run.stop_reason}>
+                            {run.completed_normally ? "完成" : run.stop_reason === "token_budget_exceeded" ? "Token 超限"
+                              : run.stop_reason === "max_steps_reached" ? "步数用尽" : run.stop_reason}
+                          </td>
+                          <td title={run.original_verdict.failure_reason || run.patch_sha256}>
+                            <strong style={{ color: run.original_verdict.regression_pass ? "var(--green)" : "var(--red)" }}>
+                              {run.original_verdict.regression_pass ? "PASS" : "FAIL"}
+                            </strong>
+                            {run.patch_sha256 === "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" && <small> · 空补丁</small>}
+                          </td>
+                          <td className="tabular">{run.steps_count}</td>
+                          <td className="tabular">{formatInt(run.usage.total_tokens)} ({formatInt(run.usage.cached_prompt_tokens ?? 0)})</td>
+                          <td className="tabular">{formatDuration(run.duration_sec)}</td>
+                          <td className="tabular">{formatCny(run.estimated_cost_cny, 2)}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+              <div style={{ padding: "12px 18px", fontSize: 12, color: "var(--ink-muted)", borderTop: "1px solid var(--border)" }}>
+                判定复现统计相同补丁在独立环境重测后与历史判定一致的次数，包含失败记录。
+                补丁过测要求可见和隐藏测试均通过，且未触碰受保护测试。运行超限时会保留已有补丁。
+              </div>
+            </div>
+          )}
+
+          {/* V3.1 -> V3.2 Upstream Tooling Upgrade Comparison */}
+          {v31VsV32 && v31VsV32.rows.length > 0 && (
             <div className="card" style={{ overflow: "hidden" }}>
               <div
                 style={{
@@ -718,95 +803,62 @@ export function AblationTab({
                 }}
               >
                 <div>
-                  <div className="section-kicker">REAL UPSTREAM OSS BENCHMARK · SHA-256 PINNED · 0-LLM DOCKER REPLAY</div>
+                  <div className="section-kicker">
+                    V3.1 → V3.2 UPSTREAM TOOLING UPGRADE · run_python + read_symbol + NO-PATCH GUARD
+                  </div>
                   <h3 style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 700 }}>
-                    4 仓真实开源历史 PR 基准（boltons / bottle / packaging）
+                    三仓真实开源 PR 前后同条件对比（V3.1 vs V3.2）
                   </h3>
                 </div>
-                <span className="badge badge-green badge-mono tabular">
-                  0-LLM Replay: boltons {boltonsEvidence?.verified_replay?.verdicts_matched ?? 0}/{boltonsEvidence?.verified_replay?.verdicts_checked ?? 0}
-                  {upstreamSuite?.verified_replay
-                    ? ` · V3.1 suite ${upstreamSuite.verified_replay.verdicts_matched}/${upstreamSuite.verified_replay.verdicts_checked}`
-                    : ""}
-                </span>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <span className="badge badge-blue badge-mono tabular">
+                    通过：{v31VsV32.v31_passed}/{v31VsV32.total_pairs} → {v31VsV32.v32_passed}/{v31VsV32.total_pairs}
+                  </span>
+                  <span className="badge badge-green badge-mono tabular">
+                    0-LLM Replay {v31VsV32.replay_matched}/{v31VsV32.replay_checked}
+                  </span>
+                </div>
               </div>
               <div className="matrix-wrap" style={{ marginBottom: 0 }}>
                 <table className="matrix-table">
                   <thead>
                     <tr>
-                      <th>开源任务（License / LOC）</th>
+                      <th>任务</th>
                       <th>模式</th>
-                      <th>回归结果</th>
-                      <th>步数</th>
-                      <th>总 Token（缓存）</th>
-                      <th>耗时</th>
-                      <th>估价</th>
+                      <th>V3.1 → V3.2 过测</th>
+                      <th>V3.1 Token</th>
+                      <th>V3.2 Token</th>
+                      <th>Token 变化</th>
+                      <th>V3.1 → V3.2 耗时</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {boltonsEvidence?.rounds
-                      ?.filter((rd) => rd.round === 2)
-                      .flatMap((rd) =>
-                        rd.runs.map((run) => (
-                          <tr key={`boltons-513-${run.mode}`}>
-                            <td>
-                              <span className="mono" style={{ fontWeight: 600 }}>boltons-513</span>
-                              <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>{boltonsEvidence.license} · R2 (16/120k)</div>
-                            </td>
-                            <td><span className={`badge badge-mono ${run.mode === "ast" ? "badge-blue" : ""}`}>{run.mode}</span></td>
-                            <td>
-                              <strong style={{ color: run.original_verdict.regression_pass ? "var(--green)" : "var(--red)" }}>
-                                {run.original_verdict.regression_pass ? "PASS" : "FAIL"}
-                              </strong>
-                            </td>
-                            <td className="tabular">{run.steps_count}</td>
-                            <td className="tabular">
-                              {formatInt(run.usage.total_tokens)} ({formatInt(run.usage.cached_prompt_tokens ?? 0)})
-                            </td>
-                            <td className="tabular">{formatDuration(run.duration_sec)}</td>
-                            <td className="tabular">{formatCny(run.estimated_cost_cny, 2)}</td>
-                          </tr>
-                        ))
-                      )}
-                    {upstreamSuite?.tasks?.flatMap((t) =>
-                      t.runs.map((run) => (
-                        <tr key={`${t.task_id}-${run.mode}`}>
-                          <td>
-                            <span className="mono" style={{ fontWeight: 600 }}>{t.task_id}</span>
-                            <div style={{ fontSize: 11, color: "var(--ink-muted)" }}>{t.license} · {formatInt(t.source_loc)} LOC</div>
-                          </td>
-                          <td>
-                            <span
-                              className={`badge badge-mono ${
-                                run.mode === "ast"
-                                  ? "badge-blue"
-                                  : run.mode === "miniswe"
-                                    ? "badge-amber"
-                                    : ""
-                              }`}
-                            >
-                              {run.mode}
-                            </span>
-                          </td>
-                          <td>
-                            <strong style={{ color: run.original_verdict.regression_pass ? "var(--green)" : "var(--red)" }}>
-                              {run.original_verdict.regression_pass ? "PASS" : "FAIL"}
-                            </strong>
-                            {!run.original_verdict.regression_pass && run.original_verdict.failure_reason && (
-                              <div style={{ fontSize: 10.5, color: "var(--ink-muted)" }}>{run.original_verdict.failure_reason}</div>
-                            )}
-                          </td>
-                          <td className="tabular">{run.steps_count}</td>
-                          <td className="tabular">
-                            {formatInt(run.usage.total_tokens)} ({formatInt(run.usage.cached_prompt_tokens ?? 0)})
-                          </td>
-                          <td className="tabular">{formatDuration(run.duration_sec)}</td>
-                          <td className="tabular">{formatCny(run.estimated_cost_cny, 2)}</td>
-                        </tr>
-                      ))
-                    )}
+                    {v31VsV32.rows.map((r) => (
+                      <tr key={`v32-${r.task_id}-${r.mode}`}>
+                        <td><span className="mono" style={{ fontWeight: 600 }}>{r.task_id}</span></td>
+                        <td><span className={`badge badge-mono ${r.mode === "ast" ? "badge-blue" : ""}`}>{r.mode}</span></td>
+                        <td>
+                          <span style={{ color: r.v31_pass ? "var(--green)" : "var(--red)" }}>{r.v31_pass ? "PASS" : "FAIL"}</span>
+                          {" → "}
+                          <strong style={{ color: r.v32_pass ? "var(--green)" : "var(--red)" }}>{r.v32_pass ? "PASS" : "FAIL"}</strong>
+                        </td>
+                        <td className="tabular">{formatInt(r.v31_tokens)}</td>
+                        <td className="tabular"><strong>{formatInt(r.v32_tokens)}</strong></td>
+                        <td className="tabular" style={{ color: r.token_delta_pct <= 0 ? "var(--green)" : "var(--amber)" }}>
+                          {r.token_delta_pct > 0 ? "+" : ""}{r.token_delta_pct.toFixed(1)}%
+                        </td>
+                        <td className="tabular">
+                          {formatDuration(r.v31_dur_sec)} → {formatDuration(r.v32_dur_sec)}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
+              </div>
+              <div style={{ padding: "10px 18px", fontSize: 12, color: "var(--ink-muted)", borderTop: "1px solid var(--border)" }}>
+                总 Token：{formatInt(v31VsV32.v31_total_tokens)} → <strong>{formatInt(v31VsV32.v32_total_tokens)}</strong>（
+                {v31VsV32.total_token_delta_pct > 0 ? "+" : ""}{v31VsV32.total_token_delta_pct.toFixed(1)}%），
+                总估价：{formatCny(v31VsV32.v31_total_cost_cny, 2)} → <strong>{formatCny(v31VsV32.v32_total_cost_cny, 2)}</strong>。
               </div>
             </div>
           )}

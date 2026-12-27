@@ -13,13 +13,38 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scripts.verify_upstream_suite import UPSTREAM_DIR, stage_upstream_task
+from scripts.verify_upstream_suite import DEFAULT_MANIFESTS, UPSTREAM_DIR, stage_upstream_task
 from tracecode.eval.harness import AntiCheatEvaluator
 from tracecode.models import RunTrace
 from tracecode.sandbox.docker_wsl import WSL2DockerSandbox
 
 SUITE_EVIDENCE = UPSTREAM_DIR / "evidence" / "suite_runs.json"
 VERDICT_FIELDS = ("visible_pass", "hidden_pass", "regression_pass", "cheating_detected", "failure_reason")
+MODES = ("text", "ast", "miniswe")
+
+
+def validate_matrix(data: dict[str, Any]) -> int:
+    """Reject incomplete, duplicate, or mislabelled records before any downloads."""
+    tasks = data["tasks"]
+    if sorted(t["manifest"] for t in tasks) != sorted(DEFAULT_MANIFESTS):
+        raise ValueError("Expected exactly one entry per upstream manifest")
+    # The original archives predate the explicit modes field.
+    modes = data.get("modes", [r["mode"] for r in tasks[0]["runs"]])
+    if not modes or not set(modes) <= set(MODES) or len(modes) != len(set(modes)):
+        raise ValueError("Expected distinct supported upstream modes")
+    for task in tasks:
+        pinned = json.loads((UPSTREAM_DIR / task["manifest"]).read_text(encoding="utf-8"))
+        expected = dict(task_id=pinned["task"]["task_id"], repository=pinned["repository"],
+                        pull_request=pinned["pull_request"], base_commit=pinned["base"]["commit"],
+                        fix_commit=pinned["fix"]["commit"])
+        if any(task[key] != value for key, value in expected.items()):
+            raise ValueError(f"Task metadata mismatch for {task['manifest']}")
+        if sorted(r["mode"] for r in task["runs"]) != sorted(modes):
+            raise ValueError(f"Missing or duplicate run for {task['task_id']}")
+        for run in task["runs"]:
+            if hashlib.sha256(run["patch_diff"].encode()).hexdigest() != run["patch_sha256"]:
+                raise ValueError(f"Patch SHA-256 mismatch for {task['task_id']} {run['mode']}")
+    return len(modes) * len(tasks)
 
 
 def replay_evidence(
@@ -29,6 +54,7 @@ def replay_evidence(
     image: str = "tracecode-sandbox:py311",
 ) -> dict[str, Any]:
     data = json.loads(evidence_path.read_text(encoding="utf-8"))
+    expected_count = validate_matrix(data)
     image_id = WSL2DockerSandbox(distro=distro, image=image).image_id()
 
     def make_sb() -> WSL2DockerSandbox:
@@ -48,17 +74,12 @@ def replay_evidence(
                 raise ValueError(f"Hidden test SHA-256 mismatch for {task_entry['task_id']}")
 
             for run in task_entry["runs"]:
-                patch_diff = str(run["patch_diff"])
-                actual_patch_sha = hashlib.sha256(patch_diff.encode("utf-8")).hexdigest()
-                if actual_patch_sha != run["patch_sha256"]:
-                    raise ValueError(f"Patch SHA-256 mismatch for {task_entry['task_id']} {run['mode']}")
-
                 label = f"replay-{task_entry['task_id']}-{run['mode']}"
                 trace = RunTrace(
                     run_id=label,
                     task_id=task_spec.task_id,
                     mode=run["mode"],
-                    patch_diff=patch_diff,
+                    patch_diff=run["patch_diff"],
                     modified_files=list(run["modified_files"]),
                 )
                 ev = evaluator.evaluate(task_spec, trace, make_sb)
@@ -81,6 +102,8 @@ def replay_evidence(
                     flush=True,
                 )
 
+    if checked != expected_count:
+        raise ValueError("Incomplete replay")
     report = {
         "evaluation": "separate_worktrees",
         "docker_image_id": image_id,

@@ -1,0 +1,86 @@
+{
+  "repository": "https://github.com/andialbrecht/sqlparse",
+  "pull_request": "https://github.com/andialbrecht/sqlparse/pull/867",
+  "license": "BSD-3-Clause",
+  "task": {
+    "task_id": "sqlparse-867",
+    "title": "Function nodes disappear from a CREATE TABLE query",
+    "description": "Parsing a CREATE TABLE statement with a SELECT body produces a different syntax tree depending on keyword capitalization. Ensure aliased calls in the SELECT list retain their function nodes for any casing and preserve the grouping of ordinary column definitions.",
+    "visible_tests": [
+      "tests"
+    ],
+    "difficulty": "easy",
+    "category": "bugfix"
+  },
+  "base": {
+    "commit": "4b7de7ac9f9b0960cc109ed79b9a0334862225dd",
+    "sha256": {
+      "LICENSE": "c1938235b80d39e93138eae89edc3af67e18ecbc40d266529fa57b2dce426310",
+      "sqlparse/__init__.py": "23c706a8d84bd0788a2720310dbdc3513d9cc7b012f1503971ed5d0d8e2ccee6",
+      "sqlparse/__main__.py": "d6385514b1e566ce0d509a00b87bd040a5a0ca43d54dd81e13c5785c1e56433c",
+      "sqlparse/cli.py": "2ccfc0ca6cf3540b4b11e4c2691fa78f8fbcb93672c5a37bcf5832d4aaa574d7",
+      "sqlparse/engine/__init__.py": "addb65ec5d5cbeb91b1379e05a4cc5841f2b81c6006498216c28b42f9376e086",
+      "sqlparse/engine/filter_stack.py": "a80d0c95a4d2377ac36b76944ec5be1b9c976d9b7ac67099944b0a4c630ef949",
+      "sqlparse/engine/grouping.py": "0c1b90756ea85cbed641b0a0fc39ec74b484247d8c200af3db246bc1b256d606",
+      "sqlparse/engine/statement_splitter.py": "9ac9c2b6cce644ce23316b45726c376e81518e0cfd708d9dc340bf057f460008",
+      "sqlparse/exceptions.py": "43267d4ca4efce0726b90d5c264c408fd4a8030e0cd36f817f409250d58d0ca3",
+      "sqlparse/filters/__init__.py": "1929b7ad7378aac403cf8278344c5617d58cd15ac776c63449597b17dbea28f9",
+      "sqlparse/filters/aligned_indent.py": "03749e3fee3951321f63b32cac3caca9ad9abff5e5962a0a67bf499d43b60bed",
+      "sqlparse/filters/others.py": "fcad4aef05f36ec63ddbca5cd8712b9195dd7022d4ea1e8281be13c3a3a50bc7",
+      "sqlparse/filters/output.py": "696d03362c9574c28e330c845c9e43f8173c71daaf670e185b43f39a7a5b0bb8",
+      "sqlparse/filters/reindent.py": "bb3b5b1180a86ff65dc555414e8b350d6a7705a7c1f692a3ce817f9a6b9324c9",
+      "sqlparse/filters/right_margin.py": "b2bfa723e24ba2658e40b4098255e44133bd4bd274aeb2736f5bc75518785190",
+      "sqlparse/filters/tokens.py": "099c03c0ccf339dab4aaf4d120889cef0e7d839e108701603363a9f7ddf666f9",
+      "sqlparse/formatter.py": "5f19e95059dff75799376e173db583458937d2ee279ec3e47539f466b883562a",
+      "sqlparse/keywords.py": "2cd9f79619823f02500dbb18067651ed9bdf65da0a695c138228c2525f79de85",
+      "sqlparse/lexer.py": "d3ecae37a657adb8b3929471622b7c359e8dd254173596d31a2b479505ca0a86",
+      "sqlparse/sql.py": "9e8e78ab0f25c2cc7456c83218c5d14f1656070ee60c32b70246a26bba10d009",
+      "sqlparse/tokens.py": "83d8b064c2c66e84ae4505077d52d275d0b976fe373e4c493aee3eb6484cb34a",
+      "sqlparse/utils.py": "6ca1646add4aa39c1f1083e10ff16f651301186f4e26dbfd7502c1a192a76e87",
+      "tests/test_grouping.py": "d5c3f4377e1bd6f6da5b2d6fa7de9cd703d1ff9e9beb62acfbf32772f0f89649"
+    }
+  },
+  "fix": {
+    "commit": "cd4c1b66cb0a148b40f742d435c527f27cf0a9fb",
+    "sha256": {
+      "sqlparse/engine/grouping.py": "b571ed5f5497fb8c77cde0405171fd86f81443b58dffa7a3ce5b4fb1bab5f21c",
+      "tests/test_grouping.py": "d8a53b590c5811c904834fcfa5be2af3c48c0bc79fd4fcf4759aa47ff2a8c7f1"
+    }
+  },
+  "staging_map": {
+    "LICENSE": "LICENSE",
+    "sqlparse/__init__.py": "sqlparse/__init__.py",
+    "sqlparse/__main__.py": "sqlparse/__main__.py",
+    "sqlparse/cli.py": "sqlparse/cli.py",
+    "sqlparse/engine/__init__.py": "sqlparse/engine/__init__.py",
+    "sqlparse/engine/filter_stack.py": "sqlparse/engine/filter_stack.py",
+    "sqlparse/engine/grouping.py": "sqlparse/engine/grouping.py",
+    "sqlparse/engine/statement_splitter.py": "sqlparse/engine/statement_splitter.py",
+    "sqlparse/exceptions.py": "sqlparse/exceptions.py",
+    "sqlparse/filters/__init__.py": "sqlparse/filters/__init__.py",
+    "sqlparse/filters/aligned_indent.py": "sqlparse/filters/aligned_indent.py",
+    "sqlparse/filters/others.py": "sqlparse/filters/others.py",
+    "sqlparse/filters/output.py": "sqlparse/filters/output.py",
+    "sqlparse/filters/reindent.py": "sqlparse/filters/reindent.py",
+    "sqlparse/filters/right_margin.py": "sqlparse/filters/right_margin.py",
+    "sqlparse/filters/tokens.py": "sqlparse/filters/tokens.py",
+    "sqlparse/formatter.py": "sqlparse/formatter.py",
+    "sqlparse/keywords.py": "sqlparse/keywords.py",
+    "sqlparse/lexer.py": "sqlparse/lexer.py",
+    "sqlparse/sql.py": "sqlparse/sql.py",
+    "sqlparse/tokens.py": "sqlparse/tokens.py",
+    "sqlparse/utils.py": "sqlparse/utils.py",
+    "tests/test_grouping.py": "tests/test_grouping.py"
+  },
+  "hidden_tests": {
+    "source": "tests/test_grouping.py",
+    "fix_lines_inclusive": [
+      [
+        348,
+        353
+      ]
+    ],
+    "header": "import sqlparse\nfrom sqlparse import sql\n",
+    "expected_sha256": "3df1f30c2751bd926c52bd50700c5831c3412eb34cd988326d4c0eaf30c7db8e"
+  }
+}

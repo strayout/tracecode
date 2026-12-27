@@ -2,6 +2,11 @@ import type { HealthResponse } from "../types";
 
 export const DEFAULT_TAURI_API_BASE = "http://127.0.0.1:8799";
 
+function desktopBase(): string {
+  const port = (window as Window & { __TRACECODE_PORT__?: number }).__TRACECODE_PORT__;
+  return port === 18799 || port === 18800 ? `http://127.0.0.1:${port}` : DEFAULT_TAURI_API_BASE;
+}
+
 export function isTauriRuntime(): boolean {
   if (typeof window === "undefined") return false;
   const w = window as unknown as Record<string, unknown>;
@@ -11,14 +16,14 @@ export function isTauriRuntime(): boolean {
 export function apiUrl(path: string): string {
   const normalized = path.startsWith("/") ? path : `/${path}`;
   if (isTauriRuntime()) {
-    return `${DEFAULT_TAURI_API_BASE}${normalized}`;
+    return `${desktopBase()}${normalized}`;
   }
   return normalized;
 }
 
 export function consoleUrl(): string {
   if (isTauriRuntime()) {
-    return `${DEFAULT_TAURI_API_BASE}/console`;
+    return `${desktopBase()}/console`;
   }
   return "/console";
 }
@@ -39,7 +44,7 @@ export function getTauriInvoke():
 
 export async function probeHealthWithRetries(
   isCancelled: () => boolean,
-  maxAttempts = 10
+  maxAttempts = isTauriRuntime() ? 30 : 10
 ): Promise<HealthResponse | null> {
   if (!isTauriRuntime() && typeof window !== "undefined" && window.location.protocol === "file:") {
     return null;
@@ -52,7 +57,8 @@ export async function probeHealthWithRetries(
       const res = await fetch(apiUrl("/api/health"), { signal: controller.signal });
       if (res.ok) {
         const data = (await res.json()) as HealthResponse | null;
-        if (data && data.status === "ok") {
+        if (data?.service === "tracecode" && data.status === "ok" &&
+            (!isTauriRuntime() || (data.dynamic_escalation && data.model_profiles))) {
           return data;
         }
       }

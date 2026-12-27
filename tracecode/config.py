@@ -39,6 +39,7 @@ class Settings(BaseModel):
     sandbox_backend: Literal["docker_wsl", "docker_local", "local_temp"] = Field(default="docker_wsl")
     wsl_distro: str = Field(default="Ubuntu-E")
     docker_image: str = Field(default="tracecode-sandbox:py311")
+    docker_reuse_container: bool = Field(default=False)
     cmd_timeout_sec: int = Field(default=20, ge=1, le=300)
     db_path: Path = Field(default_factory=lambda: PROJECT_ROOT / "data" / "tracecode.db")
     runs_dir: Path = Field(default_factory=lambda: PROJECT_ROOT / "data" / "runs")
@@ -80,6 +81,9 @@ def load_settings(env_file: Path | str | None = None) -> Settings:
     art_env = os.getenv("TRACECODE_ARTIFACTS_DIR", "").strip()
     tr_env = os.getenv("TRACECODE_TRANSCRIPTS_DIR", "").strip()
 
+    docker_reuse_raw = os.getenv("TRACECODE_DOCKER_REUSE_CONTAINER", "").strip().lower()
+    docker_reuse = docker_reuse_raw in {"1", "true", "yes"}
+
     return Settings(
         openai_base_url=os.getenv("OPENAI_BASE_URL", "").strip(),
         openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
@@ -92,6 +96,7 @@ def load_settings(env_file: Path | str | None = None) -> Settings:
         wsl_distro=os.getenv("TRACECODE_WSL_DISTRO", "Ubuntu-E").strip() or "Ubuntu-E",
         docker_image=os.getenv("TRACECODE_DOCKER_IMAGE", "tracecode-sandbox:py311").strip()
         or "tracecode-sandbox:py311",
+        docker_reuse_container=docker_reuse,
         cmd_timeout_sec=int(os.getenv("TRACECODE_CMD_TIMEOUT", "20")),
         db_path=Path(db_env) if db_env else PROJECT_ROOT / "data" / "tracecode.db",
         runs_dir=Path(runs_env) if runs_env else PROJECT_ROOT / "data" / "runs",

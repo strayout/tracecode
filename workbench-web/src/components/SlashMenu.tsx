@@ -1,31 +1,32 @@
+import { useEffect, useRef } from "react";
 import type { SlashCommandDef } from "../types";
 
 export const SLASH_COMMANDS: SlashCommandDef[] = [
-  { command: "/plan", label: "Plan mode", description: "Switch to read-only planning mode" },
+  { command: "/plan", label: "只读规划", description: "先分析项目，暂不修改" },
   {
     command: "/compact",
-    label: "Compact context",
-    description: "Run context compaction on active run",
+    label: "压缩上下文",
+    description: "压缩当前任务的上下文",
     requiresRun: true,
   },
-  { command: "/diff", label: "Show changes", description: "Open Changes & Diff inspector" },
-  { command: "/test", label: "Run tests", description: "Ask agent to run project tests and summarize" },
+  { command: "/diff", label: "查看变更", description: "查看补丁与文件差异" },
+  { command: "/test", label: "运行测试", description: "运行项目测试并汇总结果" },
   {
     command: "/apply",
-    label: "Preview apply",
-    description: "Preview applying current patch to local project",
+    label: "预览应用",
+    description: "预览补丁对本地项目的影响",
     requiresRun: true,
   },
   {
     command: "/rollback",
-    label: "Rollback patch",
-    description: "Open Changes to confirm restoration of the backup",
+    label: "回滚补丁",
+    description: "在变更面板中确认恢复备份",
     requiresRun: true,
   },
-  { command: "/clear", label: "New thread", description: "Clear active view and start a fresh thread" },
-  { command: "/cost", label: "Checks & cost", description: "Open latency, token cache, and checks tab" },
-  { command: "/explore", label: "Explore strategy", description: "Switch strategy to Explore Subagent" },
-  { command: "/goal", label: "Toggle goal judge", description: "Enable or disable /goal rubric evaluation" },
+  { command: "/clear", label: "新建会话", description: "结束当前视图，开始新会话" },
+  { command: "/cost", label: "检查与费用", description: "查看耗时、缓存与测试记录" },
+  { command: "/explore", label: "探索模式", description: "使用子代理进行探索" },
+  { command: "/goal", label: "目标检查", description: "切换目标完成度评估" },
 ];
 
 interface SlashMenuProps {
@@ -43,10 +44,14 @@ export function SlashMenu({
   onSelect,
   onHover,
 }: SlashMenuProps) {
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    list.current?.children[activeIndex]?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex]);
   if (items.length === 0) return null;
 
   return (
-    <div className="slash-menu" role="listbox" aria-label="Slash commands">
+    <div ref={list} className="slash-menu" role="listbox" aria-label="快捷命令">
       {items.map((item, idx) => {
         const disabled = Boolean(item.requiresRun && !hasActiveRun);
         return (
@@ -58,11 +63,10 @@ export function SlashMenu({
             className={`slash-item ${idx === activeIndex ? "active" : ""} ${
               disabled ? "disabled" : ""
             }`}
-            onMouseEnter={() => onHover(idx)}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              if (!disabled) onSelect(item);
-            }}
+            onMouseMove={() => { if (!disabled && activeIndex !== idx) onHover(idx); }}
+            onMouseDown={e => e.preventDefault()}
+            disabled={disabled}
+            onClick={() => onSelect(item)}
           >
             <span className="slash-cmd mono">{item.command}</span>
             <span className="slash-label">{item.label}</span>

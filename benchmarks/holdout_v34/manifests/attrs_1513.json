@@ -1,0 +1,96 @@
+{
+  "repository": "https://github.com/python-attrs/attrs",
+  "pull_request": "https://github.com/python-attrs/attrs/pull/1513",
+  "license": "MIT",
+  "base": {
+    "commit": "ab7f8b2f4c0f747d5b1575247ce35e5adaad182e",
+    "sha256": {
+      "LICENSE": "882115c95dfc2af1eeb6714f8ec6d5cbcabf667caff8729f42420da63f714e9f",
+      "src/attr/__init__.py": "7ce608bedd5e192a90adee2e092dec256299d26c00b82f140faa9b6b9392f7f5",
+      "src/attr/_cmp.py": "dcd9f54e3c659546225ff9c9a159c4917a0393484cd4360a8f90c4ec665ee22d",
+      "src/attr/_compat.py": "c7483b88450e9c15490bbdb3c850a06f578aab2c52fbb7f62c69cdc99febf79b",
+      "src/attr/_config.py": "746ab7c51e9f819105e9406dfcbd13f9e507201e22e37911987d0fdbcb09570f",
+      "src/attr/_funcs.py": "231e481134dfcf9174d45fb5d8c17f0921689889f687c6faec4555cf6802b411",
+      "src/attr/_make.py": "2f523d40e00bdfddf701610b07ff69420bf4d1d0bd7d4018e080d580b4e4184f",
+      "src/attr/_next_gen.py": "050b42525cf08368161d3617050beb118067cc152b0ef3b9eeed0fcba5023e17",
+      "src/attr/_version_info.py": "c3847e1580b734afe43241945899583f87150251fd1d1682fae9b77dc8d89073",
+      "src/attr/converters.py": "1a50de3b33de4c581e0412db8fd1b9ec4cf994093af2e85200b45827f7b17bce",
+      "src/attr/exceptions.py": "6f8bcc6e7a10dd5a7059986aad88bfb2c5d508af28d9ce074124b4f5c49433da",
+      "src/attr/filters.py": "64188a58ba774742df099b2aed7d75a67f565fc36c952db05cce23b272ce19cf",
+      "src/attr/setters.py": "e7e75c4fadc640adf938d1334a07d70a46c1ee93e4691faabf5e669b83d54b34",
+      "src/attr/validators.py": "d419d8193b98bd2b9c1842388eef913cd26d795cc6d1995f5a92625a84851d0f",
+      "src/attrs/__init__.py": "47168064dc1888487e7dcbc72d936943f0d62a78bbdccfe3c443c47ed8aad597",
+      "src/attrs/converters.py": "f244258eb5707d24d1bbc20dc0493c488d1e1abce659fb6c4fbaccd04ab2a213",
+      "src/attrs/exceptions.py": "0020829a0d7dfaf0c56833d8f6f165d7df523d709030dfdb10db380c02e3ce6b",
+      "src/attrs/filters.py": "54e50c66e83db8453a754b80d1d1758c89d42b43cbddf2e03f45414b977e0831",
+      "src/attrs/setters.py": "78bd5889d6105774f687dfd2608652651d4501c1c66f54ee093cb41342efd925",
+      "src/attrs/validators.py": "c5ccbac03e53b5391d086d5fe1759ba1c3d23b47da06393921f5497cfe92523d",
+      "tests/__init__.py": "5be230fa13a76b43315ce684e1e849c7104db7aa30af69f7d91144b4b665e2d3",
+      "tests/test_validators.py": "38a0acf953517b194d249b07a185a689d7e9db7a92c9a9f759531a0f39bf277c",
+      "tests/utils.py": "4c346bc2af0a686e7b2a78044b3c8ca3ab497398b38b9de4bca10421a3b24e30"
+    }
+  },
+  "fix": {
+    "commit": "af9c510912ce604a94896cc35c27368d5baf6ae6",
+    "sha256": {
+      "src/attr/validators.py": "9b7411cd94c036be1fd82e1e55d528160d753605d66a4f166ade2a4131a1bdcb",
+      "tests/test_validators.py": "5e74777c4c6442606679fb0022d37b4dbd0cd679bade6f1f8847f4b6b9536085"
+    }
+  },
+  "staging_map": {
+    "LICENSE": "LICENSE",
+    "src/attr/__init__.py": "attr/__init__.py",
+    "src/attr/_cmp.py": "attr/_cmp.py",
+    "src/attr/_compat.py": "attr/_compat.py",
+    "src/attr/_config.py": "attr/_config.py",
+    "src/attr/_funcs.py": "attr/_funcs.py",
+    "src/attr/_make.py": "attr/_make.py",
+    "src/attr/_next_gen.py": "attr/_next_gen.py",
+    "src/attr/_version_info.py": "attr/_version_info.py",
+    "src/attr/converters.py": "attr/converters.py",
+    "src/attr/exceptions.py": "attr/exceptions.py",
+    "src/attr/filters.py": "attr/filters.py",
+    "src/attr/setters.py": "attr/setters.py",
+    "src/attr/validators.py": "attr/validators.py",
+    "src/attrs/__init__.py": "attrs/__init__.py",
+    "src/attrs/converters.py": "attrs/converters.py",
+    "src/attrs/exceptions.py": "attrs/exceptions.py",
+    "src/attrs/filters.py": "attrs/filters.py",
+    "src/attrs/setters.py": "attrs/setters.py",
+    "src/attrs/validators.py": "attrs/validators.py",
+    "tests/__init__.py": "tests/__init__.py",
+    "tests/test_validators.py": "tests/test_validators.py",
+    "tests/utils.py": "tests/utils.py"
+  },
+  "hidden_tests": {
+    "source": "tests/test_validators.py",
+    "fix_lines_inclusive": [
+      [
+        13,
+        14
+      ],
+      [
+        36,
+        38
+      ],
+      [
+        100,
+        114
+      ]
+    ],
+    "expected_sha256": "ef817d11296540ed69ec8e9c8423e1949cc3f1dec49bcf15ac228b8c745c0a7a"
+  },
+  "task": {
+    "task_id": "attrs_1513",
+    "title": "Keep validator state consistent across nested disabled contexts",
+    "description": "Using attr.validators.disabled() inside another disabled context can unexpectedly re-enable validation in the outer block. Make the context manager safely nestable, including when validation was already turned off by the caller or a block raises. Preserve public API and existing behavior for ordinary usage. Do not modify tests.",
+    "target_files": [
+      "attr/validators.py"
+    ],
+    "visible_tests": [
+      "tests"
+    ],
+    "category": "bugfix",
+    "difficulty": "medium"
+  }
+}

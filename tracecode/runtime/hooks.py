@@ -318,11 +318,15 @@ def make_stop_verification_hook(
     *,
     max_edit_nudges: int | None = None,
     max_narration_nudges: int | None = None,
+    require_patch_on_bugfix: bool = False,
+    max_no_patch_nudges: int = 1,
 ) -> StopHook:
     edit_budget = max_nudges if max_edit_nudges is None else max_edit_nudges
     narration_budget = max_nudges if max_narration_nudges is None else max_narration_nudges
+    no_patch_budget = max(0, int(max_no_patch_nudges))
     edit_nudges = 0
     narration_nudges = 0
+    no_patch_nudges = 0
 
     def _stop(
         _step_index: int,
@@ -331,7 +335,7 @@ def make_stop_verification_hook(
         assistant_text: str = "",
         last_test_passed: bool | None = None,
     ) -> HookOutcome | None:
-        nonlocal edit_nudges, narration_nudges
+        nonlocal edit_nudges, narration_nudges, no_patch_nudges
         tests_verified = bool(ran_tests_after_edit and (last_test_passed is not False))
         if modified_files and not tests_verified and edit_nudges < edit_budget:
             edit_nudges += 1
@@ -346,6 +350,15 @@ def make_stop_verification_hook(
                 force_continue_prompt=(
                     "You modified source files without a passing `run_tests` afterward. "
                     "Please call `run_tests` to verify your fix before finishing."
+                )
+            )
+        if require_patch_on_bugfix and not modified_files and no_patch_nudges < no_patch_budget:
+            no_patch_nudges += 1
+            return HookOutcome(
+                force_continue_prompt=(
+                    "You have not edited any source file yet for this bugfix task. "
+                    "Please apply the minimal required fix and verify it with `run_python` / `run_tests`, "
+                    "or state clearly why the task cannot be fixed in the repository."
                 )
             )
         if is_premature_narration(assistant_text) and narration_nudges < narration_budget:

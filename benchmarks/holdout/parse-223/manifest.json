@@ -1,0 +1,37 @@
+{
+  "base": {
+    "commit": "738447715c76f8ebc460b33320307faccafbc599",
+    "sha256": {
+      "LICENSE": "2cc9942fe3f52a669c1fbb4e0bae9a27300d56564a382e954845c3256c4cabe2",
+      "parse.py": "5ed40f26621818c2cc3b7fbbafa5ce7c606cafd7fe9c5c29a71074273f7abf63",
+      "tests/test_bugs.py": "1af3ed43dbe4820c7fc0d331aa0929d340a6e03d75c188f8f9e804609d61dd48",
+      "tests/test_findall.py": "45d2ecfbf0aa629c8cd8d80057f23d1f6681024e71d74a503c6bb283f65f518f",
+      "tests/test_parse.py": "a82432151fe17195c43c11b485f7a6b8346b952c114b28b9f69363ac71562de5",
+      "tests/test_parsetype.py": "371f16c4ef613b475e3ba4584bd5a9b0a32d8c827b09d5b43e6e6cd39fa60964",
+      "tests/test_pattern.py": "545b713d3c4b23ea5d5768bd4ec204efa2ab2d43d7fd97778d0ee13313d9ce16",
+      "tests/test_result.py": "3e05661c99243da94bf4656676abc385619eb2326146c9c34a63683da1c237e9",
+      "tests/test_search.py": "a33e824ab4d2b6c4767c4d99c13139e17212d1b11e5b727a0617a8487b6ee561"
+    }
+  },
+  "fix": {
+    "commit": "cd6bf203ab0353c038a0556fbbe0851ff56f539d",
+    "sha256": {
+      "parse.py": "2698dc9972e19d837dbc8cf9fb0c750bb5f60b7dee75b4d9bddddd66d2e27464",
+      "tests/test_bugs.py": "8fc7ee183792084fa47c0cd889c7a3c7d1cfbe5b9df6b7b5ee13d9b9fe6c7302"
+    }
+  },
+  "repository": "https://github.com/r1chardj0n3s/parse",
+  "pull_request": "https://github.com/r1chardj0n3s/parse/pull/223",
+  "license": "MIT",
+  "task": {
+    "task_id": "parse-223",
+    "title": "ISO timestamps sometimes lose a microsecond",
+    "description": "Parsing an ISO timestamp with {:ti} sometimes returns a datetime one microsecond earlier than the input. Preserve fractional seconds to datetime precision, interpreting shorter fractions correctly and truncating excess precision. Keep the public API and timezone behavior intact.",
+    "visible_tests": [
+      "tests"
+    ],
+    "target_files": [
+      "parse.py"
+    ]
+  }
+}

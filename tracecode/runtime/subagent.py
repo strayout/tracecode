@@ -12,7 +12,7 @@ from tracecode.tools.filesystem import ReadFileState, make_filesystem_tools
 from tracecode.tools.registry import ToolDef, ToolRegistry
 
 EXPLORE_SYSTEM_PROMPT = """You are TraceCode's isolated read-only codebase exploration subagent.
-Your job is to inspect the repository quickly using ONLY read-only tools (`list_files`, `search_text`, `read_file`, `search_ast`) and return a concise, high-signal report for the parent coding agent.
+Your job is to inspect the repository quickly using ONLY read-only tools (`list_files`, `search_text`, `read_file`, `search_ast`, `read_symbol`, `find_references`) and return a concise, high-signal report for the parent coding agent.
 
 Rules:
 1. You have NO write or execution tools. Do not attempt to edit files or run tests.
@@ -26,7 +26,7 @@ Rules:
 _ALLOWED_READONLY_FS_TOOLS = frozenset({"list_files", "search_text", "read_file"})
 
 
-def _build_readonly_explore_registry(sandbox: SandboxBackend) -> ToolRegistry:
+def _build_readonly_explore_registry(sandbox: SandboxBackend, enable_reference_tools: bool = True) -> ToolRegistry:
     reg = ToolRegistry(max_output_chars=8000, offload_large_outputs=False)
     rf_state = ReadFileState()
     for t in make_filesystem_tools(
@@ -43,6 +43,8 @@ def _build_readonly_explore_registry(sandbox: SandboxBackend) -> ToolRegistry:
         if t.name in _ALLOWED_READONLY_FS_TOOLS:
             reg.register(t)
     for t in make_ast_tools(sandbox):
+        if not enable_reference_tools and t.name in {"repo_map", "find_references"}:
+            continue
         reg.register(t)
     return reg
 
@@ -52,6 +54,7 @@ def make_explore_subagent_tool(
     llm: BaseLLMClient,
     *,
     parent_cancel_event: threading.Event | None = None,
+    enable_reference_tools: bool = True,
     max_steps: int = 4,
     max_tokens: int = 20000,
     cmd_timeout_sec: int = 20,
@@ -73,7 +76,7 @@ def make_explore_subagent_tool(
         if parent_cancel_event is not None and parent_cancel_event.is_set():
             return "[Explore Subagent Report | status=aborted]\nCancelled by parent before exploration started."
 
-        ro_registry = _build_readonly_explore_registry(sandbox)
+        ro_registry = _build_readonly_explore_registry(sandbox, enable_reference_tools)
         eff_max_tokens = max(1, int(max_tokens))
         if remaining_tokens_fn is not None:
             rem = int(remaining_tokens_fn())
@@ -83,7 +86,7 @@ def make_explore_subagent_tool(
         inner_runtime = AgentRuntime(
             llm,
             max_steps=max(1, int(max_steps)),
-            max_tokens=max(1000, eff_max_tokens),
+            max_tokens=eff_max_tokens,
             cmd_timeout_sec=cmd_timeout_sec,
             permission_mode="plan_readonly",
             enable_v2_features=True,
@@ -119,7 +122,9 @@ def make_explore_subagent_tool(
             registry=ro_registry,
             cancel_event=parent_cancel_event,
             initial_messages=None,
-            system_prompt_override=EXPLORE_SYSTEM_PROMPT,
+            system_prompt_override=(EXPLORE_SYSTEM_PROMPT.replace("`find_references`", "`find_references`, `repo_map`")
+                                    if enable_reference_tools
+                                    else EXPLORE_SYSTEM_PROMPT.replace(", `find_references`", "")),
         )
         if on_usage is not None:
             on_usage(sub_trace.total_usage, int(sub_trace.total_llm_ms))
@@ -136,7 +141,7 @@ def make_explore_subagent_tool(
                     seen_files.add(p)
                     inspected_files.append(p)
             for tr in st.tool_results:
-                if tr.ok and tr.name in {"search_ast", "search_text"} and tr.output:
+                if tr.ok and tr.name in {"search_ast", "search_text", "find_references"} and tr.output:
                     first_lines = tr.output.splitlines()[:6]
                     for ln in first_lines:
                         if ":" in ln:

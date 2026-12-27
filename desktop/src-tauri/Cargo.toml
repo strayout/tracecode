@@ -1,7 +1,7 @@
 [package]
 name = "tracecode-desktop"
-version = "2.0.0"
-description = "TraceCode v2 — Observable Coding Agent Runtime & Evaluation Workbench"
+version = "3.3.0"
+description = "TraceCode — Observable Coding Agent Runtime & Evaluation Workbench"
 edition = "2021"
 
 [lib]

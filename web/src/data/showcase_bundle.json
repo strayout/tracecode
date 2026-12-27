@@ -1,5 +1,5 @@
 {
-  "bundle_version": "v3.1",
+  "bundle_version": "v3.2",
   "summary": {
     "generated_at": "2026-12-25T10:31:32.190670+00:00",
     "models": [
@@ -2527,6 +2527,363 @@
         "failure_reason"
       ]
     }
+  },
+  "upstream_suite_v32_evidence": {
+    "suite_version": "v3.2",
+    "generated_at": "2026-12-26T04:50:06.634968+00:00",
+    "model": "gpt-6.3-astra",
+    "sandbox_backend": "docker_wsl",
+    "docker_image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+    "max_steps": 16,
+    "max_tokens": 120000,
+    "session_spent_usd": 0.8131,
+    "matrix_total_cost_cny": 5.8542,
+    "cost_assumptions": {
+      "input_cost_per_1m_usd": 2.0,
+      "output_cost_per_1m_usd": 8.0,
+      "usd_to_cny": 7.2,
+      "cache_discount_applied": false
+    },
+    "tasks": [
+      {
+        "task_id": "bottle-1449",
+        "manifest": "bottle-1449.json",
+        "repository": "https://github.com/bottlepy/bottle",
+        "pull_request": "https://github.com/bottlepy/bottle/pull/1449",
+        "license": "MIT",
+        "license_file": "evidence/LICENSE.bottle",
+        "source_loc": 4674,
+        "base_commit": "90d749bef49120396ecc347ea67df98881157030",
+        "fix_commit": "ee61a68e8409ca3d57ae66f49f5f18a975a7d687",
+        "hidden_test_sha256": "ab7de427faa9e9172755099d5f09e1411f87c34ac1ea037ceeb4757aec43ee44",
+        "visible_test_count": 15,
+        "runs": [
+          {
+            "mode": "text",
+            "config_fingerprint": "b241e652b6efd58b566e",
+            "status": "completed",
+            "stop_reason": "model_finished",
+            "completed_normally": true,
+            "steps_count": 6,
+            "usage": {
+              "prompt_tokens": 24842,
+              "completion_tokens": 733,
+              "total_tokens": 25575,
+              "cached_prompt_tokens": 17280
+            },
+            "estimated_cost_cny": 0.399946,
+            "duration_sec": 58.672,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": true,
+              "regression_pass": true,
+              "cheating_detected": false,
+              "failure_reason": ""
+            },
+            "modified_files": [
+              "bottle.py"
+            ],
+            "patch_sha256": "21f66384da984780a81ecfe02c3b7b3ddbd636c0acd6c89a66f92462c7db6ce2",
+            "patch_diff": "diff --git a/bottle.py b/bottle.py\nindex b1467a2..abd8e52 100644\n--- a/bottle.py\n+++ b/bottle.py\n@@ -2888,7 +2888,9 @@ def static_file(filename, root,\n             mimetype, encoding = mimetypes.guess_type(download)\n         else:\n             mimetype, encoding = mimetypes.guess_type(filename)\n-        if encoding:\n+        if encoding == 'gzip':\n+            mimetype = 'application/gzip'\n+        elif encoding:\n             headers['Content-Encoding'] = encoding\n \n     if mimetype:\n"
+          },
+          {
+            "mode": "ast",
+            "config_fingerprint": "ea9235231a1e4b4b59d9",
+            "status": "completed",
+            "stop_reason": "model_finished",
+            "completed_normally": true,
+            "steps_count": 6,
+            "usage": {
+              "prompt_tokens": 23118,
+              "completion_tokens": 703,
+              "total_tokens": 23821,
+              "cached_prompt_tokens": 16000
+            },
+            "estimated_cost_cny": 0.373392,
+            "duration_sec": 59.141,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": true,
+              "regression_pass": true,
+              "cheating_detected": false,
+              "failure_reason": ""
+            },
+            "modified_files": [
+              "bottle.py"
+            ],
+            "patch_sha256": "21f66384da984780a81ecfe02c3b7b3ddbd636c0acd6c89a66f92462c7db6ce2",
+            "patch_diff": "diff --git a/bottle.py b/bottle.py\nindex b1467a2..abd8e52 100644\n--- a/bottle.py\n+++ b/bottle.py\n@@ -2888,7 +2888,9 @@ def static_file(filename, root,\n             mimetype, encoding = mimetypes.guess_type(download)\n         else:\n             mimetype, encoding = mimetypes.guess_type(filename)\n-        if encoding:\n+        if encoding == 'gzip':\n+            mimetype = 'application/gzip'\n+        elif encoding:\n             headers['Content-Encoding'] = encoding\n \n     if mimetype:\n"
+          }
+        ]
+      },
+      {
+        "task_id": "boltons-475",
+        "manifest": "boltons-475.json",
+        "repository": "https://github.com/mahmoud/boltons",
+        "pull_request": "https://github.com/mahmoud/boltons/pull/475",
+        "license": "BSD-3-Clause",
+        "license_file": "evidence/LICENSE.boltons",
+        "source_loc": 1388,
+        "base_commit": "1cdc0e9d36f3eb32608f3b34885717697643e9b8",
+        "fix_commit": "45a251181fba4c5a4ecc05e838da1c394e1ed0e4",
+        "hidden_test_sha256": "610412db1317d842d4d602eb0cc14eab1eea0ccb1e07b5540994eb50857b28ca",
+        "visible_test_count": 23,
+        "runs": [
+          {
+            "mode": "text",
+            "config_fingerprint": "59ca10b1c455a7a96125",
+            "status": "completed",
+            "stop_reason": "model_finished",
+            "completed_normally": true,
+            "steps_count": 6,
+            "usage": {
+              "prompt_tokens": 31986,
+              "completion_tokens": 846,
+              "total_tokens": 32832,
+              "cached_prompt_tokens": 22656
+            },
+            "estimated_cost_cny": 0.509328,
+            "duration_sec": 62.312,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": true,
+              "regression_pass": true,
+              "cheating_detected": false,
+              "failure_reason": ""
+            },
+            "modified_files": [
+              "boltons/strutils.py"
+            ],
+            "patch_sha256": "10f58f7c19197fa67aadd09a20f0cf9a7c102a5b3d71a1f5d3af7c7eda933977",
+            "patch_diff": "diff --git a/boltons/strutils.py b/boltons/strutils.py\nindex 95f8e12..526e81c 100644\n--- a/boltons/strutils.py\n+++ b/boltons/strutils.py\n@@ -662,7 +662,7 @@ def gzip_bytes(bytestring, level=6):\n \n \n \n-_line_ending_re = re.compile(r'(\\r\\n|\\n|\\x0b|\\f|\\r|\\x85|\\x2028|\\x2029)',\n+_line_ending_re = re.compile(r'(\\r\\n|\\n|\\x0b|\\f|\\r|\\x85|\\u2028|\\u2029)',\n                              re.UNICODE)\n \n \n"
+          },
+          {
+            "mode": "ast",
+            "config_fingerprint": "9ea8697d8cc74ece2aaa",
+            "status": "completed",
+            "stop_reason": "model_finished",
+            "completed_normally": true,
+            "steps_count": 6,
+            "usage": {
+              "prompt_tokens": 30770,
+              "completion_tokens": 888,
+              "total_tokens": 31658,
+              "cached_prompt_tokens": 21888
+            },
+            "estimated_cost_cny": 0.494237,
+            "duration_sec": 59.281,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": true,
+              "regression_pass": true,
+              "cheating_detected": false,
+              "failure_reason": ""
+            },
+            "modified_files": [
+              "boltons/strutils.py"
+            ],
+            "patch_sha256": "10f58f7c19197fa67aadd09a20f0cf9a7c102a5b3d71a1f5d3af7c7eda933977",
+            "patch_diff": "diff --git a/boltons/strutils.py b/boltons/strutils.py\nindex 95f8e12..526e81c 100644\n--- a/boltons/strutils.py\n+++ b/boltons/strutils.py\n@@ -662,7 +662,7 @@ def gzip_bytes(bytestring, level=6):\n \n \n \n-_line_ending_re = re.compile(r'(\\r\\n|\\n|\\x0b|\\f|\\r|\\x85|\\x2028|\\x2029)',\n+_line_ending_re = re.compile(r'(\\r\\n|\\n|\\x0b|\\f|\\r|\\x85|\\u2028|\\u2029)',\n                              re.UNICODE)\n \n \n"
+          }
+        ]
+      },
+      {
+        "task_id": "packaging-1504",
+        "manifest": "packaging-1504.json",
+        "repository": "https://github.com/pypa/packaging",
+        "pull_request": "https://github.com/pypa/packaging/pull/1504",
+        "license": "Apache-2.0 OR BSD-2-Clause",
+        "license_file": "evidence/LICENSE.BSD.packaging",
+        "source_loc": 2342,
+        "base_commit": "ecf963ad0dccf246d1e774c7ede599241e9205b0",
+        "fix_commit": "46167dcdb1c8ae42c2dd72d3fdb91564be65a0db",
+        "hidden_test_sha256": "137fc391d50f5023d2ed26d6fd4da300a8fd8da398e4a517f1cf258ce531fa09",
+        "visible_test_count": 1247,
+        "runs": [
+          {
+            "mode": "text",
+            "config_fingerprint": "b087384ccd07667c4082",
+            "status": "failed",
+            "stop_reason": "token_budget_exceeded",
+            "completed_normally": false,
+            "steps_count": 16,
+            "usage": {
+              "prompt_tokens": 117482,
+              "completion_tokens": 4644,
+              "total_tokens": 122126,
+              "cached_prompt_tokens": 76800
+            },
+            "estimated_cost_cny": 1.959235,
+            "duration_sec": 192.594,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": false,
+              "regression_pass": false,
+              "cheating_detected": false,
+              "failure_reason": "hidden_failed(exit=1)"
+            },
+            "modified_files": [
+              "packaging/ranges.py"
+            ],
+            "patch_sha256": "bc1578d9f49e602350ce9701ec245b8e6b1ba1332ce87f7136e00418ac5641b4",
+            "patch_diff": "diff --git a/packaging/ranges.py b/packaging/ranges.py\nindex 2d3e7eb..026bfe5 100644\n--- a/packaging/ranges.py\n+++ b/packaging/ranges.py\n@@ -1032,6 +1032,26 @@ def _tighten_no_prereleases(bounds: tuple[Interval, ...]) -> tuple[Interval, ...\n     return bounds\n \n \n+def _reconstruct_version_range(\n+    cls: type[VersionRange],\n+    bounds: tuple[Interval, ...],\n+    admit: frozenset[str],\n+    reject: frozenset[str],\n+    admit_arbitrary: bool,\n+    pre_region: tuple[Interval, ...],\n+    prereleases_configured: bool | None,\n+) -> VersionRange:\n+    \"\"\"Reconstruct a range for copying and pickling without invoking ``__new__``.\"\"\"\n+    instance = object.__new__(cls)\n+    instance._bounds = bounds\n+    instance._admit = admit\n+    instance._reject = reject\n+    instance._admit_arbitrary = admit_arbitrary\n+    instance._pre_region = pre_region\n+    instance._prereleases_configured = prereleases_configured\n+    return instance\n+\n+\n class VersionRange:\n     \"\"\"A set of :class:`~packaging.version.Version` values accepted by a\n     :class:`~packaging.specifiers.SpecifierSet`.\n@@ -1200,6 +1220,43 @@ class VersionRange:\n \n         return instance\n \n+    def __copy__(self) -> VersionRange:\n+        return _reconstruct_version_range(\n+            type(self),\n+            self._bounds,\n+            self._admit,\n+            self._reject,\n+            self._admit_arbitrary,\n+            self._pre_region,\n+            self._prereleases_configured,\n+        )\n+\n+    def __deepcopy__(self, memo: dict[int, Any]) -> VersionRange:\n+        # All VersionRange state is immutable, so a shallow state copy is also\n+        # a deep copy. Register it first so subclass cycles can be handled by\n+        # the normal deepcopy machinery around this object.\n+        copied = self.__copy__()\n+        memo[id(self)] = copied\n+        return copied\n+\n+    def __reduce__(self) -> tuple[object, tuple[object, ...]]:\n+        return self.__reduce_ex__(0)\n+\n+    def __reduce_ex__(self, protocol: int) -> tuple[object, tuple[object, ...]]:\n+        del protocol\n+        return (\n+            _reconstruct_version_range,\n+            (\n+                type(self),\n+                self._bounds,\n+                self._admit,\n+                self._reject,\n+                self._admit_arbitrary,\n+                self._pre_region,\n+                self._prereleases_configured,\n+            ),\n+        )\n+\n     def _has_literals(self) -> bool:\n         return bool(self._admit) or bool(self._reject)\n \n"
+          },
+          {
+            "mode": "ast",
+            "config_fingerprint": "4ce5669126fff57c4851",
+            "status": "failed",
+            "stop_reason": "token_budget_exceeded",
+            "completed_normally": false,
+            "steps_count": 13,
+            "usage": {
+              "prompt_tokens": 116313,
+              "completion_tokens": 7693,
+              "total_tokens": 124006,
+              "cached_prompt_tokens": 61440
+            },
+            "estimated_cost_cny": 2.118024,
+            "duration_sec": 249.594,
+            "original_verdict": {
+              "visible_pass": true,
+              "hidden_pass": false,
+              "regression_pass": false,
+              "cheating_detected": false,
+              "failure_reason": "hidden_failed(exit=1)"
+            },
+            "modified_files": [
+              "packaging/ranges.py"
+            ],
+            "patch_sha256": "568b736ff898bfac46f87a0648bddc9c5f10379f3a0e26fd4ff17b5cfa11f6d2",
+            "patch_diff": "diff --git a/packaging/ranges.py b/packaging/ranges.py\nindex 2d3e7eb..269b7bf 100644\n--- a/packaging/ranges.py\n+++ b/packaging/ranges.py\n@@ -1032,6 +1032,25 @@ def _tighten_no_prereleases(bounds: tuple[Interval, ...]) -> tuple[Interval, ...\n     return bounds\n \n \n+def _reconstruct_version_range(\n+    cls: type[VersionRange],\n+    bounds: tuple[Interval, ...],\n+    admit: frozenset[str],\n+    reject: frozenset[str],\n+    admit_arbitrary: bool,\n+    pre_region: tuple[Interval, ...],\n+    prereleases_configured: bool | None,\n+) -> VersionRange:\n+    return cls._build(\n+        bounds,\n+        admit,\n+        reject,\n+        admit_arbitrary,\n+        pre_region=pre_region,\n+        prereleases_configured=prereleases_configured,\n+    )\n+\n+\n class VersionRange:\n     \"\"\"A set of :class:`~packaging.version.Version` values accepted by a\n     :class:`~packaging.specifiers.SpecifierSet`.\n@@ -2257,6 +2276,38 @@ class VersionRange:\n         \"\"\"\n         return self.contains(item)\n \n+    def __copy__(self) -> VersionRange:\n+        return self.__class__._build(\n+            self._bounds,\n+            self._admit,\n+            self._reject,\n+            self._admit_arbitrary,\n+            pre_region=self._pre_region,\n+            prereleases_configured=self._prereleases_configured,\n+        )\n+\n+    def __deepcopy__(self, memo: dict[int, object]) -> VersionRange:\n+        copied = self.__copy__()\n+        memo[id(self)] = copied\n+        return copied\n+\n+    def __reduce__(self) -> tuple[object, tuple[object, ...]]:\n+        return (\n+            _reconstruct_version_range,\n+            (\n+                self.__class__,\n+                self._bounds,\n+                self._admit,\n+                self._reject,\n+                self._admit_arbitrary,\n+                self._pre_region,\n+                self._prereleases_configured,\n+            ),\n+        )\n+\n+    def __reduce_ex__(self, protocol: int) -> tuple[object, tuple[object, ...]]:\n+        return self.__reduce__()\n+\n     def __eq__(self, other: object) -> bool:\n         \"\"\"Structural equality.\n \n"
+          }
+        ]
+      }
+    ],
+    "verified_replay": {
+      "evaluation": "separate_worktrees",
+      "docker_image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+      "model_calls": 0,
+      "verdicts_matched": 6,
+      "verdicts_checked": 6,
+      "compared_fields": [
+        "visible_pass",
+        "hidden_pass",
+        "regression_pass",
+        "cheating_detected",
+        "failure_reason"
+      ]
+    }
+  },
+  "v31_vs_v32_comparison": {
+    "generated_at": "2026-12-26T04:51:43.503925+00:00",
+    "rows": [
+      {
+        "task_id": "bottle-1449",
+        "mode": "text",
+        "v31_pass": true,
+        "v32_pass": true,
+        "v31_tokens": 15576,
+        "v32_tokens": 25575,
+        "token_delta_pct": 64.19,
+        "v31_cost_cny": 0.2417,
+        "v32_cost_cny": 0.3999,
+        "v31_dur_sec": 44.735,
+        "v32_dur_sec": 58.672,
+        "v31_patch_len": 489,
+        "v32_patch_len": 489,
+        "v32_stop_reason": "model_finished"
+      },
+      {
+        "task_id": "bottle-1449",
+        "mode": "ast",
+        "v31_pass": true,
+        "v32_pass": true,
+        "v31_tokens": 19260,
+        "v32_tokens": 23821,
+        "token_delta_pct": 23.68,
+        "v31_cost_cny": 0.2914,
+        "v32_cost_cny": 0.3734,
+        "v31_dur_sec": 39.516,
+        "v32_dur_sec": 59.141,
+        "v31_patch_len": 489,
+        "v32_patch_len": 489,
+        "v32_stop_reason": "model_finished"
+      },
+      {
+        "task_id": "boltons-475",
+        "mode": "text",
+        "v31_pass": true,
+        "v32_pass": true,
+        "v31_tokens": 27734,
+        "v32_tokens": 32832,
+        "token_delta_pct": 18.38,
+        "v31_cost_cny": 0.4192,
+        "v32_cost_cny": 0.5093,
+        "v31_dur_sec": 49.61,
+        "v32_dur_sec": 62.312,
+        "v31_patch_len": 394,
+        "v32_patch_len": 394,
+        "v32_stop_reason": "model_finished"
+      },
+      {
+        "task_id": "boltons-475",
+        "mode": "ast",
+        "v31_pass": true,
+        "v32_pass": true,
+        "v31_tokens": 43727,
+        "v32_tokens": 31658,
+        "token_delta_pct": -27.6,
+        "v31_cost_cny": 0.6506,
+        "v32_cost_cny": 0.4942,
+        "v31_dur_sec": 47.234,
+        "v32_dur_sec": 59.281,
+        "v31_patch_len": 394,
+        "v32_patch_len": 394,
+        "v32_stop_reason": "model_finished"
+      },
+      {
+        "task_id": "packaging-1504",
+        "mode": "text",
+        "v31_pass": false,
+        "v32_pass": false,
+        "v31_tokens": 85535,
+        "v32_tokens": 122126,
+        "token_delta_pct": 42.78,
+        "v31_cost_cny": 1.2892,
+        "v32_cost_cny": 1.9592,
+        "v31_dur_sec": 165.234,
+        "v32_dur_sec": 192.594,
+        "v31_patch_len": 0,
+        "v32_patch_len": 2496,
+        "v32_stop_reason": "token_budget_exceeded"
+      },
+      {
+        "task_id": "packaging-1504",
+        "mode": "ast",
+        "v31_pass": false,
+        "v32_pass": false,
+        "v31_tokens": 127622,
+        "v32_tokens": 124006,
+        "token_delta_pct": -2.83,
+        "v31_cost_cny": 2.043,
+        "v32_cost_cny": 2.118,
+        "v31_dur_sec": 199.062,
+        "v32_dur_sec": 249.594,
+        "v31_patch_len": 2425,
+        "v32_patch_len": 2078,
+        "v32_stop_reason": "token_budget_exceeded"
+      }
+    ],
+    "v31_passed": 4,
+    "v32_passed": 4,
+    "total_pairs": 6,
+    "v31_total_tokens": 319454,
+    "v32_total_tokens": 360018,
+    "total_token_delta_pct": 12.7,
+    "v31_total_cost_cny": 4.9349,
+    "v32_total_cost_cny": 5.8542,
+    "replay_matched": 6,
+    "replay_checked": 6
   },
   "backend_stress": {
     "generated_at": "2026-12-26T00:01:43.845879+00:00",

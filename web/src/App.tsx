@@ -598,6 +598,7 @@ export function App() {
             routerGate={showcaseBundle.router_v30_to_v31_gate ?? null}
             boltonsEvidence={showcaseBundle.boltons_513_evidence ?? null}
             upstreamSuite={showcaseBundle.upstream_suite_evidence ?? null}
+            v31VsV32={showcaseBundle.v31_vs_v32_comparison ?? null}
             tasks={showcaseBundle.tasks}
             runs={runs}
             onJumpToRun={handleJumpToRun}

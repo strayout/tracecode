@@ -19,7 +19,7 @@ export function DiffViewer({ patchDiff, compact = false, maxLines }: DiffViewerP
   if (sections.length === 0) {
     return (
       <div className="empty-subtle-box">
-        No file changes recorded yet for this run.
+        本次运行暂无文件变更。
       </div>
     );
   }
@@ -58,7 +58,7 @@ export function DiffViewer({ patchDiff, compact = false, maxLines }: DiffViewerP
         ))}
         {hiddenCount > 0 && (
           <div className="diff-truncated-note">
-            … {hiddenCount} more lines (open Changes inspector for full diff)
+            … {hiddenCount} 行折叠，请在「变更」中查看完整差异
           </div>
         )}
       </div>

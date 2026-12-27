@@ -127,8 +127,16 @@ def test_explore_subagent_isolation_no_recursion_and_cancellation(tmp_path: Path
         assert "scheduler/intervals.py" in report
         assert "Tokens spent: 440" in report
 
-        # Strictly read-only tools only: NO write/edit/run_tests/explore_codebase
-        assert seen_tool_sets[0] == {"list_files", "search_text", "read_file", "search_ast"}
+        # Strictly read-only tools only: NO write/edit/run_tests/run_python/explore_codebase
+        assert seen_tool_sets[0] == {
+            "list_files",
+            "search_text",
+            "read_file",
+            "search_ast",
+            "read_symbol",
+            "find_references",
+            "repo_map",
+        }
         assert seen_message_counts[0] == 2  # fresh [system, user] only
         assert sb.modified_files() == []
 
@@ -159,7 +167,15 @@ def test_explore_subagent_isolation_no_recursion_and_cancellation(tmp_path: Path
             if turn == 1:
                 # Inner subagent call (same LLM instance): verify NO explore_codebase (no recursion!)
                 assert "explore_codebase" not in tset
-                assert tset == {"list_files", "search_text", "read_file", "search_ast"}
+                assert tset == {
+                    "list_files",
+                    "search_text",
+                    "read_file",
+                    "search_ast",
+                    "read_symbol",
+                    "find_references",
+                    "repo_map",
+                }
                 return LLMResponse(text="Found bug in scheduler/intervals.py:5.", tool_calls=[])
             return LLMResponse(text="Exploration complete.", tool_calls=[])
 
@@ -904,9 +920,9 @@ def test_v3_workbench_apis_and_dual_frontend_serving(tmp_path: Path):
     )
 
     with TestClient(app) as client:
-        # Version 3.0.0 & dual-frontend serving
+        # Version 3.3.0 & dual-frontend serving
         h = client.get("/api/health").json()
-        assert h["version"] == "3.0.0"
+        assert h["version"] == "3.3.0"
         assert "WORKBENCH_V3" in client.get("/").text
         assert "WORKBENCH_V3" in client.get("/workbench").text
         assert "CONSOLE_V2" in client.get("/console").text

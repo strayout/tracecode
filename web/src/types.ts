@@ -391,6 +391,36 @@ export interface RouterCalibrationSummary {
   v31_auto?: { passed: number; runs: number; total_tokens: number; cost_cny: number; lh01_tokens?: number };
 }
 
+export interface V31VsV32Row {
+  task_id: string;
+  mode: string;
+  v31_pass: boolean;
+  v32_pass: boolean;
+  v31_tokens: number;
+  v32_tokens: number;
+  token_delta_pct: number;
+  v31_cost_cny: number;
+  v32_cost_cny: number;
+  v31_dur_sec: number;
+  v32_dur_sec: number;
+  v32_stop_reason: string;
+}
+
+export interface V31VsV32Comparison {
+  generated_at: string;
+  rows: V31VsV32Row[];
+  v31_passed: number;
+  v32_passed: number;
+  total_pairs: number;
+  v31_total_tokens: number;
+  v32_total_tokens: number;
+  total_token_delta_pct: number;
+  v31_total_cost_cny: number;
+  v32_total_cost_cny: number;
+  replay_matched: number;
+  replay_checked: number;
+}
+
 export interface ShowcaseBundle {
   bundle_version: string;
   summary: BenchmarkSummary;
@@ -403,6 +433,8 @@ export interface ShowcaseBundle {
   router_v30_to_v31_gate?: RouterCalibrationSummary | null;
   boltons_513_evidence?: Boltons513Evidence | null;
   upstream_suite_evidence?: UpstreamSuiteEvidence | null;
+  upstream_suite_v32_evidence?: UpstreamSuiteEvidence | null;
+  v31_vs_v32_comparison?: V31VsV32Comparison | null;
   tasks: TaskSpec[];
   runs: BundleRun[];
   audit_highlights: AuditHighlight[];

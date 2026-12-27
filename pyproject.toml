@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tracecode"
-version = "0.1.0"
+version = "3.3.0"
 description = "Observable, controllable coding agent runtime with hardened Docker sandbox and anti-cheat evaluation"
 requires-python = ">=3.11"
 dependencies = [
@@ -20,6 +20,9 @@ dependencies = [
 dev = [
     "pytest>=8.0",
 ]
+
+[project.scripts]
+tracecode = "tracecode.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["tracecode*"]

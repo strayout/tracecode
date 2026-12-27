@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "frozen_at": "2026-12-26T10:06:57.419431+00:00",
+  "model": "gpt-6.3-astra",
+  "image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+  "api_mode": "auto",
+  "runtime_sha256": "146fa573bbe27b1586bc0006a364f846be71fdf748dda5593b2afdabe8c38a49",
+  "modes": [
+    "text",
+    "ast"
+  ],
+  "tasks": [
+    {
+      "task_id": "humanize_329",
+      "repository": "https://github.com/python-humanize/humanize",
+      "pull_request": "https://github.com/python-humanize/humanize/pull/329",
+      "base_commit": "7574e0cc377d80db0d2756fc2c5e0b8799a6f8b4",
+      "fix_commit": "823ad6096e1e5ba82ea876ce761fc2efebd76157",
+      "manifest_sha256": "64a326fcfa20b8797fc486d74991e906a8ba7a37c8a3a3b32db53be997418918",
+      "snapshot_sha256": "b3e4b30f47321f5c411554c9e146724141b99c16e38a2d5f3f33f2e04269d2e7",
+      "hidden_sha256": "4b2fea7472bf1faa81f88065f6f2c3dbc708b79e07d425e38ea12e2fd6e3c507"
+    },
+    {
+      "task_id": "more-itertools-1276",
+      "repository": "https://github.com/more-itertools/more-itertools",
+      "pull_request": "https://github.com/more-itertools/more-itertools/pull/1276",
+      "base_commit": "3ea9b009b19db0e01a83d51cee43e9935c0d657f",
+      "fix_commit": "8a930acd4fa0222af8209ae84806c18f260ee9a3",
+      "manifest_sha256": "c2ea12c44c9122581e4d7bc1db4e479c9a5d1d55920d4773a23fae911688d5fb",
+      "snapshot_sha256": "ae216639cc8c8f100d41ec1f7c0eaa57636f50bfffa08414dfe30f703b89c841",
+      "hidden_sha256": "bf05c2f1f045cc813295abddd85687f510c06990994039cf1f2c9885adf51a92"
+    },
+    {
+      "task_id": "parse-223",
+      "repository": "https://github.com/r1chardj0n3s/parse",
+      "pull_request": "https://github.com/r1chardj0n3s/parse/pull/223",
+      "base_commit": "738447715c76f8ebc460b33320307faccafbc599",
+      "fix_commit": "cd6bf203ab0353c038a0556fbbe0851ff56f539d",
+      "manifest_sha256": "d811ca85f0dcee8790abba5f739d7d24b235966d1164032b5ea2cddbd2865f2a",
+      "snapshot_sha256": "e38e86a800967958b5099368661e355fa535c1716df2be04650b42036ab45efc",
+      "hidden_sha256": "17bac457910de9808e15be08306a81280a1f28ee3b1aff39bebcee4aa959e2f5"
+    }
+  ],
+  "max_steps": 12,
+  "max_tokens": 65000,
+  "context_char_budget": 32000,
+  "cmd_timeout_sec": 45,
+  "pricing_cny_per_1m": {
+    "input": 14.4,
+    "output": 57.6
+  }
+}

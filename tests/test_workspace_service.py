@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -16,7 +17,8 @@ from tracecode.runtime.workspace import WorkspaceService, build_local_project_ta
 from tracecode.sandbox.base import is_safe_project_root, should_exclude_path
 from tracecode.sandbox.local_temp import LocalTempSandbox
 
-HARMONY_SRC = Path(r"E:\resume\01-求职\实战交付\harmony-doc-qa-local")
+_DEFAULT_PROJ_ENV = os.getenv("TRACECODE_DEFAULT_PROJECT_PATH", "").strip()
+HARMONY_SRC = Path(_DEFAULT_PROJ_ENV) if _DEFAULT_PROJ_ENV else None
 
 
 def test_exclusion_rules_and_project_root_safety(tmp_path: Path):
@@ -123,9 +125,10 @@ def test_workspace_apply_and_rollback_on_temp_copy(tmp_path: Path):
     assert not (proj_dir / "src" / "notes.txt").exists()
 
 
-@pytest.mark.skipif(not HARMONY_SRC.is_dir(), reason="OpenHarmony RAG repo not present")
+@pytest.mark.skipif(HARMONY_SRC is None or not HARMONY_SRC.is_dir(), reason="TRACECODE_DEFAULT_PROJECT_PATH not configured or missing")
 def test_openharmony_rag_copy_excludes_large_data_and_registers(tmp_path: Path):
-    # Ensure we never touch E:\resume\... — only register and inspect a temp copy.
+    # Ensure we never mutate the configured project — only register and inspect a temp copy.
+    assert HARMONY_SRC is not None
     copy_dir = tmp_path / "harmony_copy"
     shutil.copytree(HARMONY_SRC, copy_dir, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
     sb = LocalTempSandbox()

@@ -1,0 +1,89 @@
+{
+  "run_id": "v34-distro_319__gpt-6.3-astra__dynamic",
+  "stop_reason": "token_budget_exceeded",
+  "steps": [
+    {
+      "step": 1,
+      "tokens": 1344,
+      "tests": [],
+      "guardrail": null
+    },
+    {
+      "step": 2,
+      "tokens": 2750,
+      "tests": [],
+      "guardrail": null
+    },
+    {
+      "step": 3,
+      "tokens": 3613,
+      "tests": [],
+      "guardrail": null
+    },
+    {
+      "step": 4,
+      "tokens": 3734,
+      "tests": [
+        {
+          "target": "tests/test_distro.py::TestOSRelease::test_opensuse42_os_release",
+          "exit": 0
+        },
+        {
+          "target": "tests/test_distro.py::TestOSRelease::test_debian8_os_release",
+          "exit": 0
+        },
+        {
+          "target": "tests/test_distro.py::TestOSRelease::test_fedora19_os_release",
+          "exit": 0
+        }
+      ],
+      "guardrail": null
+    },
+    {
+      "step": 5,
+      "tokens": 3833,
+      "tests": [
+        {
+          "target": "all",
+          "exit": 1
+        }
+      ],
+      "guardrail": null
+    },
+    {
+      "step": 6,
+      "tokens": 4605,
+      "tests": [
+        {
+          "target": "tests/test_distro.py::TestOSRelease",
+          "exit": 1
+        }
+      ],
+      "guardrail": "escalated_to_explore"
+    },
+    {
+      "step": 7,
+      "tokens": 5414,
+      "tests": [],
+      "guardrail": null
+    },
+    {
+      "step": 8,
+      "tokens": 8052,
+      "tests": [],
+      "guardrail": "stop_verification_nudge"
+    },
+    {
+      "step": 9,
+      "tokens": 8136,
+      "tests": [],
+      "guardrail": null
+    },
+    {
+      "step": 10,
+      "tokens": 8621,
+      "tests": [],
+      "guardrail": "token_budget_exceeded"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "repository": "https://github.com/sdispater/tomlkit",
+  "pull_request": "https://github.com/sdispater/tomlkit/pull/759",
+  "license": "MIT",
+  "base": {
+    "commit": "38ef24895ffc04b7c51bbd14c663ac2c42f4b885",
+    "sha256": {
+      "LICENSE": "f2f9b460ba719da6626add264d3782f275a4ff7aab677beda08b330911e23adb",
+      "tests/test_container_updates.py": "12aee76936e1f05ee4db2f23afca17fd9a8e85473e9f6813387d40a3d379b13e",
+      "tomlkit/__init__.py": "3bfb693c1757a03108f789ba9e31fa36488ecbf5a986ba83f057b28e0c17d5cc",
+      "tomlkit/_compat.py": "7a1521d5d7466e4e9f65cfd586de32fa6c87abef5c20ad14558063efd5c790e4",
+      "tomlkit/_types.py": "0611c08906a898981bfcd5511e777c50c656e9940ca4c20bddf7ddeae2486853",
+      "tomlkit/_utils.py": "918ff19fee05209a5b99b6c3af533f8636fe35d87ad152d93310b87347fd7805",
+      "tomlkit/api.py": "6f735c929a1294e947b58b0dad467182bc337312f4f5d1999b9bef4f42fc9937",
+      "tomlkit/container.py": "2626c36d135437905a4e93c866615ceb1c5328dfe73ff96b780160e5bed89f62",
+      "tomlkit/exceptions.py": "d5b58a0f077b65c93919b4d523380931f927c51a1a0752e570e900e598556e05",
+      "tomlkit/items.py": "14c2f9adeba335036b77d5383127d5abc5d414387eaed216abb3b5ddb5b8dec2",
+      "tomlkit/parser.py": "03e9a04be2451ee38530834cb60f147e23dbfbae97136999fbdd251beeba9f05",
+      "tomlkit/source.py": "2be326699043ae118d762fc4293ccdbf9e49d88f529af367cc9caf5bef45cefb",
+      "tomlkit/toml_document.py": "3824e45977773f9f04653e120fcfdd75cd58a6431aaad952e7fb2d1d306630e2",
+      "tomlkit/toml_file.py": "d14e26e415728ee41dd2dd2bfa653e92879fa976e69ec3dd00de8a7bbd56e5d0"
+    }
+  },
+  "fix": {
+    "commit": "a1d1c7e4aa09ee1b911ed26c5284362d31af58b6",
+    "sha256": {
+      "tests/test_toml_document.py": "6f40d3e6c44a500d2a582c1116464c283a163ff6050796f2feca5ea20c9c76b8",
+      "tomlkit/container.py": "e0e79e295689a823308c9c4681767dfea8c627c8b891511bb5e5713364c5ba68"
+    }
+  },
+  "staging_map": {
+    "LICENSE": "LICENSE",
+    "tests/test_container_updates.py": "tests/test_container_updates.py",
+    "tomlkit/__init__.py": "tomlkit/__init__.py",
+    "tomlkit/_compat.py": "tomlkit/_compat.py",
+    "tomlkit/_types.py": "tomlkit/_types.py",
+    "tomlkit/_utils.py": "tomlkit/_utils.py",
+    "tomlkit/api.py": "tomlkit/api.py",
+    "tomlkit/container.py": "tomlkit/container.py",
+    "tomlkit/exceptions.py": "tomlkit/exceptions.py",
+    "tomlkit/items.py": "tomlkit/items.py",
+    "tomlkit/parser.py": "tomlkit/parser.py",
+    "tomlkit/source.py": "tomlkit/source.py",
+    "tomlkit/toml_document.py": "tomlkit/toml_document.py",
+    "tomlkit/toml_file.py": "tomlkit/toml_file.py"
+  },
+  "hidden_tests": {
+    "source": "tests/test_toml_document.py",
+    "fix_lines_inclusive": [
+      [
+        10,
+        10
+      ],
+      [
+        15,
+        15
+      ],
+      [
+        1877,
+        1895
+      ]
+    ]
+  },
+  "task": {
+    "task_id": "tomlkit_759",
+    "title": "Keep TOML valid when appending after a nested dotted key",
+    "description": "Parsing a TOML document whose last line is a nested dotted key and appending a sibling can join the new assignment to the previous line. Ensure a top-level document and an ordinary table both serialize to parseable TOML, preserving inline comments, whitespace and existing newlines. Keys may be nested to arbitrary depth. Keep the public API and tests unchanged.",
+    "target_files": [
+      "tomlkit/container.py"
+    ],
+    "visible_tests": [
+      "tests/test_container_updates.py"
+    ],
+    "category": "bugfix",
+    "difficulty": "medium"
+  }
+}

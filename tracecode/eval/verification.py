@@ -15,7 +15,7 @@ from tracecode.eval.harness import audit_and_filter_patch, split_diff_sections
 from tracecode.models import RunTrace, utc_now_iso
 from tracecode.sandbox.base import is_safe_project_root, should_exclude_path, validate_rel_path
 from tracecode.sandbox.docker_local import LocalDockerSandbox
-from tracecode.sandbox.docker_wsl import WSL2DockerSandbox, _tar_directory_bytes
+from tracecode.sandbox.docker_wsl import WSL2DockerSandbox, verification_snapshot
 
 # Runs inside the disposable container. Use pytest's structured outcomes rather than
 # trusting summaries printed by tests. Keep exceptions, capture and source out of exports.
@@ -144,7 +144,7 @@ def verify_patch(trace: RunTrace, root: Path, command: str, cfg: Settings) -> Ve
     if any(should_exclude_path(validate_rel_path(p)) for p in paths):
         raise ValueError("Patch touches an excluded path.")
 
-    snapshot = _tar_directory_bytes(root, max_archive_bytes=128 * 1024 * 1024)
+    snapshot = verification_snapshot(root)
     if cfg.sandbox_backend == "docker_local":
         image = LocalDockerSandbox(image=cfg.docker_image).image_id()
         def sandbox():

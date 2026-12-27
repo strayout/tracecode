@@ -16,6 +16,7 @@ def build_tool_registry(
     sandbox: SandboxBackend,
     *,
     enable_ast: bool = False,
+    enable_reference_tools: bool = True,
     allow_test_edits: bool = False,
     extra_test_paths: list[str] | None = None,
     cmd_timeout_sec: int = 20,
@@ -30,6 +31,7 @@ def build_tool_registry(
     max_output_chars: int = 6000,
     use_tool_output_limits: bool = True,
     enable_read_dedup: bool = False,
+    include_run_python: bool = True,
 ) -> ToolRegistry:
     registry = ToolRegistry(
         max_output_chars=max_output_chars,
@@ -53,9 +55,13 @@ def build_tool_registry(
     ):
         registry.register(t)
     if enable_ast:
-        for t in make_ast_tools(sandbox):
+        for t in make_ast_tools(sandbox, read_file_state=read_file_state):
+            if not enable_reference_tools and t.name in {"repo_map", "find_references"}:
+                continue
             registry.register(t)
-    for t in make_execution_tools(sandbox, default_timeout_sec=cmd_timeout_sec):
+    for t in make_execution_tools(
+        sandbox, default_timeout_sec=cmd_timeout_sec, include_run_python=include_run_python
+    ):
         registry.register(t)
     if extra_tools:
         for t in sorted(extra_tools, key=lambda x: x.name):

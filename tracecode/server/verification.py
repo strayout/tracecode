@@ -22,7 +22,7 @@ def verification_router(store: TraceRepository, settings: Settings) -> APIRouter
 
     @router.post("/api/runs/{run_id}/verify")
     def verify(run_id: str, body: VerificationRequest) -> Verification:
-        if settings.sandbox_backend != "docker_wsl":
+        if settings.sandbox_backend not in {"docker_wsl", "docker_local"}:
             raise HTTPException(409, "Clean verification requires the Docker backend.")
         loaded = store.load_full_run(run_id)
         project = store.get_project(body.project_id)
@@ -45,7 +45,7 @@ def verification_router(store: TraceRepository, settings: Settings) -> APIRouter
         except TimeoutError as exc:
             raise HTTPException(504, "Docker verification timed out.") from exc
         except (RuntimeError, OSError) as exc:
-            raise HTTPException(503, "Verification unavailable. Check WSL, Docker image and pytest dependencies.") from exc
+            raise HTTPException(503, "Verification unavailable. Check the Docker service, image and pytest dependencies.") from exc
         finally:
             capacity.release()
 

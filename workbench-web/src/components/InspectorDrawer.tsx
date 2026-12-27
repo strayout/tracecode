@@ -47,7 +47,7 @@ import {
   parseUnifiedDiff,
 } from "../utils/format";
 import { DiffViewer } from "./DiffViewer";
-import { PatchVerification } from "./PatchVerification";
+import { PatchVerification, type VerificationReport } from "./PatchVerification";
 
 interface InspectorDrawerProps {
   tab: InspectorTab;
@@ -149,6 +149,8 @@ export function InspectorDrawer({
   // Apply / Rollback state
   const [applyPreview, setApplyPreview] = useState<ApplyPreviewResponse | null>(null);
   const [applyBusy, setApplyBusy] = useState(false);
+  const [verification, setVerification] = useState<VerificationReport | null>(null);
+  const [verifying, setVerifying] = useState(false);
   const [applyBanner, setApplyBanner] = useState<{
     kind: "ok" | "conflict" | "err";
     title: string;
@@ -266,7 +268,7 @@ export function InspectorDrawer({
           const out = res ? (res.ok ? res.output : res.error || res.output) : "";
           testRuns.push({
             step: s.step_index,
-            target: String(tc.arguments?.target ?? "(default suite)"),
+            target: String(tc.arguments?.target ?? "（默认测试集）"),
             output: out,
             outcome: parsePytestOutcome(out),
           });
@@ -303,7 +305,7 @@ export function InspectorDrawer({
         const detail = await readErrorDetail(resp);
         setApplyBanner({
           kind: "conflict",
-          title: "SHA-256 Conflict Detected (HTTP 409)",
+          title: "文件摘要冲突（HTTP 409）",
           detail,
         });
         return;
@@ -314,14 +316,14 @@ export function InspectorDrawer({
       if (!data.applicable) {
         setApplyBanner({
           kind: "conflict",
-          title: "Patch cannot be cleanly applied",
-          detail: data.error || "Target repository state does not match patch baseline.",
+          title: "补丁存在冲突",
+          detail: data.error || "项目当前状态与补丁基线不一致。",
         });
       }
     } catch (err) {
       setApplyBanner({
         kind: "err",
-        title: "Preview failed",
+        title: "预览失败",
         detail: err instanceof Error ? err.message : String(err),
       });
     } finally {
@@ -330,20 +332,25 @@ export function InspectorDrawer({
   };
 
   const handleApply = async () => {
-    if (!trace || !isLiveConnected) return;
+    if (!trace || !isLiveConnected || verifying || applyBusy) return;
     setApplyBusy(true);
     setApplyBanner(null);
     try {
       const resp = await fetch(apiUrl(`/api/runs/${encodeURIComponent(trace.run_id)}/apply`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
+        body: JSON.stringify(verification ? {
+          precondition: {
+            snapshot_sha256: verification.snapshot_sha256,
+            patch_sha256: verification.patch_sha256,
+          },
+        } : {}),
       });
       if (resp.status === 409) {
         const detail = await readErrorDetail(resp);
         setApplyBanner({
           kind: "conflict",
-          title: "SHA-256 Conflict — Apply Blocked (HTTP 409)",
+          title: "文件已更改，已阻止应用（HTTP 409）",
           detail,
         });
         return;
@@ -355,20 +362,21 @@ export function InspectorDrawer({
         deleted_files?: string[];
       };
       setApplyPreview(null);
+      setVerification(null);
       const count =
         (data.modified_files?.length ?? 0) +
         (data.created_files?.length ?? 0) +
         (data.deleted_files?.length ?? 0);
       setApplyBanner({
         kind: "ok",
-        title: "Applied to project",
-        detail: `Safely updated ${count} file(s) with byte-exact backup ready for rollback.`,
+        title: "已应用到本地项目",
+        detail: `已更新 ${count} 个文件，已保留可回滚的原始备份。`,
       });
       onRefreshTree();
     } catch (err) {
       setApplyBanner({
         kind: "err",
-        title: "Apply failed",
+        title: "应用失败",
         detail: err instanceof Error ? err.message : String(err),
       });
     } finally {
@@ -390,7 +398,7 @@ export function InspectorDrawer({
         const detail = await readErrorDetail(resp);
         setApplyBanner({
           kind: "conflict",
-          title: "SHA-256 Conflict — Rollback Blocked (HTTP 409)",
+          title: "文件已更改，已阻止回滚（HTTP 409）",
           detail,
         });
         return;
@@ -401,18 +409,19 @@ export function InspectorDrawer({
         removed_files?: string[];
       };
       setApplyPreview(null);
+      setVerification(null);
       setApplyBanner({
         kind: "ok",
-        title: "Rolled back cleanly",
-        detail: `Restored ${data.restored_files?.length ?? 0} file(s), removed ${
+        title: "已回滚",
+        detail: `已恢复 ${data.restored_files?.length ?? 0} 个文件，已删除 ${
           data.removed_files?.length ?? 0
-        } created file(s).`,
+        } 个新增文件。`,
       });
       onRefreshTree();
     } catch (err) {
       setApplyBanner({
         kind: "err",
-        title: "Rollback failed",
+        title: "回滚失败",
         detail: err instanceof Error ? err.message : String(err),
       });
     } finally {
@@ -475,7 +484,7 @@ export function InspectorDrawer({
     } catch (err) {
       setActiveArtifact({
         id: artId,
-        content: `Failed to load artifact: ${err instanceof Error ? err.message : String(err)}`,
+        content: `加载产物失败， ${err instanceof Error ? err.message : String(err)}`,
       });
     } finally {
       setArtifactLoading(false);
@@ -536,7 +545,7 @@ export function InspectorDrawer({
     });
 
   return (
-    <aside className="inspector-drawer" aria-label="Workspace inspector">
+    <aside className="inspector-drawer" aria-label="工作区">
       <div className="inspector-head">
         <div className="inspector-tabs">
           <button
@@ -545,7 +554,7 @@ export function InspectorDrawer({
             onClick={() => onTabChange("changes")}
           >
             <FileDiff size={13} />
-            <span>Changes</span>
+            <span>变更</span>
             {diffSections.length > 0 && (
               <span className="inspector-count tabular">{diffSections.length}</span>
             )}
@@ -556,7 +565,7 @@ export function InspectorDrawer({
             onClick={() => onTabChange("files")}
           >
             <FolderTree size={13} />
-            <span>Files</span>
+            <span>文件</span>
           </button>
           <button
             type="button"
@@ -564,7 +573,7 @@ export function InspectorDrawer({
             onClick={() => onTabChange("checks")}
           >
             <Activity size={13} />
-            <span>Checks &amp; Cost</span>
+            <span>检查与费用</span>
           </button>
         </div>
 
@@ -572,8 +581,8 @@ export function InspectorDrawer({
           type="button"
           className="icon-btn"
           onClick={onClose}
-          title="Close inspector"
-          aria-label="Close inspector"
+          title="关闭工作区"
+          aria-label="关闭工作区"
         >
           <PanelRightClose size={16} />
         </button>
@@ -586,7 +595,7 @@ export function InspectorDrawer({
             {trace && diffSections.length > 0 && (
               <div className="changes-summary-bar">
                 <div className="changes-stats tabular">
-                  <span>{diffSections.length} file(s)</span>
+                  <span>{diffSections.length} 个文件</span>
                   <span className="diff-stat-add">+{totalAdditions}</span>
                   <span className="diff-stat-del">-{totalDeletions}</span>
                 </div>
@@ -596,7 +605,7 @@ export function InspectorDrawer({
                   onClick={() => downloadTextFile(`${trace.run_id}.patch`, trace.patch_diff)}
                 >
                   <Download size={12} />
-                  Export .patch
+                  导出补丁
                 </button>
               </div>
             )}
@@ -609,25 +618,26 @@ export function InspectorDrawer({
                   disabled={applyBusy || !trace.patch_diff}
                   onClick={() => void handlePreviewApply()}
                 >
-                  Preview Apply
+                  预览应用
                 </button>
                 <button
                   type="button"
                   className="btn-primary-terra-sm"
-                  disabled={applyBusy || !trace.patch_diff}
+                  disabled={applyBusy || verifying || !trace.patch_diff}
                   onClick={() => void handleApply()}
                 >
                   {applyBusy ? <Loader2 size={12} className="spin" /> : null}
-                  Apply to Project
+                  {verification && ["failed", "inconclusive"].includes(verification.verdict)
+                    ? "忽略检查并应用" : "应用到项目"}
                 </button>
                 <button
                   type="button"
                   className="btn-ghost-sm"
-                  disabled={applyBusy}
+                  disabled={applyBusy || verifying}
                   onClick={() => void handleRollback()}
                 >
                   <Undo2 size={12} />
-                  Rollback
+                  回滚
                 </button>
               </div>
             )}
@@ -635,6 +645,8 @@ export function InspectorDrawer({
             {project && trace?.workspace_type === "local_project" && trace.patch_diff && isLiveConnected &&
               ["completed", "failed", "aborted"].includes(trace.status) && (
                 <PatchVerification key={trace.run_id + project.project_id}
+                  report={verification} setReport={setVerification}
+                  busy={verifying} setBusy={setVerifying}
                   runId={trace.run_id} projectId={project.project_id} disabled={applyBusy} />
               )}
 
@@ -657,7 +669,7 @@ export function InspectorDrawer({
             {applyPreview && (
               <div className="preview-box">
                 <div className="preview-box-title">
-                  Apply Preview · {applyPreview.applicable ? "Clean" : "Blocked"}
+                  预览结果 · {applyPreview.applicable ? "无冲突" : "存在冲突"}
                 </div>
                 <div className="preview-box-meta mono">{applyPreview.target_root}</div>
                 <div className="preview-box-files">
@@ -684,7 +696,7 @@ export function InspectorDrawer({
               <DiffViewer patchDiff={trace.patch_diff} />
             ) : (
               <div className="empty-subtle-box">
-                Select or run a thread to inspect live diffs and apply patches.
+                选择已有对话或运行任务后，可在这里查看差异和应用补丁。
               </div>
             )}
           </div>
@@ -699,7 +711,7 @@ export function InspectorDrawer({
                 <input
                   type="text"
                   className="search-input"
-                  placeholder="Filter files…"
+                  placeholder="搜索项目文件…"
                   value={treeFilter}
                   onChange={(e) => setTreeFilter(e.target.value)}
                 />
@@ -708,7 +720,7 @@ export function InspectorDrawer({
                     type="button"
                     className="search-clear"
                     onClick={() => setTreeFilter("")}
-                    aria-label="Clear filter"
+                    aria-label="清空搜索"
                   >
                     <X size={12} />
                   </button>
@@ -718,8 +730,8 @@ export function InspectorDrawer({
                 type="button"
                 className="icon-btn"
                 onClick={onRefreshTree}
-                title="Refresh file tree"
-                aria-label="Refresh file tree"
+                title="刷新文件列表"
+                aria-label="刷新文件列表"
               >
                 <RotateCcw size={13} />
               </button>
@@ -737,7 +749,7 @@ export function InspectorDrawer({
                       setFileError(null);
                     }}
                   >
-                    ← Files
+                    ← 文件
                   </button>
                   <span className="file-viewer-path mono" title={selectedFilePath}>
                     {selectedFilePath}
@@ -746,7 +758,7 @@ export function InspectorDrawer({
 
                 {fileLoading ? (
                   <div className="empty-subtle-box">
-                    <Loader2 size={14} className="spin" /> Loading file…
+                    <Loader2 size={14} className="spin" /> 正在加载文件…
                   </div>
                 ) : fileError ? (
                   <div className="inline-error-banner">{fileError}</div>
@@ -754,7 +766,7 @@ export function InspectorDrawer({
                   <>
                     <div className="file-range-bar tabular">
                       <span>
-                        Lines {fileSlice.start_line}–{fileSlice.end_line} of {fileSlice.total_lines}
+                        第 {fileSlice.start_line}–{fileSlice.end_line} 行，共 {fileSlice.total_lines} 行
                       </span>
                       <div className="file-range-btns">
                         <button
@@ -769,7 +781,7 @@ export function InspectorDrawer({
                             )
                           }
                         >
-                          Prev
+                          上一页
                         </button>
                         <button
                           type="button"
@@ -783,7 +795,7 @@ export function InspectorDrawer({
                             )
                           }
                         >
-                          Next
+                          下一页
                         </button>
                       </div>
                     </div>
@@ -802,15 +814,15 @@ export function InspectorDrawer({
               </div>
             ) : treeLoading ? (
               <div className="empty-subtle-box">
-                <Loader2 size={14} className="spin" /> Loading repository tree…
+                <Loader2 size={14} className="spin" /> 正在加载项目文件…
               </div>
             ) : treeRoots.length === 0 ? (
               <div className="empty-subtle-box">
                 {project
                   ? treeFilter
-                    ? "No files match your filter."
-                    : "No files returned for this project."
-                  : "Open a local project folder to browse files."}
+                    ? "没有匹配的文件。"
+                    : "当前项目暂无文件。"
+                  : "打开本地项目后即可浏览文件。"}
               </div>
             ) : (
               <div className="file-tree-list">{renderTreeNodes(treeRoots)}</div>
@@ -823,13 +835,13 @@ export function InspectorDrawer({
           <div className="inspector-pane">
             {!trace || !costStats ? (
               <div className="empty-subtle-box">
-                Run a task to view test exit codes, latency breakdown, token caching, and artifacts.
+                运行任务后，可在这里查看测试结果、耗时、缓存和运行产物。
               </div>
             ) : (
               <>
                 <div className="inspector-card">
                   <div className="inspector-card-head">
-                    <span className="inspector-card-title">Token &amp; Cache Efficiency</span>
+                    <span className="inspector-card-title">Token 用量与缓存</span>
                     <button
                       type="button"
                       className="btn-subtle-sm"
@@ -841,16 +853,16 @@ export function InspectorDrawer({
                       ) : (
                         <Sparkles size={12} />
                       )}
-                      Compact
+                      压缩上下文
                     </button>
                   </div>
                   <div className="metric-grid">
                     <div className="metric-cell">
-                      <span className="metric-label">Total Tokens</span>
+                      <span className="metric-label">Token 总量</span>
                       <span className="metric-val tabular">{formatInt(costStats.totalTokens)}</span>
                     </div>
                     <div className="metric-cell">
-                      <span className="metric-label">Cache Hit</span>
+                      <span className="metric-label">缓存命中率</span>
                       <span className="metric-val tabular sage">
                         {costStats.cacheRate !== null
                           ? formatPct(costStats.cacheRate, 1)
@@ -858,13 +870,13 @@ export function InspectorDrawer({
                       </span>
                     </div>
                     <div className="metric-cell">
-                      <span className="metric-label">Prompt / Out</span>
+                      <span className="metric-label">输入 / 输出</span>
                       <span className="metric-val tabular small">
                         {formatInt(costStats.promptTokens)} / {formatInt(costStats.completionTokens)}
                       </span>
                     </div>
                     <div className="metric-cell">
-                      <span className="metric-label" title="Current configured rates before cache discounts. Not a provider invoice.">Est. cost · CNY</span>
+                      <span className="metric-label" title="按运行费率估算，未扣缓存折扣。实际费用以账单为准。">预计费用（元）</span>
                       <span className="metric-val tabular">
                         {costStats.costCny !== null ? formatCny(costStats.costCny, 3) : "—"}
                       </span>
@@ -875,7 +887,7 @@ export function InspectorDrawer({
                 <div className="inspector-card">
                   <div className="inspector-card-head">
                     <span className="inspector-card-title">
-                      <Clock size={12} /> Latency Breakdown
+                      <Clock size={12} /> 耗时分布
                     </span>
                     <span className="inspector-card-meta tabular">
                       {formatMs(costStats.totalMs)}
@@ -887,54 +899,54 @@ export function InspectorDrawer({
                         <div
                           className="latency-seg llm"
                           style={{ width: `${(costStats.llmMs / costStats.totalMs) * 100}%` }}
-                          title={`LLM: ${formatMs(costStats.llmMs)}`}
+                          title={`模型 ${formatMs(costStats.llmMs)}`}
                         />
                         <div
                           className="latency-seg tool"
                           style={{ width: `${(costStats.toolMs / costStats.totalMs) * 100}%` }}
-                          title={`Tools: ${formatMs(costStats.toolMs)}`}
+                          title={`工具 ${formatMs(costStats.toolMs)}`}
                         />
                         <div
                           className="latency-seg wait"
                           style={{ width: `${(costStats.waitMs / costStats.totalMs) * 100}%` }}
-                          title={`Approval wait: ${formatMs(costStats.waitMs)}`}
+                          title={`等待审批 ${formatMs(costStats.waitMs)}`}
                         />
                       </div>
                       <div className="latency-legend tabular">
                         <span>
-                          <i className="legend-dot llm" /> LLM {formatMs(costStats.llmMs)}
+                          <i className="legend-dot llm" /> 模型 {formatMs(costStats.llmMs)}
                         </span>
                         <span>
-                          <i className="legend-dot tool" /> Tools {formatMs(costStats.toolMs)}
+                          <i className="legend-dot tool" /> 工具 {formatMs(costStats.toolMs)}
                         </span>
                         <span>
-                          <i className="legend-dot wait" /> Wait {formatMs(costStats.waitMs)}
+                          <i className="legend-dot wait" /> 等待 {formatMs(costStats.waitMs)}
                         </span>
                       </div>
                     </>
                   ) : (
-                    <div className="muted-sm">No timing breakdown recorded for this run.</div>
+                    <div className="muted-sm">本次运行暂无耗时记录。</div>
                   )}
                 </div>
 
                 <div className="inspector-card">
                   <div className="inspector-card-head">
                     <span className="inspector-card-title">
-                      <Terminal size={12} /> Real Pytest Checks
+                      <Terminal size={12} /> pytest 测试结果
                     </span>
                     <span className="inspector-card-meta tabular">
-                      {costStats.testRuns.length} run(s)
+                      {costStats.testRuns.length} 次
                     </span>
                   </div>
                   {costStats.testRuns.length === 0 ? (
-                    <div className="muted-sm">No pytest calls executed in this turn.</div>
+                    <div className="muted-sm">本轮未执行 pytest。</div>
                   ) : (
                     <div className="checks-list">
                       {costStats.testRuns.map((tr, idx) => (
                         <div key={idx} className="check-item">
                           <div className="check-item-head">
                             <span className="mono check-target">
-                              Step {tr.step} · {tr.target}
+                              第 {tr.step} 步 · {tr.target}
                             </span>
                             <span
                               className={`pytest-badge ${
@@ -948,7 +960,7 @@ export function InspectorDrawer({
                               {tr.outcome.label}
                             </span>
                           </div>
-                          <pre className="check-output">{tr.output.slice(0, 1200) || "(empty)"}</pre>
+                          <pre className="check-output">{tr.output.slice(0, 1200) || "（空）"}</pre>
                         </div>
                       ))}
                     </div>
@@ -958,14 +970,14 @@ export function InspectorDrawer({
                 <div className="inspector-card">
                   <div className="inspector-card-head">
                     <span className="inspector-card-title">
-                      <Sparkles size={12} /> Compaction Events
+                      <Sparkles size={12} /> 上下文压缩记录
                     </span>
                     <span className="inspector-card-meta tabular">
                       {costStats.compactions.length}
                     </span>
                   </div>
                   {costStats.compactions.length === 0 ? (
-                    <div className="muted-sm">No context compaction triggered yet.</div>
+                    <div className="muted-sm">尚未触发上下文压缩。</div>
                   ) : (
                     <div className="compaction-list">
                       {costStats.compactions.map((c, idx) => {
@@ -976,9 +988,9 @@ export function InspectorDrawer({
                             <span className="inline-meta-chip chip-amber">
                               {compactionLabel(c.level)}
                             </span>
-                            <span>Step {c.step}</span>
+                            <span>第 {c.step} 步</span>
                             <span className="muted-sm">
-                              {formatInt(c.before)} → {formatInt(c.after)} ch (-{formatPct(savedPct, 0)})
+                              {formatInt(c.before)} → {formatInt(c.after)} 字符 (-{formatPct(savedPct, 0)})
                             </span>
                           </div>
                         );
@@ -990,12 +1002,12 @@ export function InspectorDrawer({
                 <div className="inspector-card">
                   <div className="inspector-card-head">
                     <span className="inspector-card-title">
-                      <Archive size={12} /> Offloaded Artifacts
+                      <Archive size={12} /> 运行产物
                     </span>
                     <span className="inspector-card-meta tabular">{artifacts.length}</span>
                   </div>
                   {artifacts.length === 0 ? (
-                    <div className="muted-sm">No offloaded artifacts for this run.</div>
+                    <div className="muted-sm">本次运行暂无产物。</div>
                   ) : (
                     <div className="artifact-list">
                       {artifacts.map((art) => (
@@ -1018,7 +1030,7 @@ export function InspectorDrawer({
 
                   {artifactLoading && (
                     <div className="muted-sm" style={{ marginTop: 8 }}>
-                      <Loader2 size={12} className="spin" /> Loading artifact…
+                      <Loader2 size={12} className="spin" /> 正在加载产物…
                     </div>
                   )}
 

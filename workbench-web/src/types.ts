@@ -6,7 +6,16 @@ export type RunStatus =
   | "failed"
   | "aborted";
 
-export type WorkbenchMode = "auto" | "text" | "explore" | "ast" | "mock_honest";
+export type WorkbenchMode = "auto" | "dynamic" | "text" | "explore" | "ast" | "mock_honest";
+
+export interface EscalationEvent {
+  step_index: number;
+  from_tier: string;
+  to_tier: string;
+  trigger: string;
+  unlocked_tools: string[];
+  reason: string;
+}
 
 export type PermissionMode = "default" | "accept_edits" | "plan_readonly";
 
@@ -26,6 +35,9 @@ export interface McpStatus {
 }
 
 export interface HealthResponse {
+  model_profiles?: boolean;
+  dynamic_escalation?: boolean;
+  service: "tracecode";
   status: string;
   version?: string;
   model: string;
@@ -135,6 +147,7 @@ export interface StepRecord {
 }
 
 export interface RunTrace {
+  model_binding?: { profile_id: string; name: string; input_rate: number | null; output_rate: number | null } | null;
   run_id: string;
   task_id: string;
   mode: string;
@@ -161,6 +174,7 @@ export interface RunTrace {
   checkpoint_step?: number;
   config_fingerprint?: string;
   selected_mode_reason?: string;
+  escalation_events?: EscalationEvent[];
   cache_break_events?: Array<Record<string, unknown>>;
   goal_judge_events?: Array<Record<string, unknown>>;
   started_at: string;
@@ -283,6 +297,10 @@ export interface StreamEvent {
   mode?: string;
   step_index?: number;
   delta?: string;
+  from_tier?: string;
+  to_tier?: string;
+  trigger?: string;
+  unlocked_tools?: string[];
   tool?: string;
   tool_call_id?: string;
   arguments?: Record<string, unknown>;

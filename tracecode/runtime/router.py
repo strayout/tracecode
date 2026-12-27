@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import os
 import re
+from dataclasses import dataclass, field
 from pathlib import Path
 
+from tracecode.models import ToolCall, ToolResult
 from tracecode.sandbox.base import MAX_PACKAGED_FILE_BYTES, exclude_workspace_entry, is_test_path, should_exclude_path
 
 _SOURCE_EXTENSIONS = frozenset(
@@ -166,4 +168,199 @@ class ComplexityRouter:
         return (
             "text",
             f"Selected text mode (standard scope: {src_files} source files, {total_loc} LOC, max_py={max_py_loc} LOC).",
+        )
+
+    @staticmethod
+    def select_dynamic_initial_mode(
+        repo_dir: Path | str,
+        prompt: str,
+        *,
+        allow_oneshot: bool = False,
+    ) -> tuple[str, str]:
+        """Select lean starting tier for V3.4 dynamic escalation (`oneshot`, `text`, or `ast`).
+
+        Unlike static `select_mode`, single-file or few-file monoliths (<8 source files) do NOT pay
+        upfront `explore_codebase` subagent cold-start tax; they start in `ast` and escalate to
+        `explore_codebase` mid-run only if search/edit/test friction signals fire.
+        """
+        src_files, total_loc, max_py_loc = inspect_repo_metrics(repo_dir)
+        prompt_str = str(prompt or "")
+        complex_match = _EXPLORE_PROMPT_RE.search(prompt_str)
+
+        if allow_oneshot and 0 < src_files <= 2 and total_loc <= 120 and not complex_match:
+            return (
+                "oneshot",
+                f"Dynamic prior selected oneshot (compact repo: {src_files} files, {total_loc} LOC).",
+            )
+
+        if src_files >= 15 or (src_files >= 8 and (total_loc >= 2500 or complex_match)):
+            return (
+                "explore",
+                f"Dynamic prior selected explore ({src_files} files, {total_loc} LOC, max_py={max_py_loc} LOC).",
+            )
+
+        if max_py_loc >= 450 or total_loc >= 1200:
+            return (
+                "ast",
+                f"Dynamic prior selected ast ({src_files} files, {total_loc} LOC, max_py={max_py_loc} LOC; subagent gated on friction).",
+            )
+
+        return (
+            "text",
+            f"Dynamic prior selected text ({src_files} files, {total_loc} LOC, max_py={max_py_loc} LOC; AST/subagent gated on friction).",
+        )
+
+
+@dataclass
+class EscalationDecision:
+    unlock_ast: bool = False
+    unlock_explore: bool = False
+    trigger: str = ""
+    reason: str = ""
+
+
+@dataclass
+class EscalationTracker:
+    """Runtime friction state machine for hot-unlocking higher-tier tools (`text -> ast -> explore`)."""
+
+    ast_enabled: bool = False
+    explore_enabled: bool = False
+    search_miss_streak: int = 0
+    failed_edits: int = 0
+    failed_tests_after_edit: int = 0
+    edited_once: bool = False
+    inspected_files: set[str] = field(default_factory=set)
+
+    def snapshot(self) -> dict:
+        return {**vars(self), "inspected_files": sorted(self.inspected_files)}
+
+    @classmethod
+    def restore(cls, data: dict) -> EscalationTracker:
+        return cls(**{**data, "inspected_files": set(data.get("inspected_files", []))})
+
+    @property
+    def current_tier(self) -> str:
+        if self.explore_enabled:
+            return "explore"
+        if self.ast_enabled:
+            return "ast"
+        return "text"
+
+    def observe_step(
+        self,
+        tool_calls: list[ToolCall],
+        tool_results: list[ToolResult],
+        *,
+        step_index: int,
+        max_steps: int,
+        remaining_tokens: int,
+        max_tokens: int,
+    ) -> EscalationDecision:
+        res_by_id = {r.tool_call_id: r for r in tool_results}
+        saw_large_read = False
+        saw_post_edit_test_fail = False
+
+        for tc in tool_calls:
+            res = res_by_id.get(tc.id)
+            if res is None:
+                continue
+            path_arg = str((tc.arguments or {}).get("path", "") or "").strip()
+            if (res.ok and tc.name in {"read_file", "read_symbol", "replace_in_file", "write_file"}
+                    and Path(path_arg).suffix.lower() in _SOURCE_EXTENSIONS and not is_test_path(path_arg)):
+                self.inspected_files.add(path_arg)
+
+            if tc.name == "search_text":
+                out = (res.output or "").strip()
+                is_miss = (
+                    not out
+                    or "[match limit 50 reached;" in out
+                    or out.startswith("No matches found")
+                    or res.truncated
+                    or bool(res.artifact_path)
+                )
+                if res.ok and is_miss:
+                    self.search_miss_streak += 1
+                else:
+                    self.search_miss_streak = 0
+
+            elif tc.name == "read_file":
+                out = res.output or ""
+                header = re.match(r"File: [^\n]+ \(lines \d+-\d+ of (\d+)\)", out)
+                if res.ok and path_arg.endswith(".py") and header and int(header[1]) >= 450:
+                    saw_large_read = True
+
+            elif tc.name in {"replace_in_file", "write_file"}:
+                if res.ok:
+                    self.edited_once = True
+                else:
+                    self.failed_edits += 1
+
+            elif tc.name == "run_tests":
+                out_str = (res.output or "").lstrip()
+                passed = bool(res.ok and out_str.startswith("[EXIT=0") and not out_str.startswith("[TIMEOUT"))
+                if passed:
+                    self.failed_tests_after_edit = 0
+                    saw_post_edit_test_fail = False
+                elif self.edited_once and out_str.startswith(("[EXIT=", "[TIMEOUT")):
+                    self.failed_tests_after_edit += 1
+                    saw_post_edit_test_fail = True
+
+        unlock_ast = False
+        unlock_explore = False
+        triggers: list[str] = []
+        reasons: list[str] = []
+
+        if not self.ast_enabled:
+            if self.search_miss_streak >= 2:
+                unlock_ast = True
+                triggers.append("search_miss_streak")
+                reasons.append(f"{self.search_miss_streak} consecutive empty/broad text searches")
+            elif saw_large_read:
+                unlock_ast = True
+                triggers.append("large_file_read")
+                reasons.append("read a Python file with at least 450 lines")
+            elif self.failed_edits >= 1:
+                unlock_ast = True
+                triggers.append("edit_mismatch")
+                reasons.append("file edit mismatch requiring exact symbol boundaries")
+            elif saw_post_edit_test_fail:
+                unlock_ast = True
+                triggers.append("post_edit_test_failure")
+                reasons.append("test failure after edit requiring cross-file reference verification")
+
+        can_afford_explore = (
+            (not self.explore_enabled)
+            and remaining_tokens * 100 > max_tokens * 35
+            and step_index <= max(1, max_steps - 2)
+        )
+        if can_afford_explore:
+            if self.failed_tests_after_edit >= 2:
+                unlock_explore = True
+                triggers.append("repeated_test_failure")
+                reasons.append(
+                    f"{self.failed_tests_after_edit} failing test runs after edits with {remaining_tokens} tokens remaining"
+                )
+            elif len(self.inspected_files) >= 3 and (self.search_miss_streak >= 2 or self.failed_edits >= 2):
+                unlock_explore = True
+                triggers.append("multi_file_friction")
+                reasons.append(
+                    f"broad multi-file friction across {len(self.inspected_files)} files"
+                )
+
+        if unlock_ast:
+            self.ast_enabled = True
+        if unlock_explore:
+            if not self.ast_enabled:
+                unlock_ast = True
+                self.ast_enabled = True
+            self.explore_enabled = True
+
+        if not (unlock_ast or unlock_explore):
+            return EscalationDecision()
+
+        return EscalationDecision(
+            unlock_ast=unlock_ast,
+            unlock_explore=unlock_explore,
+            trigger="+".join(triggers),
+            reason="; ".join(reasons),
         )

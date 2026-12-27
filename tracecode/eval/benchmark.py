@@ -143,6 +143,7 @@ def compute_config_fingerprint(
         "prompt_hash": hashlib.sha256(prompt_sig.encode("utf-8")).hexdigest()[:12],
         "task_hash": compute_task_hash(task),
         "evaluation_isolation": "separate_worktrees_v1",
+        "budget_policy": "stop_after_auxiliary_usage_v1",
         "test_suite": compute_dir_hash(hidden_tests_dir or task.hidden_tests_dir) if (hidden_tests_dir or task.hidden_tests_dir) else None,
         "visible_tests": task.visible_tests,
         "target_files": task.target_files,

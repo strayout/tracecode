@@ -1,8 +1,8 @@
 """Run V3.1 multi-repo upstream OSS benchmark (bottle-1449, boltons-475, packaging-1504).
 
 Evaluates `text`, `ast`, and `miniswe` inside WSL2 Docker (`--network=none --read-only`),
-records exact Codex-compatible evidence JSON (`benchmarks/upstream/evidence/suite_runs.json`),
-and immediately executes zero-LLM independent replay verification.
+publishes `benchmarks/upstream/evidence/suite_runs_candidate.json` only after
+independent Docker replay reproduces the complete requested matrix.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import sys
 import tempfile
 import time
@@ -19,7 +20,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scripts.replay_upstream_suite import SUITE_EVIDENCE, replay_evidence
+from scripts.replay_upstream_suite import MODES, SUITE_EVIDENCE, replay_evidence
 from scripts.verify_upstream_suite import DEFAULT_MANIFESTS, UPSTREAM_DIR, stage_upstream_task
 from tracecode.config import load_settings
 from tracecode.eval.benchmark import compute_config_fingerprint
@@ -30,7 +31,29 @@ from tracecode.models import utc_now_iso
 from tracecode.runtime.loop import AgentRuntime
 from tracecode.sandbox.docker_wsl import WSL2DockerSandbox
 
-MODES = ("text", "ast", "miniswe")
+
+def load_cached_run(path: Path, mode: str, fingerprint: str) -> dict[str, Any]:
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if record.get("mode") != mode or record.get("config_fingerprint") != fingerprint:
+        raise ValueError(f"{path.name}: cache configuration changed. Use a separate --cache-dir.")
+    if hashlib.sha256(record["patch_diff"].encode()).hexdigest() != record["patch_sha256"]:
+        raise ValueError(f"{path.name}: cache patch digest mismatch")
+    usage = record["usage"]
+    if (any(type(usage[k]) is not int or usage[k] < 0
+            for k in ("prompt_tokens", "completion_tokens", "total_tokens"))
+            or usage["total_tokens"] != usage["prompt_tokens"] + usage["completion_tokens"]):
+        raise ValueError(f"{path.name}: invalid cached usage")
+    return record
+
+
+def write_record(path: Path, data: dict[str, Any]) -> None:
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        tmp = Path(stream.name)
+    try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def _estimate_cost_cny(
@@ -49,8 +72,28 @@ def main() -> int:
     parser.add_argument("--max-steps", type=int, default=16)
     parser.add_argument("--max-tokens", type=int, default=120000)
     parser.add_argument("--max-usd", type=float, default=3.80)
-    parser.add_argument("--output", type=Path, default=SUITE_EVIDENCE)
+    parser.add_argument("--modes", default="text,ast,miniswe", help="Comma-separated modes to run")
+    parser.add_argument("--tasks", default="", help="Optional comma-separated subset of task IDs")
+    parser.add_argument("--no-run-python", action="store_true", help="Disable run_python tool for single-factor ablation")
+    parser.add_argument("--cache-dir", default="raw_suite_runs", help="Cache subdir name under benchmarks/upstream/evidence/")
+    parser.add_argument("--version-tag", default="v3.1", help="Suite version tag recorded in output JSON")
+    parser.add_argument("--output", type=Path, default=SUITE_EVIDENCE.with_name("suite_runs_candidate.json"))
     args = parser.parse_args()
+    modes = tuple(m.strip() for m in args.modes.split(",") if m.strip())
+    if not modes or not set(modes) <= set(MODES) or len(set(modes)) != len(modes):
+        parser.error("Use a nonempty subset of text,ast,miniswe without duplicates.")
+    if args.max_steps <= 0 or args.max_tokens <= 0 or not math.isfinite(args.max_usd) or args.max_usd < 0:
+        parser.error("Step and token limits must be positive and the USD limit finite and nonnegative.")
+
+    if args.tasks.strip():
+        wanted = [t.strip() for t in args.tasks.split(",") if t.strip()]
+        by_id = {Path(m).stem: m for m in DEFAULT_MANIFESTS}
+        unknown = [t for t in wanted if t not in by_id]
+        if unknown:
+            parser.error(f"Unknown task IDs: {unknown}; valid: {sorted(by_id)}")
+        selected_manifests = [by_id[t] for t in wanted]
+    else:
+        selected_manifests = list(DEFAULT_MANIFESTS)
 
     settings = load_settings()
     if not settings.openai_api_key or settings.openai_api_key.startswith("sk-your-"):
@@ -77,7 +120,7 @@ def main() -> int:
     )
 
     # Incremental resume support if output JSON already exists
-    raw_cache_dir = ROOT / "benchmarks" / "upstream" / "evidence" / "raw_suite_runs"
+    raw_cache_dir = ROOT / "benchmarks" / "upstream" / "evidence" / args.cache_dir
     raw_cache_dir.mkdir(parents=True, exist_ok=True)
 
     spent_usd = 0.0
@@ -85,7 +128,7 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="tracecode-upstream-eval-") as tmp:
         stage_root = Path(tmp) / "tasks"
-        for manifest_name in DEFAULT_MANIFESTS:
+        for manifest_name in selected_manifests:
             manifest_path = UPSTREAM_DIR / manifest_name
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             task_spec, hidden_sha = stage_upstream_task(manifest_path, stage_root)
@@ -95,22 +138,8 @@ def main() -> int:
             )
 
             task_runs: list[dict[str, Any]] = []
-            for mode in MODES:
+            for mode in modes:
                 cache_file = raw_cache_dir / f"{task_spec.task_id}__{mode}.json"
-                if cache_file.is_file():
-                    rec = json.loads(cache_file.read_text(encoding="utf-8"))
-                    task_runs.append(rec)
-                    print(
-                        f"  [CACHE] {task_spec.task_id}__{mode}: reg={rec['original_verdict']['regression_pass']} "
-                        f"tok={rec['usage']['total_tokens']} cost=¥{rec['estimated_cost_cny']:.4f}",
-                        flush=True,
-                    )
-                    continue
-
-                if spent_usd >= args.max_usd:
-                    print(f"  [BUDGET_CAP] spent=${spent_usd:.4f} >= ${args.max_usd:.2f}, stopping.", flush=True)
-                    break
-
                 fp = compute_config_fingerprint(
                     task_spec,
                     mode=mode,
@@ -121,8 +150,23 @@ def main() -> int:
                     sandbox_backend="docker_wsl",
                     docker_image=image_id,
                     cmd_timeout_sec=30,
-                    evaluator_version="v3.1",
+                    evaluator_version=args.version_tag,
                 )
+                if args.no_run_python:
+                    fp = hashlib.sha256(f"{fp}:run_python=False".encode("utf-8")).hexdigest()[:20]
+                if cache_file.is_file():
+                    rec = load_cached_run(cache_file, mode, fp)
+                    rec["estimated_cost_cny"] = _estimate_cost_cny(
+                        rec["usage"]["prompt_tokens"], rec["usage"]["completion_tokens"],
+                        settings.input_cost_per_1m_usd, settings.output_cost_per_1m_usd, settings.usd_to_cny,
+                    )
+                    task_runs.append(rec)
+                    print(f"  [CACHE] {cache_file.name} tok={rec['usage']['total_tokens']}", flush=True)
+                    continue
+                if spent_usd >= args.max_usd:
+                    print(f"  [BUDGET_CAP] spent=${spent_usd:.4f}. Incomplete matrix, keeping raw runs only.",
+                          file=sys.stderr, flush=True)
+                    return 2
                 t0 = time.monotonic()
                 sb = make_sb()
                 try:
@@ -149,6 +193,7 @@ def main() -> int:
                             verify_before_stop=True,
                             enable_explore_subagent=False,
                             goal_judge=False,
+                            enable_run_python=(not args.no_run_python),
                         )
                         trace = rt.run(
                             task_spec,
@@ -199,12 +244,12 @@ def main() -> int:
                     "patch_sha256": patch_sha,
                     "patch_diff": trace.patch_diff,
                 }
-                cache_file.write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
+                write_record(cache_file, rec)
                 task_runs.append(rec)
                 print(
                     f"  [LIVE] {task_spec.task_id}__{mode}: reg={rec['original_verdict']['regression_pass']} "
                     f"steps={rec['steps_count']} tok={rec['usage']['total_tokens']} "
-                    f"cached={rec['usage']['cached_prompt_tokens']} cost=¥{cost_cny:.4f} "
+                    f"cached={rec['usage']['cached_prompt_tokens']} cost=CNY {cost_cny:.4f} "
                     f"dur={dur:.1f}s spent=${spent_usd:.4f}",
                     flush=True,
                 )
@@ -228,7 +273,8 @@ def main() -> int:
 
     total_cny = sum(r["estimated_cost_cny"] for t in task_entries for r in t["runs"])
     payload: dict[str, Any] = {
-        "suite_version": "v3.1",
+        "suite_version": args.version_tag,
+        "modes": list(modes),
         "generated_at": utc_now_iso(),
         "model": settings.model,
         "sandbox_backend": "docker_wsl",
@@ -246,17 +292,22 @@ def main() -> int:
         "tasks": task_entries,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    # Immediately run zero-LLM independent replay verification
-    replay_report = replay_evidence(args.output, distro=settings.wsl_distro, image=settings.docker_image)
+    # Publish only after every requested verdict was independently reproduced.
+    with tempfile.TemporaryDirectory(prefix="tracecode-candidate-") as tmp:
+        candidate = Path(tmp) / "candidate.json"
+        write_record(candidate, payload)
+        replay_report = replay_evidence(candidate, distro=settings.wsl_distro, image=image_id)
+    expected = len(selected_manifests) * len(modes)
+    if not expected or replay_report["verdicts_matched"] != expected or replay_report["verdicts_checked"] != expected:
+        print("Incomplete or mismatched replay. Preserving previous evidence.", file=sys.stderr)
+        return 1
     payload["verified_replay"] = {
         k: v for k, v in replay_report.items() if k != "details"
     }
-    args.output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_record(args.output, payload)
     print(
         f"\nDONE -> {args.output} | session_spent=${spent_usd:.4f} USD | "
-        f"total=¥{total_cny:.4f} CNY | replay={replay_report['verdicts_matched']}/{replay_report['verdicts_checked']}",
+        f"total={total_cny:.4f} CNY | replay={replay_report['verdicts_matched']}/{replay_report['verdicts_checked']}",
         flush=True,
     )
     return 0 if replay_report["verdicts_matched"] == replay_report["verdicts_checked"] else 1

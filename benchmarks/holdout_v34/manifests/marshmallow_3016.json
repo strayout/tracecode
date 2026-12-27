@@ -1,0 +1,94 @@
+{
+  "repository": "https://github.com/marshmallow-code/marshmallow",
+  "pull_request": "https://github.com/marshmallow-code/marshmallow/pull/3016",
+  "license": "MIT",
+  "base": {
+    "commit": "3207be31474530f7c0685dfbd7b4faca5b35fbf5",
+    "sha256": {
+      "LICENSE": "906b5d9051e426144cb173ad911667b8ebd05a9c584c2c26c135b32a3ed12001",
+      "src/marshmallow/__init__.py": "f571c1453acf99b55a53e67c096a3c9e571ff59e55be4443dfb77596e26e01a3",
+      "src/marshmallow/class_registry.py": "1d30bdb2b084691b22cb92ffbd4290b28ec841f7997915f165fcf8ff6362b683",
+      "src/marshmallow/constants.py": "bfceb327d9f2c3237b7ae887430f2125292e3f27ae7e552fbf48d956d7eb7bc3",
+      "src/marshmallow/decorators.py": "99a3a8cd6d37bd0ee4f6a66a67f4ef4d8477c3efa46f435f9003b2d50d139d9d",
+      "src/marshmallow/error_store.py": "e7eeb67a5f04cb6c39f71f050e1502e5a7cfbbadcd5e3ba62a201a80018bf5b6",
+      "src/marshmallow/exceptions.py": "d4bdd91f040d7a5594e6e8c83ec38de6d67a5903e4eb8a411963727f0873eb4f",
+      "src/marshmallow/experimental/__init__.py": "e7f89a5264fbfdfe9030bd8b257980df1aa093950102009e21acc7b42d465607",
+      "src/marshmallow/experimental/context.py": "ff8285eac34aea913431c932613197994de124bdad63e4cde2856613f783a1bd",
+      "src/marshmallow/fields.py": "9fb6b56ce2e2ca018b14d8e4218006d66e2d85ee94bdce88f3ad1d4fd8fd888f",
+      "src/marshmallow/orderedset.py": "69d5421b81ed7d815ec6a65386216c8b073f8b483c2cd588fdb17a723333dabd",
+      "src/marshmallow/schema.py": "68dab85f81cd065de48ace29f054bd9f43ba32c08a9db6bc1ecc3d7e0496fb8a",
+      "src/marshmallow/types.py": "eb7b22c63f7a9e7a5ce1e51cbe290d7959ad92dd3fa9f1d71fd0813cf9b847e8",
+      "src/marshmallow/utils.py": "dd1af31543b66c33e971b5633d6c7cadf926a9abeb7561cbfb4241dce00ba06e",
+      "src/marshmallow/validate.py": "07b5c1cb1ff46f236318cdd5be14c40c2e4f449d9bae0b228b94d44b7f9f4a02",
+      "tests/test_validate.py": "2d642083f53e2dece74e8d9c233001b74e0b49ffd6e245b2cc2db7786bda9098"
+    }
+  },
+  "fix": {
+    "commit": "902f99c4151d1f0c4c3b8e8dfbafc7b6a76aeaa6",
+    "sha256": {
+      "src/marshmallow/validate.py": "5c0cf010327df33cd8239026aa7a45c4a69b060401dde3daaf3869feabdc0278",
+      "tests/test_validate.py": "b7ad44c81288170e1b45743269bf7c00f2b76f95b8d17404bf282fe0288e828e"
+    }
+  },
+  "staging_map": {
+    "LICENSE": "LICENSE",
+    "src/marshmallow/__init__.py": "marshmallow/__init__.py",
+    "src/marshmallow/class_registry.py": "marshmallow/class_registry.py",
+    "src/marshmallow/constants.py": "marshmallow/constants.py",
+    "src/marshmallow/decorators.py": "marshmallow/decorators.py",
+    "src/marshmallow/error_store.py": "marshmallow/error_store.py",
+    "src/marshmallow/exceptions.py": "marshmallow/exceptions.py",
+    "src/marshmallow/experimental/__init__.py": "marshmallow/experimental/__init__.py",
+    "src/marshmallow/experimental/context.py": "marshmallow/experimental/context.py",
+    "src/marshmallow/fields.py": "marshmallow/fields.py",
+    "src/marshmallow/orderedset.py": "marshmallow/orderedset.py",
+    "src/marshmallow/schema.py": "marshmallow/schema.py",
+    "src/marshmallow/types.py": "marshmallow/types.py",
+    "src/marshmallow/utils.py": "marshmallow/utils.py",
+    "src/marshmallow/validate.py": "marshmallow/validate.py",
+    "tests/test_validate.py": "tests/test_validate.py"
+  },
+  "hidden_tests": {
+    "source": "tests/test_validate.py",
+    "fix_lines_inclusive": [
+      [
+        5,
+        12
+      ],
+      [
+        35,
+        43
+      ],
+      [
+        80,
+        82
+      ],
+      [
+        93,
+        100
+      ],
+      [
+        123,
+        125
+      ],
+      [
+        130,
+        135
+      ]
+    ],
+    "expected_sha256": "82bac629b890168f290992d0d10ae6a988265804a27e2aed368eae95f78a01c5"
+  },
+  "task": {
+    "task_id": "marshmallow_3016",
+    "title": "Accept URL fragments when the path is empty",
+    "description": "URL validation rejects otherwise valid absolute URLs when a fragment immediately follows the authority, including URLs with user information. Fragment-only references should also be valid when relative URLs are allowed. Keep the distinction between absolute and relative URLs and preserve validation of malformed input. Do not modify tests.",
+    "target_files": [
+      "marshmallow/validate.py"
+    ],
+    "visible_tests": [
+      "tests"
+    ],
+    "category": "bugfix",
+    "difficulty": "medium"
+  }
+}

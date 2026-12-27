@@ -1,0 +1,377 @@
+{
+  "status": "pass",
+  "protocol_sha256": "dd9adb15cc17821f82b57693862d0c6fd2c6be67ff94a6aa63bb02e5b785a21b",
+  "tasks": 15,
+  "repositories": 15,
+  "total_runs": 90,
+  "total_replay_matched": 90,
+  "by_cell": {
+    "deepseek-v4.1-flash-1214::miniswe": {
+      "model": "deepseek-v4.1-flash-1214",
+      "mode": "miniswe",
+      "attempts": 15,
+      "replay_matched": 15,
+      "patch_pass": 6,
+      "end_to_end": 2,
+      "patch_pass_rate": 0.4,
+      "end_to_end_rate": 0.1333,
+      "total_tokens": 694283,
+      "avg_tokens": 46285.5,
+      "total_cost_cny": 13.0383,
+      "cost_per_attempt_cny": 0.8692,
+      "cost_per_patch_pass_cny": 2.173,
+      "cost_per_end_to_end_cny": 6.5191,
+      "iso_rate_total_cost_cny": 13.0383,
+      "escalation_runs": 0,
+      "zero_escalation_runs": 15,
+      "cached_prompt_tokens": 484480,
+      "total_escalations": 0
+    },
+    "deepseek-v4.1-flash-1214::static": {
+      "model": "deepseek-v4.1-flash-1214",
+      "mode": "static",
+      "attempts": 15,
+      "replay_matched": 15,
+      "patch_pass": 4,
+      "end_to_end": 1,
+      "patch_pass_rate": 0.2667,
+      "end_to_end_rate": 0.0667,
+      "total_tokens": 809202,
+      "avg_tokens": 53946.8,
+      "total_cost_cny": 15.2493,
+      "cost_per_attempt_cny": 1.0166,
+      "cost_per_patch_pass_cny": 3.8123,
+      "cost_per_end_to_end_cny": 15.2493,
+      "iso_rate_total_cost_cny": 15.2493,
+      "escalation_runs": 0,
+      "zero_escalation_runs": 15,
+      "cached_prompt_tokens": 454528,
+      "total_escalations": 0
+    },
+    "deepseek-v4.1-flash-1214::dynamic": {
+      "model": "deepseek-v4.1-flash-1214",
+      "mode": "dynamic",
+      "attempts": 15,
+      "replay_matched": 15,
+      "patch_pass": 1,
+      "end_to_end": 1,
+      "patch_pass_rate": 0.0667,
+      "end_to_end_rate": 0.0667,
+      "total_tokens": 773017,
+      "avg_tokens": 51534.5,
+      "total_cost_cny": 14.3728,
+      "cost_per_attempt_cny": 0.9582,
+      "cost_per_patch_pass_cny": 14.3728,
+      "cost_per_end_to_end_cny": 14.3728,
+      "iso_rate_total_cost_cny": 14.3728,
+      "escalation_runs": 0,
+      "zero_escalation_runs": 15,
+      "cached_prompt_tokens": 449792,
+      "total_escalations": 0
+    },
+    "gpt-6.3-astra::miniswe": {
+      "model": "gpt-6.3-astra",
+      "mode": "miniswe",
+      "attempts": 15,
+      "replay_matched": 15,
+      "patch_pass": 10,
+      "end_to_end": 8,
+      "patch_pass_rate": 0.6667,
+      "end_to_end_rate": 0.5333,
+      "total_tokens": 406278,
+      "avg_tokens": 27085.2,
+      "total_cost_cny": 6.7825,
+      "cost_per_attempt_cny": 0.4522,
+      "cost_per_patch_pass_cny": 0.6783,
+      "cost_per_end_to_end_cny": 0.8478,
+      "iso_rate_total_cost_cny": 6.7825,
+      "escalation_runs": 0,
+      "zero_escalation_runs": 15,
+      "cached_prompt_tokens": 240768,
+      "total_escalations": 0
+    },
+    "gpt-6.3-astra::static": {
+      "model": "gpt-6.3-astra",
+      "mode": "static",
+      "attempts": 15,
+      "replay_matched": 15,
+      "patch_pass": 11,
+      "end_to_end": 9,
+      "patch_pass_rate": 0.7333,
+      "end_to_end_rate": 0.6,
+      "total_tokens": 549892,
+      "avg_tokens": 36659.5,
+      "total_cost_cny": 8.6102,
+      "cost_per_attempt_cny": 0.574,
+      "cost_per_patch_pass_cny": 0.7827,
+      "cost_per_end_to_end_cny": 0.9567,
+      "iso_rate_total_cost_cny": 8.6102,
+      "escalation_runs": 0,
+      "zero_escalation_runs": 15,
+      "cached_prompt_tokens": 321152,
+      "total_escalations": 0
+    },
+    "gpt-6.3-astra::dynamic": {
+      "model": "gpt-6.3-astra",
+      "mode": "dynamic",
+      "attempts": 15,
+      "replay_matched": 15,
+      "patch_pass": 11,
+      "end_to_end": 9,
+      "patch_pass_rate": 0.7333,
+      "end_to_end_rate": 0.6,
+      "total_tokens": 562641,
+      "avg_tokens": 37509.4,
+      "total_cost_cny": 8.6969,
+      "cost_per_attempt_cny": 0.5798,
+      "cost_per_patch_pass_cny": 0.7906,
+      "cost_per_end_to_end_cny": 0.9663,
+      "iso_rate_total_cost_cny": 8.6969,
+      "escalation_runs": 1,
+      "zero_escalation_runs": 14,
+      "cached_prompt_tokens": 377984,
+      "total_escalations": 1
+    }
+  },
+  "comparisons": {
+    "miniswe_vs_static__deepseek-v4.1-flash-1214": {
+      "baseline": "deepseek-v4.1-flash-1214::miniswe",
+      "candidate": "deepseek-v4.1-flash-1214::static",
+      "patch_pass": {
+        "wins": 0,
+        "losses": 2,
+        "ties": 13,
+        "two_sided_p": 0.5
+      },
+      "end_to_end": {
+        "wins": 0,
+        "losses": 1,
+        "ties": 14,
+        "two_sided_p": 1.0
+      },
+      "lower_cost_cny": {
+        "wins": 5,
+        "losses": 10,
+        "ties": 0,
+        "two_sided_p": 0.3017578125
+      },
+      "lower_tokens": {
+        "wins": 1,
+        "losses": 14,
+        "ties": 0,
+        "two_sided_p": 0.0009765625
+      },
+      "gains_end_to_end": [],
+      "losses_end_to_end": [
+        "validators_464"
+      ]
+    },
+    "static_vs_dynamic__deepseek-v4.1-flash-1214": {
+      "baseline": "deepseek-v4.1-flash-1214::static",
+      "candidate": "deepseek-v4.1-flash-1214::dynamic",
+      "patch_pass": {
+        "wins": 0,
+        "losses": 3,
+        "ties": 12,
+        "two_sided_p": 0.25
+      },
+      "end_to_end": {
+        "wins": 0,
+        "losses": 0,
+        "ties": 15,
+        "two_sided_p": 1.0
+      },
+      "lower_cost_cny": {
+        "wins": 12,
+        "losses": 3,
+        "ties": 0,
+        "two_sided_p": 0.03515625
+      },
+      "lower_tokens": {
+        "wins": 11,
+        "losses": 4,
+        "ties": 0,
+        "two_sided_p": 0.11846923828125
+      },
+      "gains_end_to_end": [],
+      "losses_end_to_end": []
+    },
+    "miniswe_vs_static__gpt-6.3-astra": {
+      "baseline": "gpt-6.3-astra::miniswe",
+      "candidate": "gpt-6.3-astra::static",
+      "patch_pass": {
+        "wins": 2,
+        "losses": 1,
+        "ties": 12,
+        "two_sided_p": 1.0
+      },
+      "end_to_end": {
+        "wins": 3,
+        "losses": 2,
+        "ties": 10,
+        "two_sided_p": 1.0
+      },
+      "lower_cost_cny": {
+        "wins": 5,
+        "losses": 10,
+        "ties": 0,
+        "two_sided_p": 0.3017578125
+      },
+      "lower_tokens": {
+        "wins": 5,
+        "losses": 10,
+        "ties": 0,
+        "two_sided_p": 0.3017578125
+      },
+      "gains_end_to_end": [
+        "bidict-411",
+        "click_3434",
+        "sqlparse-867"
+      ],
+      "losses_end_to_end": [
+        "python_dotenv_680",
+        "tenacity-741"
+      ]
+    },
+    "static_vs_dynamic__gpt-6.3-astra": {
+      "baseline": "gpt-6.3-astra::static",
+      "candidate": "gpt-6.3-astra::dynamic",
+      "patch_pass": {
+        "wins": 1,
+        "losses": 1,
+        "ties": 13,
+        "two_sided_p": 1.0
+      },
+      "end_to_end": {
+        "wins": 1,
+        "losses": 1,
+        "ties": 13,
+        "two_sided_p": 1.0
+      },
+      "lower_cost_cny": {
+        "wins": 8,
+        "losses": 7,
+        "ties": 0,
+        "two_sided_p": 1.0
+      },
+      "lower_tokens": {
+        "wins": 9,
+        "losses": 6,
+        "ties": 0,
+        "two_sided_p": 0.60723876953125
+      },
+      "gains_end_to_end": [
+        "tenacity-741"
+      ],
+      "losses_end_to_end": [
+        "bidict-411"
+      ]
+    },
+    "same_model_harness__deepseek-v4.1-flash-1214": {
+      "baseline": "deepseek-v4.1-flash-1214::miniswe",
+      "candidate": "deepseek-v4.1-flash-1214::dynamic",
+      "patch_pass": {
+        "wins": 0,
+        "losses": 5,
+        "ties": 10,
+        "two_sided_p": 0.0625
+      },
+      "end_to_end": {
+        "wins": 0,
+        "losses": 1,
+        "ties": 14,
+        "two_sided_p": 1.0
+      },
+      "lower_cost_cny": {
+        "wins": 6,
+        "losses": 9,
+        "ties": 0,
+        "two_sided_p": 0.60723876953125
+      },
+      "lower_tokens": {
+        "wins": 3,
+        "losses": 12,
+        "ties": 0,
+        "two_sided_p": 0.03515625
+      },
+      "gains_end_to_end": [],
+      "losses_end_to_end": [
+        "validators_464"
+      ]
+    },
+    "same_model_harness__gpt-6.3-astra": {
+      "baseline": "gpt-6.3-astra::miniswe",
+      "candidate": "gpt-6.3-astra::dynamic",
+      "patch_pass": {
+        "wins": 2,
+        "losses": 1,
+        "ties": 12,
+        "two_sided_p": 1.0
+      },
+      "end_to_end": {
+        "wins": 2,
+        "losses": 1,
+        "ties": 12,
+        "two_sided_p": 1.0
+      },
+      "lower_cost_cny": {
+        "wins": 4,
+        "losses": 11,
+        "ties": 0,
+        "two_sided_p": 0.11846923828125
+      },
+      "lower_tokens": {
+        "wins": 3,
+        "losses": 12,
+        "ties": 0,
+        "two_sided_p": 0.03515625
+      },
+      "gains_end_to_end": [
+        "click_3434",
+        "sqlparse-867"
+      ],
+      "losses_end_to_end": [
+        "python_dotenv_680"
+      ]
+    },
+    "cross_model__deepseek-v4.1-flash-1214_dynamic_vs_gpt-6.3-astra_miniswe": {
+      "baseline": "gpt-6.3-astra::miniswe",
+      "candidate": "deepseek-v4.1-flash-1214::dynamic",
+      "patch_pass": {
+        "wins": 0,
+        "losses": 9,
+        "ties": 6,
+        "two_sided_p": 0.00390625
+      },
+      "end_to_end": {
+        "wins": 0,
+        "losses": 7,
+        "ties": 8,
+        "two_sided_p": 0.015625
+      },
+      "lower_cost_cny": {
+        "wins": 2,
+        "losses": 13,
+        "ties": 0,
+        "two_sided_p": 0.00738525390625
+      },
+      "lower_tokens": {
+        "wins": 2,
+        "losses": 13,
+        "ties": 0,
+        "two_sided_p": 0.00738525390625
+      },
+      "gains_end_to_end": [],
+      "losses_end_to_end": [
+        "jmespath_126",
+        "marshmallow_3016",
+        "pyflakes_907",
+        "python_dotenv_680",
+        "tabulate-337",
+        "tenacity-741",
+        "validators_464"
+      ],
+      "break_even_rate_ratio": 0.05899
+    }
+  }
+}

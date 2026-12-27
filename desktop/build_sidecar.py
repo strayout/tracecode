@@ -19,6 +19,12 @@ def main() -> int:
     dist_dir = ROOT / "desktop" / "pyi_dist"
     build_dir = ROOT / "desktop" / "pyi_build"
     mcp_cfg = ROOT / "tracecode_mcp.json"
+    ui_args: list[str] = []
+    for folder in ("web", "workbench-web"):
+        page = ROOT / folder / "dist" / "index.html"
+        if not page.is_file():
+            raise SystemExit(f"Build the UI first: npm --prefix {folder} run build")
+        ui_args.extend(["--add-data", f"{page}{os.pathsep}{folder}/dist"])
 
     cmd = [
         sys.executable,
@@ -27,6 +33,10 @@ def main() -> int:
         "--noconfirm",
         "--clean",
         "--onefile",
+        # Unused optional SDK dependencies from the development environment.
+        # User code and pytest run in the Docker image, outside this sidecar.
+        "--exclude-module", "numpy",
+        "--exclude-module", "PIL",
         "--name",
         SIDECAR_NAME,
         "--distpath",
@@ -39,6 +49,7 @@ def main() -> int:
         str(ROOT),
         "--add-data",
         f"{mcp_cfg}{os.pathsep}.",
+        *ui_args,
         "--hidden-import",
         "uvicorn.logging",
         "--hidden-import",

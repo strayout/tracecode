@@ -38,13 +38,13 @@ export function formatRelativeTime(iso: string | undefined | null): string {
   const ts = Date.parse(iso);
   if (Number.isNaN(ts)) return "";
   const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return "just now";
+  if (diffSec < 60) return "刚刚";
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffMin < 60) return `${diffMin} 分钟前`;
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
+  if (diffHr < 24) return `${diffHr} 小时前`;
   const diffDay = Math.floor(diffHr / 24);
-  if (diffDay < 30) return `${diffDay}d ago`;
+  if (diffDay < 30) return `${diffDay} 天前`;
   return new Date(ts).toLocaleDateString();
 }
 
@@ -105,19 +105,19 @@ export interface PytestOutcome {
  */
 export function parsePytestOutcome(output: string | undefined | null): PytestOutcome {
   const text = (output ?? "").trimStart();
-  if (!text) return { state: "unknown", exitCode: null, label: "NO OUTPUT" };
+  if (!text) return { state: "unknown", exitCode: null, label: "无输出" };
   if (/^\[TIMEOUT\b/.test(text)) {
-    return { state: "timeout", exitCode: "TIMEOUT", label: "TIMEOUT" };
+    return { state: "timeout", exitCode: "TIMEOUT", label: "超时" };
   }
   const exitMatch = text.match(/^\[EXIT=(-?\d+)\b/);
   if (exitMatch) {
     const code = exitMatch[1];
     if (code === "0") {
-      return { state: "pass", exitCode: "0", label: "PASS · EXIT 0" };
+      return { state: "pass", exitCode: "0", label: "通过 · 退出码 0" };
     }
-    return { state: "fail", exitCode: code, label: `FAIL · EXIT ${code}` };
+    return { state: "fail", exitCode: code, label: `失败 · 退出码 ${code}` };
   }
-  return { state: "unknown", exitCode: null, label: "UNVERIFIED" };
+  return { state: "unknown", exitCode: null, label: "未验证" };
 }
 
 export function isDedupedReadOutput(output: string | undefined | null): boolean {
@@ -138,11 +138,11 @@ export function toolDisplayMeta(toolName: string): ToolDisplayMeta {
     case "view_file":
     case "list_files":
     case "get_file_outline":
-      return { verb: "Read", tone: "read" };
+      return { verb: "读取", tone: "read" };
     case "search_text":
     case "grep_search":
     case "find_files":
-      return { verb: "Search", tone: "read" };
+      return { verb: "搜索", tone: "read" };
     case "search_ast":
     case "get_symbol":
     case "ast_outline":
@@ -150,14 +150,14 @@ export function toolDisplayMeta(toolName: string): ToolDisplayMeta {
     case "explore_subagent":
     case "explore_codebase":
     case "explore":
-      return { verb: "Explore", tone: "explore" };
+      return { verb: "探索", tone: "explore" };
     case "replace_in_file":
     case "edit_file":
     case "apply_patch":
-      return { verb: "Edit", tone: "edit" };
+      return { verb: "编辑", tone: "edit" };
     case "write_file":
     case "create_file":
-      return { verb: "Write", tone: "edit" };
+      return { verb: "写入", tone: "edit" };
     case "run_tests":
     case "pytest":
       return { verb: "Pytest", tone: "test" };
@@ -189,7 +189,7 @@ export function summarizeToolArg(
   if (typeof args.prompt === "string" && args.prompt) {
     return args.prompt.length > 64 ? `${args.prompt.slice(0, 64)}…` : args.prompt;
   }
-  if (toolName === "run_tests") return "(default suite)";
+  if (toolName === "run_tests") return "（默认测试集）";
   const keys = Object.keys(args);
   if (keys.length === 0) return "";
   const firstVal = args[keys[0]];

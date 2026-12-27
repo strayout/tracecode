@@ -1,0 +1,61 @@
+{
+  "repository": "https://github.com/python-distro/distro",
+  "pull_request": "https://github.com/python-distro/distro/pull/319",
+  "license": "Apache-2.0",
+  "base": {
+    "commit": "1072f99d8dbde752221ac7ecbd5fa2b5322df6ea",
+    "sha256": {
+      "LICENSE": "cb5e8e7e5f4a3988e1063c142c60dc2df75605f4c46515e776e3aca6df976e14",
+      "distro.py": "66cc89da945ceef82d5089060070a36c65020e6f4dd5294468ac2a3db199dbda",
+      "tests/resources/distros/debian8/etc/os-release": "68a74814ad985fded8712ec96ed9d0eefc70fae6c04d16a16a668589b74569ed",
+      "tests/resources/distros/fedora19/etc/os-release": "21877c1290be42684a573e0196be2b7bd4202172f7fc878d0fe97884a6905d77",
+      "tests/resources/distros/opensuse42/etc/os-release": "fc6028ac0500366c4fdf9e9ec0dcb34ed0d00fa6c1f8fc3466d9f874a803ade7",
+      "tests/test_distro.py": "7fb1bd91d95e4651eb9d62ffd2663a2e59c901468b3e2d604f58366c5f01e4f1"
+    }
+  },
+  "fix": {
+    "commit": "dd1a802e30f5b11bd3ada0e676b2f1956003c8a7",
+    "sha256": {
+      "distro.py": "07ff3254288130c5c03f6e7c9ad850943879d5af0e81681e23d9a0ede7ffe976",
+      "tests/test_distro.py": "3f9557bf2a157b8b59f5b219c2496393790fdea54e887cd4e6e602c277f63f7d"
+    }
+  },
+  "staging_map": {
+    "LICENSE": "LICENSE",
+    "distro.py": "distro.py",
+    "tests/resources/distros/debian8/etc/os-release": "tests/resources/distros/debian8/etc/os-release",
+    "tests/resources/distros/fedora19/etc/os-release": "tests/resources/distros/fedora19/etc/os-release",
+    "tests/resources/distros/opensuse42/etc/os-release": "tests/resources/distros/opensuse42/etc/os-release",
+    "tests/test_distro.py": "tests/test_distro.py"
+  },
+  "hidden_tests": {
+    "source": "tests/test_distro.py",
+    "fix_lines_inclusive": [
+      [
+        148,
+        157
+      ],
+      [
+        311,
+        321
+      ]
+    ],
+    "header": "import distro\nimport pytest\nfrom typing import Dict\n\nclass TestLeap:\n    @pytest.fixture(autouse=True)\n    def setup_release(self, tmp_path):\n        release = tmp_path / 'os-release'\n        release.write_text('NAME=\"openSUSE Leap\"\\nVERSION=\"15.2\"\\nID=\"opensuse-leap\"\\nID_LIKE=\"suse opensuse\"\\nVERSION_ID=\"15.2\"\\nPRETTY_NAME=\"openSUSE Leap 15.2\"\\nANSI_COLOR=\"0;32\"\\nCPE_NAME=\"cpe:/o:opensuse:leap:15.2\"\\nBUG_REPORT_URL=\"https://bugs.opensuse.org\"\\nHOME_URL=\"https://www.opensuse.org/\"\\n')\n        self.distro = distro.LinuxDistribution(include_lsb=False, os_release_file=str(release), distro_release_file='path-to-non-existing-file')\n\n"
+  },
+  "setup": "Run selected upstream TestOSRelease methods with their fixtures. Hidden setup writes the PR's exact tests/resources/distros/opensuse15/etc/os-release to a temporary directory and uses its upstream assertion helper.",
+  "task": {
+    "task_id": "distro_319",
+    "title": "Keep the distribution identifier stable across openSUSE Leap releases",
+    "description": "Tools using distro.id() no longer recognize openSUSE Leap 15 systems when their os-release file declares ID=opensuse-leap. Return the same canonical identifier as on earlier openSUSE releases. Keep the distribution name, version, like metadata and other operating systems' identifiers intact. Keep the public API and tests unchanged.",
+    "target_files": [
+      "distro.py"
+    ],
+    "visible_tests": [
+      "tests/test_distro.py::TestOSRelease::test_opensuse42_os_release",
+      "tests/test_distro.py::TestOSRelease::test_debian8_os_release",
+      "tests/test_distro.py::TestOSRelease::test_fedora19_os_release"
+    ],
+    "category": "bugfix",
+    "difficulty": "easy"
+  }
+}

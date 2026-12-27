@@ -1,0 +1,39 @@
+{
+  "repository": "https://github.com/more-itertools/more-itertools",
+  "pull_request": "https://github.com/more-itertools/more-itertools/pull/1276",
+  "issue": "https://github.com/more-itertools/more-itertools/issues/1275",
+  "license": "MIT",
+  "base": {
+    "commit": "3ea9b009b19db0e01a83d51cee43e9935c0d657f",
+    "sha256": {
+      "LICENSE": "09f1c8c9e941af3e584d59641ea9b87d83c0cb0fd007eb5ef391a7e2643c1a46",
+      "more_itertools/__init__.py": "19cb2d318e8d45eb7d56136a55f1452c9469d21597571c31d752aa8232a2c07b",
+      "more_itertools/more.py": "0fe6d933880524cd0f89e2ff6dff70263b6b4c87bc0b32e4aa1611aba4be1a43",
+      "more_itertools/recipes.py": "e73ba8f1d785f6e3c3b5222bf5ec499977c53555b85970f625cf986d5f4be4db",
+      "tests/test_more.py": "1ae3cccff1122ff6e857ef713b0d91e59ad92e0bc92d9abaa9f4dc35677a5663"
+    }
+  },
+  "fix": {
+    "commit": "8a930acd4fa0222af8209ae84806c18f260ee9a3",
+    "sha256": {
+      "more_itertools/more.py": "4b3e4c8a3f76dc75150af3d9117202defae4b0154962c629db4ea9f99291f31b",
+      "tests/test_more.py": "7bd5628b80335bc385ecb77bc41d6f84ebabf680b1d720af4ee457bac6f14c60"
+    }
+  },
+  "tests": {
+    "source": "tests/test_more.py",
+    "base_class": "NumericRangeTests",
+    "base_lines_inclusive": [2705, 3305],
+    "added_lines_inclusive": [3188, 3206],
+    "added_methods": ["test_reversed_preserves_float_values", "test_reversed_datetime_limits"]
+  },
+  "task": {
+    "task_id": "more-itertools-1276",
+    "title": "Preserve numeric_range values when iterating in reverse",
+    "description": "Reversing a numeric_range can change the values or even produce an extra element. For example, numeric_range(0.0, 1.0, 0.1) yields ten values forward but eleven in reverse. Ranges near datetime.min or datetime.max can raise OverflowError only when reversed. Make reversed(r) a lazy iterator that yields exactly the elements of r in reverse order, with no rounding tolerance or extra elements. Support both directions, fractional starts and steps, and empty ranges. Preserve forward iteration, slicing and existing tests.",
+    "target_files": ["more_itertools/more.py"],
+    "visible_tests": ["tests/test_more.py"],
+    "category": "bugfix",
+    "difficulty": "medium"
+  }
+}

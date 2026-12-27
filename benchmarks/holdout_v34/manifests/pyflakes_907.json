@@ -1,0 +1,73 @@
+{
+  "repository": "https://github.com/PyCQA/pyflakes",
+  "pull_request": "https://github.com/PyCQA/pyflakes/pull/907",
+  "license": "MIT",
+  "base": {
+    "commit": "9f0a7f9c8feb4d086a918a708bb778b38ce7a248",
+    "sha256": {
+      "LICENSE": "22c47569cc0aae531b372361366818af01c6fc2e314770584a7866c92b3a0463",
+      "pyflakes/__init__.py": "b50dc1ba28392a7324bfab07079bf1134c353737ca67e4d0b7e82cc77947a6b7",
+      "pyflakes/__main__.py": "f619ad4eaa38a8043077bd5fd9e91630881be777ebc4657011a6c55861bf5a21",
+      "pyflakes/api.py": "ea793a15f2980b9f6ab38352d5ce363dcf03a202c55565ee385d10facd610da2",
+      "pyflakes/checker.py": "a01864c8a5c0b2a9212bbb5fabd86634618fe148fcb0bee1118fcd9a7ccda2e8",
+      "pyflakes/messages.py": "9ac1b4c316326f321c7094d6ebf52d1149edb9bd249acc0b0aa73584cba409d5",
+      "pyflakes/reporter.py": "f4d69eb0b554d8426d39cf3058d45cae06f18d95509d102b6768d5a57a6dfeae",
+      "pyflakes/scripts/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pyflakes/scripts/pyflakes.py": "89b5afa647757db303592a0e70e69f608f8cca6ee94dbc44a520ffa011d95185",
+      "pyflakes/test/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pyflakes/test/harness.py": "2e8dcec271b1ffac4f92f9c7dbdb6aff49ff59511fa2898a409dd10b2b131ea3",
+      "pyflakes/test/test_type_annotations.py": "e2b41d70bd785e2719b1b295ca708293a597a3b48982630278e80723a7a2253c"
+    }
+  },
+  "fix": {
+    "commit": "5f2af952d81a8bead32d3ab91a60f7efbc6d8aea",
+    "sha256": {
+      "pyflakes/checker.py": "0c49fb13d455dd114aff62f27b67c20573c3487f8499910faca87dc5fbe7a0f2",
+      "pyflakes/test/test_type_annotations.py": "3c5512b760c3d620273ac0540eccec5661fb441fb8d77a17346ed43de3f54553"
+    }
+  },
+  "staging_map": {
+    "LICENSE": "LICENSE",
+    "pyflakes/__init__.py": "pyflakes/__init__.py",
+    "pyflakes/__main__.py": "pyflakes/__main__.py",
+    "pyflakes/api.py": "pyflakes/api.py",
+    "pyflakes/checker.py": "pyflakes/checker.py",
+    "pyflakes/messages.py": "pyflakes/messages.py",
+    "pyflakes/reporter.py": "pyflakes/reporter.py",
+    "pyflakes/scripts/__init__.py": "pyflakes/scripts/__init__.py",
+    "pyflakes/scripts/pyflakes.py": "pyflakes/scripts/pyflakes.py",
+    "pyflakes/test/__init__.py": "pyflakes/test/__init__.py",
+    "pyflakes/test/harness.py": "pyflakes/test/harness.py",
+    "pyflakes/test/test_type_annotations.py": "pyflakes/test/test_type_annotations.py"
+  },
+  "hidden_tests": {
+    "source": "pyflakes/test/test_type_annotations.py",
+    "fix_lines_inclusive": [
+      [
+        8,
+        11
+      ],
+      [
+        800,
+        806
+      ],
+      [
+        825,
+        831
+      ]
+    ]
+  },
+  "task": {
+    "task_id": "pyflakes_907",
+    "title": "Account for runtime field specifications in typing factory calls",
+    "description": "Pyflakes reports an unused import when its only use supplies field definitions through a variable passed to typing.NamedTuple or typing.TypedDict. Both factories may take a dynamically produced field specification. Preserve existing analysis of literal field specifications, forward references and undefined names. Keep the public API and tests unchanged.",
+    "target_files": [
+      "pyflakes/checker.py"
+    ],
+    "visible_tests": [
+      "pyflakes/test/test_type_annotations.py"
+    ],
+    "category": "bugfix",
+    "difficulty": "medium"
+  }
+}

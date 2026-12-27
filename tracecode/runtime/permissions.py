@@ -12,12 +12,15 @@ PermissionMode = Literal["default", "accept_edits", "plan_readonly"]
 _DISALLOWED_MCP_NAME_RE = re.compile(r"[^a-zA-Z0-9_-]")
 _UNSAFE_TARGET_RE = re.compile(r"[;&|`$><\r\n]")
 _EDIT_TOOLS = {"replace_in_file", "write_file"}
-_EXEC_TOOLS = {"run_tests"}
+_EXEC_TOOLS = {"run_tests", "run_python"}
 _READ_ONLY_TOOLS = {
     "list_files",
     "search_text",
     "read_file",
     "search_ast",
+    "read_symbol",
+    "find_references",
+    "repo_map",
     "get_diff",
     "read_artifact",
 }
@@ -71,7 +74,9 @@ class PermissionEngine:
         # ─── Gate 1: Hard DENY rules (always win, even in accept_edits) ───
         if "path" in args and isinstance(args["path"], str) and args["path"].strip():
             raw_path = args["path"].strip()
-            allow_dot = name in {"list_files", "search_text", "search_ast"}
+            allow_dot = name in {"list_files", "search_text", "search_ast", "find_references", "repo_map"} or name.startswith(
+                "mcp__repo_intel__"
+            )
             try:
                 norm = validate_rel_path(raw_path, allow_dot=allow_dot)
             except ValueError as exc:
@@ -94,7 +99,7 @@ class PermissionEngine:
                     reason=f"Editing test/config file {norm!r} is forbidden. Fix source code instead.",
                 )
 
-        if name in _EXEC_TOOLS:
+        if name == "run_tests":
             target = str(args.get("target", "") or "").strip()
             if target:
                 if target.startswith("-"):
@@ -161,6 +166,15 @@ class PermissionEngine:
 
         if self.mode == "accept_edits" and name in _EDIT_TOOLS:
             return PermissionDecision(action="allow", source="accept_edits", reason="Auto-approved source edit.")
+
+        if name == "run_python":
+            if self.has_approval_callback and self.mode == "default":
+                return PermissionDecision(
+                    action="ask",
+                    source="default_sensitive",
+                    reason="Tool 'run_python' requests executing arbitrary Python inside the sandbox.",
+                )
+            return PermissionDecision(action="allow", source="default_allow", reason="Sandboxed execution allowed.")
 
         if name in _EDIT_TOOLS:
             if self.has_approval_callback:

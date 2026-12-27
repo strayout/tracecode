@@ -1,0 +1,49 @@
+{
+  "repository": "https://github.com/astanin/python-tabulate",
+  "pull_request": "https://github.com/astanin/python-tabulate/pull/337",
+  "license": "MIT",
+  "task": {
+    "task_id": "tabulate-337",
+    "title": "Array row labels fail during table rendering",
+    "description": "Passing a NumPy array as the showindex argument can raise a ValueError instead of printing a table. Accept a row label sequence with elementwise comparisons, retaining normal handling of strings and explicit index settings.",
+    "visible_tests": [
+      "test"
+    ],
+    "difficulty": "easy",
+    "category": "bugfix"
+  },
+  "base": {
+    "commit": "c576b072819bb5010125dd6e746e0c9ac69fa8f9",
+    "sha256": {
+      "LICENSE": "cdfab50d37d8ead06468fb76a3abafcd05c16749ec8a18eebfa50fd48c7cb2d2",
+      "tabulate/__init__.py": "c98d71085d2ec58ce67d6978e5c6f10ba0ee5f115eda3209a582b49792e3b9f1",
+      "test/common.py": "b6073cb39c67a50f71fcb2a5d2cda41318205618eeef64f47ac012449e9eeaba",
+      "test/test_regression.py": "9a617ed8b9f3bb2eb9f7f8f2fcd35a2486cb7d1e4f51419b75ae2eeebe8f979c"
+    }
+  },
+  "fix": {
+    "commit": "067271664fe1d2845550ca3e86739bc237785eec",
+    "sha256": {
+      "tabulate/__init__.py": "8f084c51fdd92b0c02675f661b54bba58202b77de75cbd5e07219e53ee90650c",
+      "test/test_regression.py": "a925e42a3fb376f1e77c604bccd5872b781e1d32d2052a8a920490d23d7de81b"
+    }
+  },
+  "staging_map": {
+    "LICENSE": "LICENSE",
+    "tabulate/__init__.py": "tabulate/__init__.py",
+    "test/common.py": "test/common.py",
+    "test/test_regression.py": "test/test_regression.py"
+  },
+  "hidden_tests": {
+    "source": "test/test_regression.py",
+    "fix_lines_inclusive": [
+      [
+        474,
+        487
+      ]
+    ],
+    "header": "from tabulate import tabulate\nfrom test.common import assert_equal, skip\n",
+    "expected_sha256": "f0125e456b79af1afb8fe43a50f21abbf600005d91bbe24ea5665459fe0bd1ac"
+  },
+  "fixture_notes": "The maintainer applied PR 337 and its regression test in successive commits. The test uses NumPy already installed in the sandbox image."
+}

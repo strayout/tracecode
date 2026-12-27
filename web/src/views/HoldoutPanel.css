@@ -1,0 +1,49 @@
+.ho { margin: 0 0 30px; color: var(--ink); font-size: 13px; overflow: hidden; }
+.ho-head, .ho-toolbar, .ho-download, .ho-toggle { display: flex; align-items: center; gap: 16px; }
+.ho-head, .ho-toolbar { flex-wrap: wrap; padding: 18px 22px; justify-content: space-between; }
+.ho-head h2 { font-size: 21px; letter-spacing: -.45px; margin: 5px 0; }
+.ho p { margin: 0; line-height: 1.6; color: var(--ink-muted); }
+.ho a { color: var(--blue); font-weight: 600; }
+.ho-download { border: 1px solid var(--border); border-radius: 7px; padding: 8px 12px; gap: 6px; }
+.ho-toolbar { background: var(--bg); padding-block: 10px; justify-content: start; gap: 8px 24px; }
+.ho-switch { margin-left: auto; display: flex; border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 2px; }
+.ho button { cursor: pointer; font: inherit; background: transparent; color: inherit; border: none; }
+.ho-switch button { padding: 5px 12px; border-radius: 6px; font-size: 12px; }
+.ho-switch button[aria-pressed=true] { color: white; background: var(--ink); }
+.ho-row, .ho-note { border-top: 1px solid var(--border); }
+.ho-toggle { padding: 15px 22px; width: 100%; text-align: left; }
+.ho-toggle:hover, .ho-download:hover { background: var(--surface-hover); }
+.ho button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.ho-task { width: 24%; min-width: 170px; }
+.ho-task small { display: block; color: var(--ink-muted); font-size: 12px; margin-top: 4px; }
+.ho-bars { flex: 1; display: grid; gap: 6px; }
+.ho-track { display: grid; align-items: center; grid-template-columns: 36px 1fr 72px 48px; gap: 12px; text-align: right; }
+.ho-track b, .ho-toolbar b { font: 600 12px var(--font-mono); }
+.ho-track b { text-align: left; }
+.ho-text, .ho-ok { color: var(--green); }
+.ho-ast { color: var(--blue); }
+.ho-bad { color: var(--red); }
+.ho-lane { height: 9px; border-radius: 2px; background: var(--surface-soft); }
+.ho-lane span { display: block; background: currentColor; height: 100%; border-radius: inherit; }
+.ho-drawer { background: var(--bg); padding: 12px 22px 18px; }
+.ho-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+.ho-detail { background: var(--surface); padding: 12px 16px; border-radius: 8px; line-height: 1.8; overflow-wrap: anywhere; }
+.ho-detail .mono, .ho-note { font-size: 12px; color: var(--ink-muted); }
+.ho-detail summary { color: var(--blue); cursor: pointer; }
+.ho-detail ol { margin: 5px 0; padding-left: 22px; }
+.ho-detail pre { overflow: auto; max-height: 340px; font: 12px/1.5 var(--font-mono); background: var(--bg); padding: 12px; }
+.ho-note { padding: 12px 22px; }
+.ho-compat { background: var(--amber-soft); padding: 12px 22px; }
+.ho-compat summary { color: #80470b; font-weight: 600; cursor: pointer; }
+.ho-compat p { margin: 8px 0; }
+.ho-table { overflow-x: auto; }
+.ho-table table { width: 100%; border-collapse: collapse; font: 12px var(--font-mono); }
+.ho-table td, .ho-table th { padding: 7px 10px; border-top: 1px solid var(--amber-border); text-align: left; white-space: nowrap; }
+@media (max-width: 740px) {
+  .ho-pair { grid-template-columns: minmax(0, 1fr); }
+  .ho-head, .ho-toolbar, .ho-toggle, .ho-note, .ho-drawer { padding-inline: 14px; }
+  .ho-toggle { flex-wrap: wrap; gap: 10px; }
+  .ho-task { width: 100%; }
+  .ho-track { gap: 6px; }
+  .ho-switch { margin-left: 0; }
+}

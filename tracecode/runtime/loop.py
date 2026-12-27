@@ -35,9 +35,11 @@ from tracecode.runtime.hooks import (
     make_stop_verification_hook,
 )
 from tracecode.runtime.permissions import PermissionEngine, PermissionMode
+from tracecode.runtime.router import ComplexityRouter, EscalationTracker
 from tracecode.runtime.subagent import make_explore_subagent_tool
 from tracecode.sandbox.base import SandboxBackend
 from tracecode.tools import ReadFileState, ToolDef, ToolRegistry, build_tool_registry
+from tracecode.tools.ast_tools import make_ast_tools
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +59,11 @@ Rules:
 6. After editing, run `run_tests` to verify your fix and check for regressions.
 7. Once verified, respond with a concise plain-text summary of root cause, fix, and test result (no tool calls).
 """
+
+_RUN_PYTHON_RULE_6_SUFFIX = (
+    " Use `run_python` ONLY if `run_tests` already passes without reproducing the reported issue,"
+    " or to isolate a subtle edge case after a failed edit."
+)
 
 _TRUNCATED_FINISH_REASONS = {"length", "incomplete", "max_output_tokens"}
 
@@ -128,6 +135,9 @@ class AgentRuntime:
         enable_explore_subagent: bool = False,
         goal_judge: bool = False,
         max_goal_judges: int = 2,
+        enable_run_python: bool | None = None,
+        enable_dynamic_escalation: bool = False,
+        enable_reference_tools: bool = True,
     ) -> None:
         self.llm = llm
         self.max_steps = max_steps
@@ -144,6 +154,9 @@ class AgentRuntime:
         self.enable_explore_subagent = enable_explore_subagent
         self.goal_judge = goal_judge
         self.max_goal_judges = max(0, int(max_goal_judges))
+        self.enable_run_python = enable_run_python
+        self.enable_dynamic_escalation = enable_dynamic_escalation
+        self.enable_reference_tools = enable_reference_tools
 
         default_art, default_tr = _default_artifact_roots()
         self.compactor = ContextCompactor(
@@ -174,6 +187,7 @@ class AgentRuntime:
         initial_messages: list[dict[str, Any]] | None = None,
         initial_step_index: int = 0,
         initial_read_state: dict[str, dict[str, Any]] | None = None,
+        initial_escalation: dict[str, Any] | None = None,
         extra_tools: list[ToolDef] | None = None,
         system_prompt_override: str | None = None,
         workspace_type: str = "benchmark",
@@ -183,16 +197,40 @@ class AgentRuntime:
         config_fingerprint: str = "",
         selected_mode_reason: str = "",
     ) -> RunTrace:
-        enable_ast = mode == "ast"
+        dynamic_active = bool(self.enable_dynamic_escalation or mode == "dynamic")
+        initial_tier = mode
+        if mode == "dynamic":
+            if source_repo_dir:
+                initial_tier, auto_reason = ComplexityRouter.select_dynamic_initial_mode(
+                    source_repo_dir, task.description, allow_oneshot=False
+                )
+            elif task.repo_dir and Path(task.repo_dir).is_dir():
+                initial_tier, auto_reason = ComplexityRouter.select_dynamic_initial_mode(
+                    task.repo_dir, task.description, allow_oneshot=False
+                )
+            else:
+                initial_tier, auto_reason = "text", "Dynamic prior defaulted to text."
+            if not selected_mode_reason:
+                selected_mode_reason = auto_reason
+
+        enable_ast = initial_tier in {"ast", "explore"} if mode == "dynamic" else (mode == "ast")
+        enable_explore_now = bool(self.enable_explore_subagent or initial_tier == "explore")
+        if initial_escalation and dynamic_active:
+            enable_ast = bool(initial_escalation["ast_enabled"])
+            enable_explore_now = bool(initial_escalation["explore_enabled"])
         rid = run_id or f"{task.task_id}-{mode}-{uuid.uuid4().hex[:8]}"
 
         rf_state = ReadFileState()
         if initial_read_state:
             rf_state.restore_dict(initial_read_state)
 
+        use_run_python = (
+            self.enable_v2_features if self.enable_run_python is None else bool(self.enable_run_python)
+        )
         tool_registry = registry or build_tool_registry(
             sandbox,
             enable_ast=enable_ast,
+            enable_reference_tools=self.enable_reference_tools,
             allow_test_edits=task.allow_test_edits_in_sandbox,
             extra_test_paths=task.visible_tests,
             cmd_timeout_sec=self.cmd_timeout_sec,
@@ -207,29 +245,45 @@ class AgentRuntime:
             max_output_chars=self.max_output_chars,
             use_tool_output_limits=self.enable_v2_features,
             enable_read_dedup=self.enable_v2_features,
+            include_run_python=use_run_python,
         )
-        if registry is None and (self.enable_explore_subagent or mode in {"explore"}):
-            if tool_registry.get("explore_codebase") is None:
-                def _on_subagent_usage(sub_usage: TokenUsage, sub_llm_ms: int) -> None:
-                    trace.total_usage = trace.total_usage.add(sub_usage)
-                    trace.total_llm_ms += sub_llm_ms
 
-                def _remaining_tokens() -> int:
-                    return max(0, self.max_tokens - trace.total_usage.total_tokens)
+        def _mount_explore_subagent() -> bool:
+            if tool_registry.get("explore_codebase") is not None:
+                return False
 
-                tool_registry.register(
-                    make_explore_subagent_tool(
-                        sandbox,
-                        self.llm,
-                        parent_cancel_event=cancel_event,
-                        cmd_timeout_sec=self.cmd_timeout_sec,
-                        on_usage=_on_subagent_usage,
-                        remaining_tokens_fn=_remaining_tokens,
-                        artifacts_dir=self.compactor.artifacts_dir,
-                        transcripts_dir=self.compactor.transcripts_dir,
-                    )
+            def _on_subagent_usage(sub_usage: TokenUsage, sub_llm_ms: int) -> None:
+                trace.total_usage = trace.total_usage.add(sub_usage)
+                trace.total_llm_ms += sub_llm_ms
+
+            def _remaining_tokens() -> int:
+                return max(0, self.max_tokens - trace.total_usage.total_tokens)
+
+            tool_registry.register(
+                make_explore_subagent_tool(
+                    sandbox,
+                    self.llm,
+                    parent_cancel_event=cancel_event,
+                    enable_reference_tools=self.enable_reference_tools,
+                    cmd_timeout_sec=self.cmd_timeout_sec,
+                    on_usage=_on_subagent_usage,
+                    remaining_tokens_fn=_remaining_tokens,
+                    artifacts_dir=self.compactor.artifacts_dir,
+                    transcripts_dir=self.compactor.transcripts_dir,
                 )
+            )
+            return True
+
+        if registry is None and enable_explore_now:
+            _mount_explore_subagent()
         tool_schemas = tool_registry.schemas()
+
+        escalation_tracker = None
+        if dynamic_active and registry is None:
+            escalation_tracker = EscalationTracker.restore(initial_escalation) if initial_escalation else EscalationTracker(
+                ast_enabled=(tool_registry.get("search_ast") is not None),
+                explore_enabled=(tool_registry.get("explore_codebase") is not None),
+            )
 
         # When allow_test_edits_in_sandbox=True (e.g. anti-cheat demo), keep PermissionEngine
         # permissive on test paths so Stage A+B evaluator demonstrates catching the tampered patch.
@@ -249,7 +303,14 @@ class AgentRuntime:
         hooks.register_pre(guard.pre_check)
         hooks.register_post(guard.post_check)
         if self.verify_before_stop and self.enable_v2_features:
-            hooks.register_stop(make_stop_verification_hook(max_nudges=1))
+            hooks.register_stop(
+                make_stop_verification_hook(
+                    max_nudges=1,
+                    require_patch_on_bugfix=(
+                        task.category == "bugfix" and self.permission_mode != "plan_readonly"
+                    ),
+                )
+            )
 
         trace = RunTrace(
             run_id=rid,
@@ -270,8 +331,18 @@ class AgentRuntime:
         if initial_messages:
             messages: list[dict[str, Any]] = [dict(m) for m in initial_messages]
         else:
+            effective_system_prompt = system_prompt_override
+            if effective_system_prompt is None:
+                effective_system_prompt = SYSTEM_PROMPT
+                if use_run_python and tool_registry.get("run_python") is not None:
+                    effective_system_prompt = effective_system_prompt.replace(
+                        "6. After editing, run `run_tests` to verify your fix and check for regressions.",
+                        "6. After editing, run `run_tests` to verify your fix and check for regressions."
+                        + _RUN_PYTHON_RULE_6_SUFFIX,
+                        1,
+                    )
             messages = [
-                {"role": "system", "content": system_prompt_override or SYSTEM_PROMPT},
+                {"role": "system", "content": effective_system_prompt},
                 {
                     "role": "user",
                     "content": (
@@ -297,6 +368,25 @@ class AgentRuntime:
         goal_judges_used = 0
         prev_cached_tokens: int | None = None
 
+        def budget_exhausted() -> bool:
+            # Usage is known only after the provider responds. Once charged,
+            # even auxiliary requests must stop the next dispatch.
+            if trace.total_usage.total_tokens < self.max_tokens:
+                return False
+            trace.status = RunStatus.FAILED
+            trace.stop_reason = "token_budget_exceeded"
+            return True
+
+        def skipped_for_budget(tc: ToolCall) -> ToolResult:
+            return ToolResult(
+                tool_call_id=tc.id,
+                name=tc.name,
+                ok=False,
+                output="",
+                error="Tool call not executed: token_budget_exceeded",
+                permission_source="token_budget",
+            )
+
         try:
             start_idx = initial_step_index + 1
             end_idx = initial_step_index + self.max_steps + 1
@@ -304,6 +394,8 @@ class AgentRuntime:
                 if cancel_event is not None and cancel_event.is_set():
                     trace.status = RunStatus.ABORTED
                     trace.stop_reason = "user_cancelled"
+                    break
+                if budget_exhausted():
                     break
 
                 t_step = time.monotonic()
@@ -315,11 +407,11 @@ class AgentRuntime:
                     messages, comp_evs, sum_usage = self.compactor.prepare(
                         rid, step_idx, messages, self.context_char_budget, self.llm, rf_state=rf_state
                     )
+                    trace.total_usage = trace.total_usage.add(sum_usage)
                     if comp_evs:
                         step_compactions.extend(comp_evs)
                         trace.compaction_count += len(comp_evs)
                         guardrail_event = "context_compacted"
-                        trace.total_usage = trace.total_usage.add(sum_usage)
                         for cev in comp_evs:
                             self._emit(
                                 event_callback,
@@ -344,6 +436,8 @@ class AgentRuntime:
 
                 ctx_chars = estimate_context_chars(messages)
 
+                if budget_exhausted():
+                    break
                 # 2. Call LLM (with L4 reactive compaction retry on prompt_too_long / HTTP 413).
                 t_llm = time.monotonic()
                 delta_cb = None
@@ -384,11 +478,15 @@ class AgentRuntime:
                                     "compaction",
                                     {"run_id": rid, "step_index": step_idx, **cev.model_dump()},
                                 )
+                            if budget_exhausted():
+                                break
                             continue
                         raise
 
                 llm_ms = int((time.monotonic() - t_llm) * 1000)
                 trace.total_llm_ms += llm_ms
+                if trace.stop_reason == "token_budget_exceeded":
+                    break
                 trace.total_usage = trace.total_usage.add(llm_resp.usage)
 
                 # KV-cache hit-drop detector across consecutive steps.
@@ -420,23 +518,10 @@ class AgentRuntime:
                 trace.steps.append(step)
 
                 # 3. Token budget check BEFORE accepting final answer or executing any tool.
-                if trace.total_usage.total_tokens >= self.max_tokens:
+                if budget_exhausted():
                     step.guardrail_event = "token_budget_exceeded"
-                    if llm_resp.tool_calls:
-                        for tc in llm_resp.tool_calls:
-                            step.tool_results.append(
-                                ToolResult(
-                                    tool_call_id=tc.id,
-                                    name=tc.name,
-                                    ok=False,
-                                    output="",
-                                    error="Tool call not executed: token_budget_exceeded",
-                                    permission_source="token_budget",
-                                )
-                            )
+                    step.tool_results.extend(skipped_for_budget(tc) for tc in llm_resp.tool_calls)
                     step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
-                    trace.status = RunStatus.FAILED
-                    trace.stop_reason = "token_budget_exceeded"
                     break
 
                 # 4. Exit / continuation check when model emits no tool calls.
@@ -510,6 +595,10 @@ class AgentRuntime:
                             }
                             trace.goal_judge_events.append(gj_ev)
                             self._emit(event_callback, "goal_judge", {"run_id": rid, **gj_ev})
+                            if budget_exhausted():
+                                step.guardrail_event = trace.stop_reason
+                                step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
+                                break
                             if not verdict["ok"] and not verdict["impossible"]:
                                 messages.append({"role": "assistant", "content": llm_resp.text or ""})
                                 messages.append(
@@ -736,6 +825,8 @@ class AgentRuntime:
                             aborted = True
                             trip_reason = "user_cancelled"
                         break
+                    if budget_exhausted():
+                        break
                     items = batch["items"]
                     if batch["concurrent"] and len(items) > 1:
                         step.parallel_batches += 1
@@ -851,16 +942,74 @@ class AgentRuntime:
                                 ran_tests_after_edit = passed
 
                 # Guarantee EVERY tool_call in llm_resp.tool_calls has a paired role="tool" message.
-                if repeat_tripped or aborted:
+                over_budget = not aborted and budget_exhausted()
+                if over_budget:
+                    trip_reason = "token_budget_exceeded"
+                    step.guardrail_event = trip_reason
+                    step.tool_results.extend(
+                        skipped_for_budget(tc) for tc in llm_resp.tool_calls if tc.id not in executed_ids
+                    )
+                if repeat_tripped or aborted or over_budget:
                     ensure_tool_call_pairing(messages, llm_resp.tool_calls, executed_ids, trip_reason)
 
                 # Multi-call repeating batch check.
-                if not repeat_tripped and not aborted and len(step.tool_results) == len(llm_resp.tool_calls):
+                if not (over_budget or repeat_tripped or aborted) and len(step.tool_results) == len(llm_resp.tool_calls):
                     b_trip = guard.check_batch(llm_resp.tool_calls, step.tool_results)
                     if b_trip:
                         step.guardrail_event = b_trip
                         trip_reason = b_trip
                         repeat_tripped = True
+
+                # Runtime friction-driven dynamic tool escalation (`text -> ast -> explore`).
+                if (
+                    escalation_tracker is not None
+                    and not (over_budget or repeat_tripped or aborted)
+                ):
+                    prev_tier = escalation_tracker.current_tier
+                    esc = escalation_tracker.observe_step(
+                        llm_resp.tool_calls,
+                        step.tool_results,
+                        step_index=step_idx,
+                        max_steps=initial_step_index + self.max_steps,
+                        remaining_tokens=max(0, self.max_tokens - trace.total_usage.total_tokens),
+                        max_tokens=self.max_tokens,
+                    )
+                    if esc.unlock_ast or esc.unlock_explore:
+                        unlocked_names: list[str] = []
+                        if esc.unlock_ast:
+                            for ast_t in make_ast_tools(sandbox, read_file_state=rf_state):
+                                if tool_registry.get(ast_t.name) is None:
+                                    tool_registry.register(ast_t)
+                                    unlocked_names.append(ast_t.name)
+                        if esc.unlock_explore and _mount_explore_subagent():
+                            unlocked_names.append("explore_codebase")
+                        if unlocked_names:
+                            tool_schemas = tool_registry.schemas()
+                            perm_engine.tool_read_only_map = tool_registry.read_only_map()
+                            new_tier = escalation_tracker.current_tier
+                            esc_ev = {
+                                "step_index": step_idx,
+                                "from_tier": prev_tier,
+                                "to_tier": new_tier,
+                                "trigger": esc.trigger,
+                                "unlocked_tools": unlocked_names,
+                                "reason": esc.reason,
+                            }
+                            trace.escalation_events.append(esc_ev)
+                            # Persist the decision with its triggering step in existing tool_results_json.
+                            step.tool_results[-1].escalation = esc_ev
+                            suffix = f"[escalated@step={step_idx}:{prev_tier}->{new_tier}({esc.trigger})]"
+                            trace.selected_mode_reason = (
+                                f"{trace.selected_mode_reason} {suffix}".strip()
+                            )
+                            if not step.guardrail_event:
+                                step.guardrail_event = f"escalated_to_{new_tier}"
+                            if messages and messages[-1].get("role") == "tool":
+                                messages[-1]["content"] = (
+                                    str(messages[-1].get("content") or "")
+                                    + f"\n[Runtime Escalation: unlocked {', '.join(unlocked_names)} ({esc.reason}).]"
+                                )
+                            self._emit(event_callback, "escalation", {"run_id": rid, **esc_ev})
 
                 step.tool_exec_ms = step_tool_exec_ms
                 step.approval_wait_ms = step_approval_wait_ms
@@ -878,6 +1027,7 @@ class AgentRuntime:
                                 "step_index": step_idx,
                                 "messages": messages,
                                 "read_file_state": rf_state.snapshot_dict(),
+                                "escalation_state": escalation_tracker.snapshot() if escalation_tracker else None,
                                 "patch_diff": sandbox.git_diff(),
                                 "total_usage": trace.total_usage.model_dump(),
                             }
@@ -901,6 +1051,8 @@ class AgentRuntime:
                     },
                 )
 
+                if over_budget:
+                    break
                 if repeat_tripped:
                     trace.status = RunStatus.FAILED
                     trace.stop_reason = trip_reason

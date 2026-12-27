@@ -66,6 +66,11 @@ def _tar_directory_bytes(src_dir: Path, *, max_file_bytes: int = MAX_PACKAGED_FI
     return buf.getvalue()
 
 
+def verification_snapshot(root: Path) -> bytes:
+    """Use identical exclusions, ordering and bounds at verification and apply."""
+    return _tar_directory_bytes(root, max_archive_bytes=128 * 1024 * 1024)
+
+
 class WSL2DockerSandbox(SandboxBackend):
     """Hardened Linux Docker sandbox running inside WSL2 via direct exec (`wsl -e`)."""
 
@@ -79,6 +84,7 @@ class WSL2DockerSandbox(SandboxBackend):
         memory_limit: str = "512m",
         cpus: str = "1",
         pids_limit: int = 64,
+        reuse_container: bool = False,
     ) -> None:
         self.distro = distro
         self.image = image
@@ -86,8 +92,10 @@ class WSL2DockerSandbox(SandboxBackend):
         self.memory_limit = memory_limit
         self.cpus = cpus
         self.pids_limit = pids_limit
+        self.reuse_container = reuse_container
         self._ws_path: str | None = None
         self._run_id: str | None = None
+        self._container_name: str | None = None
 
     @property
     def workspace_path(self) -> str:
@@ -261,9 +269,100 @@ for root, dirs, files in os.walk(target):
 """
         self._run_ws_py(py_code, [ws, norm], stdin_bytes=tar_bytes, timeout_sec=30)
 
+    def _start_persistent_container(self) -> str:
+        if self._container_name:
+            return self._container_name
+        ws = self.workspace_path
+        cname = f"tracecode-sess-{sanitize_run_id(self._run_id or 'run')[:20]}-{uuid.uuid4().hex[:8]}"
+        docker_argv = [
+            "docker",
+            "run",
+            "-d",
+            "--init",
+            "--name",
+            cname,
+            "--network=none",
+            "--memory",
+            self.memory_limit,
+            "--cpus",
+            self.cpus,
+            "--pids-limit",
+            str(int(self.pids_limit)),
+            "--read-only",
+            "--tmpfs",
+            "/tmp:rw,nosuid,nodev,size=64m",
+            "--security-opt=no-new-privileges",
+            "--cap-drop=ALL",
+            "--user",
+            "1000:1000",
+            "-v",
+            f"{ws}:/workspace:rw",
+            "-w",
+            "/workspace",
+            self.image,
+            "sleep",
+            "infinity",
+        ]
+        rc, stdout, stderr, timed_out = self._wsl_exec(docker_argv, timeout_sec=30)
+        if timed_out or rc != 0:
+            self._wsl_exec(["docker", "rm", "-f", cname], timeout_sec=15)
+            raise RuntimeError(
+                f"Failed to start persistent container {cname} (rc={rc}, timeout={timed_out}): {stderr or stdout}"
+            )
+        self._container_name = cname
+        return cname
+
+    def _stop_persistent_container(self) -> tuple[bool, str]:
+        cname = self._container_name
+        if not cname:
+            return True, ""
+        rm_rc, _, rm_err, rm_to = self._wsl_exec(["docker", "rm", "-f", cname], timeout_sec=15)
+        insp_rc, _, _, insp_to = self._wsl_exec(["docker", "container", "inspect", cname], timeout_sec=10)
+        gone = (not insp_to) and insp_rc != 0
+        self._container_name = None
+        if gone:
+            return True, cname
+        return False, f"{cname} unverified (rm_rc={rm_rc}, rm_to={rm_to}, err={rm_err})"
+
     def exec_cmd(self, cmd: str, timeout_sec: int | None = None) -> CommandResult:
         ws = self.workspace_path
         t_sec = timeout_sec if timeout_sec is not None else self.default_timeout_sec
+        if self.reuse_container:
+            cname = self._start_persistent_container()
+            docker_argv = [
+                "docker",
+                "exec",
+                "-w",
+                "/workspace",
+                "--user",
+                "1000:1000",
+                cname,
+                "sh",
+                "-c",
+                cmd,
+            ]
+            t0 = time.monotonic()
+            rc, stdout, stderr, timed_out = self._wsl_exec(docker_argv, timeout_sec=t_sec)
+            if timed_out:
+                gone, detail = self._stop_persistent_container()
+                if gone:
+                    msg = f"Command timed out after {t_sec}s (container {detail} killed and removed)."
+                else:
+                    msg = f"Command timed out after {t_sec}s (WARNING: cleanup of {detail})."
+                return CommandResult(
+                    exit_code=-1,
+                    stdout=stdout,
+                    stderr=msg,
+                    timed_out=True,
+                    duration_ms=int((time.monotonic() - t0) * 1000),
+                )
+            return CommandResult(
+                exit_code=rc,
+                stdout=stdout,
+                stderr=stderr,
+                timed_out=False,
+                duration_ms=int((time.monotonic() - t0) * 1000),
+            )
         cname = f"tracecode-{sanitize_run_id(self._run_id or 'run')[:24]}-{uuid.uuid4().hex[:8]}"
         docker_argv = [
             "docker",
@@ -535,6 +634,10 @@ for root, dirs, files in os.walk(ws):
         )
 
     def cleanup(self) -> None:
+        if self._container_name:
+            gone, detail = self._stop_persistent_container()
+            if not gone:
+                raise RuntimeError(f"Failed to clean up persistent Docker container: {detail}")
         if not self._ws_path:
             return
         ws = self._ws_path

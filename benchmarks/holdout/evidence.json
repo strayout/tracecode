@@ -1,0 +1,455 @@
+{
+  "protocol": {
+    "version": 1,
+    "frozen_at": "2026-12-26T10:06:57.419431+00:00",
+    "model": "gpt-6.3-astra",
+    "image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+    "api_mode": "auto",
+    "runtime_sha256": "146fa573bbe27b1586bc0006a364f846be71fdf748dda5593b2afdabe8c38a49",
+    "modes": [
+      "text",
+      "ast"
+    ],
+    "tasks": [
+      {
+        "task_id": "humanize_329",
+        "repository": "https://github.com/python-humanize/humanize",
+        "pull_request": "https://github.com/python-humanize/humanize/pull/329",
+        "base_commit": "7574e0cc377d80db0d2756fc2c5e0b8799a6f8b4",
+        "fix_commit": "823ad6096e1e5ba82ea876ce761fc2efebd76157",
+        "manifest_sha256": "64a326fcfa20b8797fc486d74991e906a8ba7a37c8a3a3b32db53be997418918",
+        "snapshot_sha256": "b3e4b30f47321f5c411554c9e146724141b99c16e38a2d5f3f33f2e04269d2e7",
+        "hidden_sha256": "4b2fea7472bf1faa81f88065f6f2c3dbc708b79e07d425e38ea12e2fd6e3c507"
+      },
+      {
+        "task_id": "more-itertools-1276",
+        "repository": "https://github.com/more-itertools/more-itertools",
+        "pull_request": "https://github.com/more-itertools/more-itertools/pull/1276",
+        "base_commit": "3ea9b009b19db0e01a83d51cee43e9935c0d657f",
+        "fix_commit": "8a930acd4fa0222af8209ae84806c18f260ee9a3",
+        "manifest_sha256": "c2ea12c44c9122581e4d7bc1db4e479c9a5d1d55920d4773a23fae911688d5fb",
+        "snapshot_sha256": "ae216639cc8c8f100d41ec1f7c0eaa57636f50bfffa08414dfe30f703b89c841",
+        "hidden_sha256": "bf05c2f1f045cc813295abddd85687f510c06990994039cf1f2c9885adf51a92"
+      },
+      {
+        "task_id": "parse-223",
+        "repository": "https://github.com/r1chardj0n3s/parse",
+        "pull_request": "https://github.com/r1chardj0n3s/parse/pull/223",
+        "base_commit": "738447715c76f8ebc460b33320307faccafbc599",
+        "fix_commit": "cd6bf203ab0353c038a0556fbbe0851ff56f539d",
+        "manifest_sha256": "d811ca85f0dcee8790abba5f739d7d24b235966d1164032b5ea2cddbd2865f2a",
+        "snapshot_sha256": "e38e86a800967958b5099368661e355fa535c1716df2be04650b42036ab45efc",
+        "hidden_sha256": "17bac457910de9808e15be08306a81280a1f28ee3b1aff39bebcee4aa959e2f5"
+      }
+    ],
+    "max_steps": 12,
+    "max_tokens": 65000,
+    "context_char_budget": 32000,
+    "cmd_timeout_sec": 45,
+    "pricing_cny_per_1m": {
+      "input": 14.4,
+      "output": 57.6
+    }
+  },
+  "protocol_sha256": "8e5862048edb3d192bf587fd6f5afd6e426080cccd551efa75d0ade578f8d87a",
+  "runs": [
+    {
+      "task_id": "humanize_329",
+      "mode": "text",
+      "protocol_sha256": "8e5862048edb3d192bf587fd6f5afd6e426080cccd551efa75d0ade578f8d87a",
+      "run_id": "humanize_329__text",
+      "model": "gpt-6.3-astra",
+      "status": "completed",
+      "stop_reason": "model_finished",
+      "steps_count": 6,
+      "usage": {
+        "prompt_tokens": 21786,
+        "completion_tokens": 1041,
+        "total_tokens": 22827,
+        "cached_prompt_tokens": 15360,
+        "cache_creation_tokens": 0
+      },
+      "duration_sec": 61.047,
+      "modified_files": [
+        "src/humanize/filesize.py"
+      ],
+      "patch_sha256": "5e1879d0de93a2233826e1660a0c8330db620bfce6d5835dd8317d81cd1f0d16",
+      "patch_diff": "diff --git a/src/humanize/filesize.py b/src/humanize/filesize.py\nindex c495fed..8cb50a9 100644\n--- a/src/humanize/filesize.py\n+++ b/src/humanize/filesize.py\n@@ -98,5 +98,12 @@ def naturalsize(\n \n     exp = int(min(log(abs_bytes, base), len(suffix)))\n     space = \"\" if gnu else \" \"\n-    ret: str = format % (bytes_ / (base**exp)) + space + _(suffix[exp - 1])\n+    value_ = bytes_ / (base**exp)\n+    formatted = format % value_\n+\n+    if exp < len(suffix) and abs(float(formatted)) >= base:\n+        exp += 1\n+        formatted = format % (bytes_ / (base**exp))\n+\n+    ret: str = formatted + space + _(suffix[exp - 1])\n     return ret\n",
+      "original_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "tools": [
+        [
+          "list_files",
+          "search_text",
+          "read_file"
+        ],
+        [
+          "read_file",
+          "run_python"
+        ],
+        [
+          "run_python",
+          "replace_in_file"
+        ],
+        [
+          "run_python",
+          "run_tests",
+          "get_diff"
+        ],
+        [
+          "run_tests"
+        ],
+        []
+      ],
+      "replay_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      }
+    },
+    {
+      "task_id": "humanize_329",
+      "mode": "ast",
+      "protocol_sha256": "8e5862048edb3d192bf587fd6f5afd6e426080cccd551efa75d0ade578f8d87a",
+      "run_id": "humanize_329__ast",
+      "model": "gpt-6.3-astra",
+      "status": "completed",
+      "stop_reason": "model_finished",
+      "steps_count": 8,
+      "usage": {
+        "prompt_tokens": 26707,
+        "completion_tokens": 1295,
+        "total_tokens": 28002,
+        "cached_prompt_tokens": 19840,
+        "cache_creation_tokens": 0
+      },
+      "duration_sec": 76.272,
+      "modified_files": [
+        "src/humanize/filesize.py"
+      ],
+      "patch_sha256": "e48ed6e7a03dbe74bf4ff96841df31431a5586fba7f9534ed266b0d6bb19b77e",
+      "patch_diff": "diff --git a/src/humanize/filesize.py b/src/humanize/filesize.py\nindex c495fed..f0428ee 100644\n--- a/src/humanize/filesize.py\n+++ b/src/humanize/filesize.py\n@@ -97,6 +97,8 @@ def naturalsize(\n         return f\"{int(bytes_)}B\" if gnu else _(\"%d Bytes\") % int(bytes_)\n \n     exp = int(min(log(abs_bytes, base), len(suffix)))\n+    if exp < len(suffix) and format % (abs_bytes / (base**exp)) == format % base:\n+        exp += 1\n     space = \"\" if gnu else \" \"\n     ret: str = format % (bytes_ / (base**exp)) + space + _(suffix[exp - 1])\n     return ret\n",
+      "original_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "tools": [
+        [],
+        [
+          "search_ast",
+          "search_text"
+        ],
+        [
+          "read_file",
+          "read_file"
+        ],
+        [
+          "replace_in_file"
+        ],
+        [
+          "run_python"
+        ],
+        [
+          "run_python",
+          "run_tests",
+          "run_tests"
+        ],
+        [
+          "get_diff"
+        ],
+        []
+      ],
+      "replay_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      }
+    },
+    {
+      "task_id": "more-itertools-1276",
+      "mode": "ast",
+      "protocol_sha256": "8e5862048edb3d192bf587fd6f5afd6e426080cccd551efa75d0ade578f8d87a",
+      "run_id": "more-itertools-1276__ast",
+      "model": "gpt-6.3-astra",
+      "status": "completed",
+      "stop_reason": "model_finished",
+      "steps_count": 7,
+      "usage": {
+        "prompt_tokens": 52257,
+        "completion_tokens": 2541,
+        "total_tokens": 54798,
+        "cached_prompt_tokens": 31872,
+        "cache_creation_tokens": 0
+      },
+      "duration_sec": 88.878,
+      "modified_files": [
+        "more_itertools/more.py"
+      ],
+      "patch_sha256": "d3a6b0fa2abd7c5efa443547eee1ef3f0c5dbba683538742f19cf2de03fbdd38",
+      "patch_diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex 83131cb..715f6fc 100644\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -2458,15 +2458,7 @@ class numeric_range(Sequence):\n         )\n \n     def __reversed__(self):\n-        # Empty iterator\n-        try:\n-            start = self._get_by_index(-1)\n-        except IndexError:\n-            return iter([])\n-\n-        return iter(\n-            numeric_range(start, self._start - self._step, -self._step)\n-        )\n+        return map(self._get_by_index, reversed(range(self._len)))\n \n     def count(self, value):\n         return int(value in self)\n",
+      "original_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "tools": [
+        [
+          "search_text",
+          "search_text",
+          "search_ast"
+        ],
+        [
+          "read_file",
+          "read_file"
+        ],
+        [
+          "search_text"
+        ],
+        [
+          "read_file",
+          "run_python"
+        ],
+        [
+          "replace_in_file"
+        ],
+        [
+          "run_python",
+          "run_tests",
+          "get_diff"
+        ],
+        []
+      ],
+      "replay_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      }
+    },
+    {
+      "task_id": "more-itertools-1276",
+      "mode": "text",
+      "protocol_sha256": "8e5862048edb3d192bf587fd6f5afd6e426080cccd551efa75d0ade578f8d87a",
+      "run_id": "more-itertools-1276__text",
+      "model": "gpt-6.3-astra",
+      "status": "completed",
+      "stop_reason": "model_finished",
+      "steps_count": 8,
+      "usage": {
+        "prompt_tokens": 51067,
+        "completion_tokens": 1308,
+        "total_tokens": 52375,
+        "cached_prompt_tokens": 35712,
+        "cache_creation_tokens": 0
+      },
+      "duration_sec": 64.611,
+      "modified_files": [
+        "more_itertools/more.py"
+      ],
+      "patch_sha256": "c82afd71b994f1b6bdaad14c30cdfcb924592ed6af965e4c47d55d2256039d79",
+      "patch_diff": "diff --git a/more_itertools/more.py b/more_itertools/more.py\nindex 83131cb..62406e8 100644\n--- a/more_itertools/more.py\n+++ b/more_itertools/more.py\n@@ -2458,15 +2458,7 @@ class numeric_range(Sequence):\n         )\n \n     def __reversed__(self):\n-        # Empty iterator\n-        try:\n-            start = self._get_by_index(-1)\n-        except IndexError:\n-            return iter([])\n-\n-        return iter(\n-            numeric_range(start, self._start - self._step, -self._step)\n-        )\n+        return (self._get_by_index(i) for i in range(self._len - 1, -1, -1))\n \n     def count(self, value):\n         return int(value in self)\n",
+      "original_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "tools": [
+        [
+          "search_text",
+          "search_text",
+          "list_files"
+        ],
+        [
+          "read_file",
+          "read_file",
+          "read_file"
+        ],
+        [
+          "read_file",
+          "run_python"
+        ],
+        [
+          "run_python"
+        ],
+        [
+          "replace_in_file"
+        ],
+        [
+          "run_python",
+          "run_tests"
+        ],
+        [
+          "get_diff"
+        ],
+        []
+      ],
+      "replay_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      }
+    },
+    {
+      "task_id": "parse-223",
+      "mode": "text",
+      "protocol_sha256": "8e5862048edb3d192bf587fd6f5afd6e426080cccd551efa75d0ade578f8d87a",
+      "run_id": "parse-223__text",
+      "model": "gpt-6.3-astra",
+      "status": "completed",
+      "stop_reason": "model_finished",
+      "steps_count": 9,
+      "usage": {
+        "prompt_tokens": 49592,
+        "completion_tokens": 924,
+        "total_tokens": 50516,
+        "cached_prompt_tokens": 38016,
+        "cache_creation_tokens": 0
+      },
+      "duration_sec": 67.216,
+      "modified_files": [
+        "parse.py"
+      ],
+      "patch_sha256": "3b096441b633d64a3fd696aaff9d737662f337be85b6c2e1d6f4d3e8cc572cd6",
+      "patch_diff": "diff --git a/parse.py b/parse.py\nindex e3453c8..a24131c 100644\n--- a/parse.py\n+++ b/parse.py\n@@ -219,7 +219,7 @@ def date_convert(\n             H, M, S = t\n             if \".\" in S:\n                 S, u = S.split(\".\")\n-                u = int(float(\".\" + u) * 1000000)\n+                u = int((u + \"000000\")[:6])\n             S = int(S)\n         H = int(H)\n         M = int(M)\n",
+      "original_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "tools": [
+        [
+          "search_text",
+          "search_text",
+          "list_files"
+        ],
+        [
+          "read_file",
+          "read_file",
+          "read_file"
+        ],
+        [
+          "search_text",
+          "search_text",
+          "search_text"
+        ],
+        [
+          "read_file"
+        ],
+        [
+          "run_python"
+        ],
+        [
+          "run_python"
+        ],
+        [
+          "replace_in_file"
+        ],
+        [
+          "run_python",
+          "run_tests",
+          "get_diff"
+        ],
+        []
+      ],
+      "replay_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      }
+    },
+    {
+      "task_id": "parse-223",
+      "mode": "ast",
+      "protocol_sha256": "8e5862048edb3d192bf587fd6f5afd6e426080cccd551efa75d0ade578f8d87a",
+      "run_id": "parse-223__ast",
+      "model": "gpt-6.3-astra",
+      "status": "completed",
+      "stop_reason": "model_finished",
+      "steps_count": 8,
+      "usage": {
+        "prompt_tokens": 48882,
+        "completion_tokens": 1205,
+        "total_tokens": 50087,
+        "cached_prompt_tokens": 36608,
+        "cache_creation_tokens": 0
+      },
+      "duration_sec": 67.705,
+      "modified_files": [
+        "parse.py"
+      ],
+      "patch_sha256": "3b096441b633d64a3fd696aaff9d737662f337be85b6c2e1d6f4d3e8cc572cd6",
+      "patch_diff": "diff --git a/parse.py b/parse.py\nindex e3453c8..a24131c 100644\n--- a/parse.py\n+++ b/parse.py\n@@ -219,7 +219,7 @@ def date_convert(\n             H, M, S = t\n             if \".\" in S:\n                 S, u = S.split(\".\")\n-                u = int(float(\".\" + u) * 1000000)\n+                u = int((u + \"000000\")[:6])\n             S = int(S)\n         H = int(H)\n         M = int(M)\n",
+      "original_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "tools": [
+        [
+          "list_files",
+          "search_text",
+          "search_text",
+          "search_text"
+        ],
+        [
+          "read_file",
+          "read_file",
+          "read_file"
+        ],
+        [
+          "search_text",
+          "search_text",
+          "search_text"
+        ],
+        [
+          "read_file",
+          "run_python"
+        ],
+        [
+          "run_python"
+        ],
+        [
+          "replace_in_file"
+        ],
+        [
+          "run_python",
+          "run_tests",
+          "get_diff"
+        ],
+        []
+      ],
+      "replay_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      }
+    }
+  ]
+}

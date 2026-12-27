@@ -1,0 +1,180 @@
+{
+  "generated_at": "2026-12-26T10:15:58.051911+00:00",
+  "sandbox_backend": "docker_wsl",
+  "wsl_distro": "Ubuntu-E",
+  "docker_image": "tracecode-sandbox:py311",
+  "docker_image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+  "repo": "benchmarks/tasks/task_01_interval_scheduler/repo",
+  "scenarios": {
+    "lightweight_python_15x": {
+      "command": "python -c \"print('ok')\"",
+      "ephemeral": {
+        "count": 15,
+        "latencies_ms": [
+          1719.0,
+          1625.0,
+          1672.0,
+          1609.0,
+          1657.0,
+          1500.0,
+          1640.0,
+          1641.0,
+          1594.0,
+          1546.0,
+          1657.0,
+          1578.0,
+          1594.0,
+          1453.0,
+          1500.0
+        ],
+        "min_ms": 1453.0,
+        "p50_ms": 1609.0,
+        "p95_ms": 1719.0,
+        "mean_ms": 1599.0,
+        "max_ms": 1719.0,
+        "total_wall_ms": 23985.0,
+        "startup_incl_first_cmd_ms": null,
+        "steady_state_after_first": null,
+        "cleanup_ms": 422.0
+      },
+      "persistent": {
+        "count": 15,
+        "latencies_ms": [
+          2735.0,
+          1437.0,
+          1422.0,
+          1438.0,
+          1187.0,
+          1235.0,
+          1296.0,
+          1297.0,
+          1328.0,
+          1422.0,
+          1407.0,
+          1250.0,
+          1375.0,
+          1328.0,
+          1297.0
+        ],
+        "min_ms": 1187.0,
+        "p50_ms": 1328.0,
+        "p95_ms": 2735.0,
+        "mean_ms": 1430.3,
+        "max_ms": 2735.0,
+        "total_wall_ms": 21454.0,
+        "startup_incl_first_cmd_ms": 2735.0,
+        "steady_state_after_first": {
+          "count": 14,
+          "latencies_ms": [
+            1437.0,
+            1422.0,
+            1438.0,
+            1187.0,
+            1235.0,
+            1296.0,
+            1297.0,
+            1328.0,
+            1422.0,
+            1407.0,
+            1250.0,
+            1375.0,
+            1328.0,
+            1297.0
+          ],
+          "min_ms": 1187.0,
+          "p50_ms": 1328.0,
+          "p95_ms": 1438.0,
+          "mean_ms": 1337.1,
+          "max_ms": 1438.0,
+          "total_wall_ms": 18719.0
+        },
+        "cleanup_ms": 2906.0
+      },
+      "wall_speedup_factor": 1.12,
+      "steady_p50_speedup_factor": 1.21
+    },
+    "pytest_10x": {
+      "command": "python -m pytest -q",
+      "ephemeral": {
+        "count": 10,
+        "latencies_ms": [
+          3593.0,
+          3703.0,
+          3422.0,
+          3641.0,
+          3594.0,
+          3875.0,
+          4156.0,
+          3719.0,
+          3703.0,
+          3687.0
+        ],
+        "min_ms": 3422.0,
+        "p50_ms": 3687.0,
+        "p95_ms": 4156.0,
+        "mean_ms": 3709.3,
+        "max_ms": 4156.0,
+        "total_wall_ms": 37093.0,
+        "startup_incl_first_cmd_ms": null,
+        "steady_state_after_first": null,
+        "cleanup_ms": 453.0
+      },
+      "persistent": {
+        "count": 10,
+        "latencies_ms": [
+          4844.0,
+          3234.0,
+          3547.0,
+          3187.0,
+          2969.0,
+          3141.0,
+          3078.0,
+          3000.0,
+          3094.0,
+          3062.0
+        ],
+        "min_ms": 2969.0,
+        "p50_ms": 3094.0,
+        "p95_ms": 4844.0,
+        "mean_ms": 3315.6,
+        "max_ms": 4844.0,
+        "total_wall_ms": 33156.0,
+        "startup_incl_first_cmd_ms": 4844.0,
+        "steady_state_after_first": {
+          "count": 9,
+          "latencies_ms": [
+            3234.0,
+            3547.0,
+            3187.0,
+            2969.0,
+            3141.0,
+            3078.0,
+            3000.0,
+            3094.0,
+            3062.0
+          ],
+          "min_ms": 2969.0,
+          "p50_ms": 3094.0,
+          "p95_ms": 3547.0,
+          "mean_ms": 3145.8,
+          "max_ms": 3547.0,
+          "total_wall_ms": 28312.0
+        },
+        "cleanup_ms": 3016.0
+      },
+      "wall_speedup_factor": 1.12,
+      "steady_p50_speedup_factor": 1.19
+    }
+  },
+  "hardening_parity_audit": {
+    "uid_1000": true,
+    "readonly_rootfs": true,
+    "no_new_privs_1": true,
+    "cap_eff_zero": true,
+    "network_disabled": true,
+    "tmp_and_workspace_writable": true,
+    "no_leftover_session_containers": true,
+    "leftover_names": [],
+    "all_passed": true
+  }
+}

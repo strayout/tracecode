@@ -1,3 +1,5 @@
+import { ModelDialog, type ModelTab } from "./components/ModelDialog";
+import { profilesRequest, rememberProfile, savedProfile, type Catalog, type Profile } from "./utils/models";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -7,11 +9,17 @@ import {
   GitBranch,
   PanelLeftOpen,
   PanelRightOpen,
-  ArrowUpRight,
+  FolderOpen,
+  ChevronDown,
+  Monitor,
+  FolderPlus,
+  Check,
+  ShieldCheck,
   Wand2,
   X,
 } from "lucide-react";
 import { ApprovalCard } from "./components/ApprovalCard";
+import { TraceMark } from "./components/TraceMark";
 import { Composer } from "./components/Composer";
 import { InspectorDrawer } from "./components/InspectorDrawer";
 import { LeftRail } from "./components/LeftRail";
@@ -58,36 +66,36 @@ interface StarterCard {
 const STARTER_CARDS: StarterCard[] = [
   {
     id: "fix-bug",
-    title: "Fix a failing test",
-    subtitle: "Trace the failure and verify a minimal fix.",
-    prompt: "Find the failing behavior in this repository, fix the root cause with minimal changes, and verify with tests.",
+    title: "修复失败测试",
+    subtitle: "定位失败原因并验证最小修复",
+    prompt: "请定位项目中失败的测试，分析根因，做最小修改，并重新运行测试验证修复。",
     permissionMode: "accept_edits",
     mode: "auto",
     icon: Bug,
   },
   {
     id: "plan-arch",
-    title: "Plan a change",
-    subtitle: "Map the code and outline the steps.",
-    prompt: "Explore the codebase architecture in read-only mode and propose a concrete, low-risk implementation plan for the next improvement.",
+    title: "梳理项目架构",
+    subtitle: "只读分析项目结构和改进方向",
+    prompt: "请只读分析项目的目录结构、核心模块和调用关系，给出具体的改进计划，暂不修改文件。",
     permissionMode: "plan_readonly",
     mode: "explore",
     icon: Compass,
   },
   {
     id: "edge-tests",
-    title: "Review edge cases",
-    subtitle: "Find boundary conditions the tests miss.",
-    prompt: "Review the code for untested edge cases and error paths. Give specific input, expected output and relevant file locations without editing.",
+    title: "检查边界情况",
+    subtitle: "找出测试遗漏的边界条件",
+    prompt: "请检查测试尚未覆盖的边界条件和异常路径，列出相关文件、示例输入和预期结果，暂不修改代码。",
     permissionMode: "plan_readonly",
     mode: "text",
     icon: FlaskConical,
   },
   {
     id: "refactor-explain",
-    title: "Simplify a function",
-    subtitle: "Refactor one hotspot and explain the diff.",
-    prompt: "Inspect the main module structure using AST analysis, identify one high-value simplification, refactor carefully, and explain the trade-off.",
+    title: "重构代码",
+    subtitle: "简化一处复杂逻辑并说明改动",
+    prompt: "请用 AST 分析核心模块，选择一处值得简化的复杂逻辑，保持行为不变并说明重构前后的取舍。",
     permissionMode: "default",
     mode: "ast",
     icon: Wand2,
@@ -135,6 +143,10 @@ export function App() {
   const [openFolderOpen, setOpenFolderOpen] = useState(false);
 
   // Backend & project state
+  const [catalog, setCatalog] = useState<Catalog>({profiles: [], storage: "memory"});
+  const [modelTab, setModelTab] = useState<ModelTab | null>(null);
+  const [profileId, setProfileId] = useState(savedProfile);
+  const profile = catalog.profiles.find(p => p.id === profileId);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [isLiveConnected, setIsLiveConnected] = useState(false);
   const [projects, setProjects] = useState<LocalProject[]>([]);
@@ -209,7 +221,7 @@ export function App() {
       }
     }
     function escape(e: KeyboardEvent) {
-      if (e.key === "Escape" && !openFolderOpen && !e.isComposing) {
+      if (e.key === "Escape" && !modelTab && !openFolderOpen && !e.isComposing) {
         setInspectorOpen(false);
         setApplyRequestNonce(0);
         if (narrow.matches) setRailOpen(false);
@@ -221,7 +233,7 @@ export function App() {
       narrow.removeEventListener("change", fold);
       window.removeEventListener("keydown", escape);
     };
-  }, [openFolderOpen]);
+  }, [openFolderOpen, modelTab]);
 
   // Auto-dismiss info notices
   useEffect(() => {
@@ -246,22 +258,59 @@ export function App() {
     return () => closeStream();
   }, [closeStream]);
 
-  // Health probe with 10x cold-start retries
+  const [probeId, retryProbe] = useState(0);
+  const [probeFailed, setProbeFailed] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    void probeHealthWithRetries(() => cancelled, 10).then((data) => {
+    setProbeFailed(false);
+    void probeHealthWithRetries(() => cancelled).then((data) => {
       if (cancelled) return;
       if (data) {
         setHealth(data);
         setIsLiveConnected(true);
       } else {
+        setProbeFailed(true);
         setIsLiveConnected(false);
       }
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [probeId]);
+
+  useEffect(() => {
+    if (!isLiveConnected) return;
+    if (!health?.model_profiles) {
+      showNotice("err", "当前后端不支持模型管理。请通过新版启动脚本或桌面客户端启动。");
+      return;
+    }
+    let alive = true;
+    void profilesRequest<Catalog>().then(next => {
+      if (alive) setCatalog(next);
+    }).catch(e => {
+      if (alive) showNotice("err", e instanceof Error ? e.message : "读取配置失败。");
+    });
+    return () => { alive = false; };
+  }, [isLiveConnected, showNotice, health]);
+
+  const openModelTab = useCallback((tab: ModelTab) => {
+    if (!health?.model_profiles) {
+      showNotice("err", "请先连接支持模型管理的本地服务。");
+      return;
+    }
+    if (window.innerWidth < 820) setRailOpen(false);
+    setModelTab(tab);
+  }, [health, showNotice]);
+
+  const chooseProfile = (next: Profile) => {
+    rememberProfile(next.id);
+    setProfileId(next.id);
+    setModelTab(null);
+    if (strategyMode === "mock_honest") setStrategyMode("auto");
+    const switched = activeTrace && activeTrace.model_binding?.profile_id !== next.id;
+    showNotice("info", "下一轮将使用 " + next.name + " · " + next.model +
+      (switched ? "，继续会话会发送近期对话摘要和任务所需的项目内容。" : ""));
+  };
 
   const fetchProjects = useCallback(async () => {
     try {
@@ -285,6 +334,7 @@ export function App() {
       const resp = await fetch(
         apiUrl(`/api/projects/${encodeURIComponent(projectId)}/tree?max_entries=300`)
       );
+      if (selectedRef.current !== projectId) return;
       if (!resp.ok) {
         setTreeEntries([]);
         setGitBranch(null);
@@ -297,11 +347,12 @@ export function App() {
       setGitBranch(data.git_branch ?? null);
       setIsGit(Boolean(data.is_git));
     } catch {
+      if (selectedRef.current !== projectId) return;
       setTreeEntries([]);
       setGitBranch(null);
       setIsGit(false);
     } finally {
-      setTreeLoading(false);
+      if (selectedRef.current === projectId) setTreeLoading(false);
     }
   }, []);
 
@@ -332,6 +383,9 @@ export function App() {
       return;
     }
     setSessions([]);
+    setTreeEntries([]);
+    setGitBranch(null);
+    setIsGit(false);
     void fetchProjectTree(selectedProjectId);
     void fetchProjectSessions(selectedProjectId);
   }, [isLiveConnected, selectedProjectId, fetchProjectTree, fetchProjectSessions]);
@@ -349,6 +403,7 @@ export function App() {
         trace: {
           ...existing.trace,
           ...trace,
+          escalation_events: trace.escalation_events?.length ? trace.escalation_events : existing.trace.escalation_events,
           prompt: trace.prompt ?? existing.trace.prompt,
           permission_mode: trace.permission_mode ?? existing.requested_permission_mode,
         },
@@ -468,6 +523,20 @@ export function App() {
             return;
           }
 
+          if (evt.type === "escalation" && evt.step_index && evt.from_tier && evt.to_tier && evt.trigger) {
+            const event = {
+              step_index: evt.step_index, from_tier: evt.from_tier, to_tier: evt.to_tier,
+              trigger: evt.trigger, reason: evt.reason ?? "", unlocked_tools: evt.unlocked_tools ?? [],
+            };
+            setTurns(prev => prev.map(turn => {
+              if (turn.trace.run_id !== runId) return turn;
+              const list = turn.trace.escalation_events ?? [];
+              if (list.some(item => item.step_index === event.step_index)) return turn;
+              return {...turn, trace: {...turn.trace, escalation_events: [...list, event]}};
+            }));
+            return;
+          }
+
           if (evt.type === "step_completed") {
             setStreamingText("");
             if ((evt.parallel_batches ?? 0) > 0) {
@@ -488,7 +557,7 @@ export function App() {
                 name: evt.tool ?? "replace_in_file",
                 arguments: evt.arguments ?? {},
               },
-              reason: evt.reason ?? "Tool execution requires approval.",
+              reason: evt.reason ?? "此操作需要你批准。",
             };
             setPendingApproval((cur) => {
               if (
@@ -558,7 +627,7 @@ export function App() {
           }
 
           if (evt.type === "run_error" || evt.type === "eval_error") {
-            showNotice("err", evt.error ?? "Backend run encountered an error.");
+            showNotice("err", evt.error ?? "运行时发生错误。");
           }
         } catch {
           // Ignore malformed chunk
@@ -569,10 +638,10 @@ export function App() {
         if (eventSourceRef.current !== es) return;
         // EventSource automatically sends Last-Event-ID. Never re-submit the model request.
         if (es.readyState !== EventSource.CLOSED) {
-          showNotice("info", "Reconnecting to the live run…");
+          showNotice("info", "正在重新连接当前任务…");
           return;
         }
-        showNotice("err", "The stream closed. Refresh to check the saved run.");
+        showNotice("err", "实时连接已断开，请刷新查看已保存的记录。");
         eventSourceRef.current = null;
         setLiveStatus("idle");
         void fetchRunDetail(runId);
@@ -591,7 +660,7 @@ export function App() {
       }
     ) => {
       if (!isLiveConnected || !selectedProject) {
-        showNotice("err", "Open a local project folder after connecting to the backend.");
+        showNotice("err", "请先连接服务并打开本地项目。");
         return;
       }
       const trimmed = promptText.trim();
@@ -600,6 +669,10 @@ export function App() {
 
       const perm = opts?.permissionOverride ?? permissionMode;
       const mode = opts?.modeOverride ?? strategyMode;
+      if (mode !== "mock_honest" && !profile?.configured) {
+        openModelTab(catalog.profiles.some(p => p.configured) ? "models" : "add");
+        return;
+      }
       const parentRun = opts?.followUpFromRunId ?? (latestTurn?.trace.run_id ?? null);
 
       closeStream();
@@ -615,8 +688,9 @@ export function App() {
       try {
         const resp = await fetch(apiUrl("/api/workspace/runs"), {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "X-TraceCode-Client": "workbench" },
           body: JSON.stringify({
+            model_profile_id: mode === "mock_honest" ? "default" : profileId,
             project_id: selectedProject.project_id,
             prompt: trimmed,
             test_cmd: selectedProject.default_test_cmd || undefined,
@@ -647,6 +721,11 @@ export function App() {
           parentRun
         );
 
+        if (profile && mode !== "mock_honest") {
+          placeholder.model = profile.model;
+          placeholder.model_binding = {profile_id: profile.id, name: profile.name,
+            input_rate: profile.input_rate, output_rate: profile.output_rate};
+        }
         setTurns((prev) => [
           ...prev.filter((t) => t.trace.run_id !== started.run_id),
           {
@@ -674,6 +753,7 @@ export function App() {
       isRunning,
       loadingSession,
       selectedProject,
+      profile, profileId, catalog, openModelTab,
       permissionMode,
       strategyMode,
       goalJudge,
@@ -694,7 +774,7 @@ export function App() {
         method: "POST",
       });
       if (!resp.ok) throw new Error(await readErrorDetail(resp));
-      showNotice("info", "Stop requested for active run.");
+      showNotice("info", "已请求停止当前任务。");
     } catch (err) {
       showNotice("err", err instanceof Error ? err.message : String(err));
     }
@@ -778,6 +858,7 @@ export function App() {
         if (Array.isArray(data)) {
           setTurns(data);
           const last = data[data.length - 1];
+          if (last?.trace.model_binding) setProfileId(last.trace.model_binding.profile_id);
           if (
             last &&
             (last.trace.status === "running" || last.trace.status === "waiting_approval") &&
@@ -789,7 +870,7 @@ export function App() {
           }
         }
       } catch (err) {
-        showNotice("err", `Failed to load thread: ${err instanceof Error ? err.message : String(err)}`);
+        showNotice("err", `加载对话失败， ${err instanceof Error ? err.message : String(err)}`);
       } finally {
         if (current === view.current) setLoadingSession(false);
       }
@@ -812,13 +893,13 @@ export function App() {
           : "0%";
       showNotice(
         "info",
-        `Compacted (${data.level}): ${formatInt(data.chars_before)} → ${formatInt(
+        `已压缩（${data.level}） ${formatInt(data.chars_before)} → ${formatInt(
           data.chars_after
-        )} chars (-${pct})`
+        )} 字符（减少 ${pct}）`
       );
       await fetchRunDetail(activeTrace.run_id);
     } catch (err) {
-      showNotice("err", `Compact failed: ${err instanceof Error ? err.message : String(err)}`);
+      showNotice("err", `压缩失败， ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setCompactBusy(false);
     }
@@ -830,7 +911,7 @@ export function App() {
       switch (cmd.command) {
         case "/plan":
           setPermissionMode("plan_readonly");
-          showNotice("info", "Switched to Plan mode (read-only exploration).");
+          showNotice("info", "已切换到只读规划模式。");
           break;
         case "/compact":
           void handleCompactRun();
@@ -844,7 +925,7 @@ export function App() {
           setInspectorTab("checks");
           break;
         case "/test":
-          void startRun("Run the project test suite and report real pytest exit codes and failures.");
+          void startRun("请运行项目测试并汇总 pytest 实际退出码和失败原因。");
           break;
         case "/apply":
           setInspectorOpen(true);
@@ -854,19 +935,19 @@ export function App() {
         case "/rollback":
           setInspectorOpen(true);
           setInspectorTab("changes");
-          showNotice("info", "Review the patch, then choose Rollback to restore the backup.");
+          showNotice("info", "请检查补丁，选择「回滚」恢复备份。");
           break;
         case "/clear":
           handleNewThread();
           break;
         case "/explore":
           setStrategyMode("explore");
-          showNotice("info", "Switched strategy to Explore Subagent.");
+          showNotice("info", "已切换到子代理探索模式。");
           break;
         case "/goal":
           setGoalJudge((v) => {
             const next = !v;
-            showNotice("info", `/goal judge rubric evaluation ${next ? "enabled" : "disabled"}.`);
+            showNotice("info", `目标检查已${next ? "开启" : "关闭"}。`);
             return next;
           });
           break;
@@ -898,14 +979,47 @@ export function App() {
     if (latestTurn) {
       return latestTurn.user_prompt ?? latestTurn.trace.prompt ?? latestTurn.trace.task_id;
     }
-    return "New Thread";
+    return "新建会话";
   }, [activeSessionId, sessions, latestTurn]);
 
+  const [folderMenu, setFolderMenu] = useState(false);
+  const folderPicker = useRef<HTMLDivElement>(null);
+  const pendingStarter = useRef<StarterCard | null>(null);
+  const chooseProject = (projectId: string) => {
+    setFolderMenu(false);
+    if (window.innerWidth < 820) setRailOpen(false);
+    if (projectId !== selectedProjectId) {
+      setSelectedProjectId(projectId);
+      handleNewThread();
+    }
+  };
+  const startDraft = (card: StarterCard) => {
+    setComposerText(card.prompt);
+    setPermissionMode(card.permissionMode);
+    setStrategyMode(card.mode);
+    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".composer-textarea")?.focus());
+  };
+  useEffect(() => {
+    if (!folderMenu) return;
+    const dismiss = (e: PointerEvent) => {
+      if (!folderPicker.current?.contains(e.target as Node)) setFolderMenu(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFolderMenu(false);
+    };
+    window.addEventListener("pointerdown", dismiss);
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("pointerdown", dismiss);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [folderMenu]);
+  const welcome = !loadingSession && turns.length === 0;
   return (
     <div className="wb-shell">
       {(railOpen || inspectorOpen) && (
         <button className={"panel-shade" + (inspectorOpen ? " inspecting" : "")} type="button"
-          aria-label="Dismiss panel" onClick={() => {
+          aria-label="收起面板" onClick={() => {
             if (window.innerWidth < 820) setRailOpen(false);
             setInspectorOpen(false);
             setApplyRequestNonce(0);
@@ -922,13 +1036,20 @@ export function App() {
           activeRunId={activeTrace?.run_id ?? null}
           health={health}
           isLiveConnected={isLiveConnected}
-          onSelectProject={(projectId) => {
-            if (projectId !== selectedProjectId) {
-              setSelectedProjectId(projectId);
-              handleNewThread();
-            }
+          onSelectProject={chooseProject}
+          filesOpen={inspectorOpen && inspectorTab === "files"}
+          onFiles={() => {
+            if (window.innerWidth < 820) setRailOpen(false);
+            setInspectorTab("files");
+            setInspectorOpen(true);
+          }}
+          onCode={() => {
+            if (window.innerWidth < 820) setRailOpen(false);
+            setInspectorOpen(false);
+            setApplyRequestNonce(0);
           }}
           onOpenFolder={() => setOpenFolderOpen(true)}
+          onModels={() => openModelTab("compare")}
           onNewThread={handleNewThread}
           onSelectSession={(sess) => void handleSelectSession(sess)}
           onCollapse={() => setRailOpen(false)}
@@ -936,7 +1057,7 @@ export function App() {
       )}
 
       {/* CENTER CONVERSATION COLUMN */}
-      <main className="wb-center">
+      <main className={welcome ? "wb-center is-welcome" : "wb-center"}>
         <header className="wb-topbar">
           <div className="wb-topbar-left">
             {!railOpen && (
@@ -944,41 +1065,33 @@ export function App() {
                 type="button"
                 className="icon-btn"
                 onClick={() => { if (window.innerWidth < 820) setInspectorOpen(false); setRailOpen(true); }}
-                title="Open sidebar"
-                aria-label="Open sidebar"
+                title="展开侧栏"
+                aria-label="展开侧栏"
               >
                 <PanelLeftOpen size={16} />
               </button>
             )}
-            <div className="wb-breadcrumb">
-              <span className="wb-crumb-proj">{selectedProject?.name ?? "TraceCode"}</span>
-              {isGit && gitBranch && (
-                <span className="git-branch-chip mono">
-                  <GitBranch size={10} />
-                  {gitBranch}
-                </span>
-              )}
-              <span className="wb-crumb-sep">/</span>
-              <span className="wb-crumb-title truncate">{activeSessionTitle}</span>
-            </div>
+            {!welcome && <div className="wb-breadcrumb">
+              <span className="wb-crumb-title truncate" title={activeSessionTitle}>{activeSessionTitle}</span>
+            </div>}
           </div>
 
           <div className="wb-topbar-right">
-            {health?.model && (
-              <span className="model-chip mono" title="Active LLM model">
-                {health.model}
-              </span>
+            {probeFailed && (
+              <button type="button" className="model-chip" onClick={() => retryProbe(n => n + 1)}>
+                重新连接
+              </button>
             )}
             {!inspectorOpen && (
               <button
                 type="button"
                 className="icon-btn inspector-trigger"
-                onClick={() => setInspectorOpen(true)}
-                title="Open workspace inspector"
-                aria-label="Open workspace inspector"
+                onClick={() => { if (!activeTrace) setInspectorTab("files"); setInspectorOpen(true); }}
+                title="打开工作区"
+                aria-label="打开工作区"
               >
                 <PanelRightOpen size={16} />
-                <span>{activeTrace?.modified_files?.length ? "Changes (" + activeTrace.modified_files.length + ")" : "Inspector"}</span>
+                <span>{activeTrace?.modified_files?.length ? "变更 (" + activeTrace.modified_files.length + ")" : ""}</span>
               </button>
             )}
           </div>
@@ -992,7 +1105,7 @@ export function App() {
               type="button"
               className="icon-btn-sm"
               onClick={() => setNotice(null)}
-              aria-label="Dismiss"
+              aria-label="关闭提示"
             >
               <X size={13} />
             </button>
@@ -1003,58 +1116,9 @@ export function App() {
           <div className="wb-stream-inner">
             {loadingSession ? (
               <div className="welcome-empty">
-                <p className="muted-sm">Loading conversation turns…</p>
+                <p className="muted-sm">正在加载对话…</p>
               </div>
-            ) : turns.length === 0 ? (
-              <section className="welcome-empty">
-                <svg className="welcome-mark" viewBox="0 0 48 48" aria-hidden="true" fill="none"
-                  stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M17 12 5 24l12 12M31 12l12 12-12 12M28 6l-8 36" />
-                </svg>
-                <h1 className="welcome-heading">
-                  What are we building in {selectedProject?.name ?? "your repo"}?
-                </h1>
-                <p className="welcome-sub">
-                  {selectedProject ? "Review changes in a separate copy before applying them to your project." : "Choose a local project to start a thread."}
-                </p>
-
-                {!selectedProject && isLiveConnected && (
-                  <button
-                    type="button"
-                    className="btn-primary-terra"
-                    style={{ marginBottom: 24 }}
-                    onClick={() => setOpenFolderOpen(true)}
-                  >
-                    Open Local Folder
-                  </button>
-                )}
-
-                <div className="starter-grid">
-                  {STARTER_CARDS.map((card) => {
-                    const Icon = card.icon;
-                    return (
-                      <button
-                        key={card.id}
-                        type="button"
-                        className="starter-card"
-                        onClick={() => {
-                          setPermissionMode(card.permissionMode);
-                          setStrategyMode(card.mode);
-                          setComposerText(card.prompt);
-                        }}
-                      >
-                        <div className="starter-card-icon">
-                          <Icon size={15} />
-                        </div>
-                        <div className="starter-card-title">{card.title}</div>
-                        <ArrowUpRight size={14} className="starter-arrow" />
-                        <div className="starter-card-sub">{card.subtitle}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            ) : (
+            ) : turns.length === 0 ? null : (
               <div className="turns-stack">
                 {turns.map((turn, idx) => {
                   const isLiveTurn = Boolean(liveRunId && turn.trace.run_id === liveRunId);
@@ -1074,7 +1138,7 @@ export function App() {
                       onExecutePlan={(permMode) => {
                         setPermissionMode(permMode);
                         void startRun(
-                          "Execute the approved plan from the previous turn with minimal, verified changes and run tests.",
+                          "按上一轮已批准的计划执行，尽量减少改动，并运行测试验证结果。",
                           {
                             permissionOverride: permMode,
                             followUpFromRunId: turn.trace.run_id,
@@ -1083,7 +1147,7 @@ export function App() {
                       }}
                       onRefinePlan={() => {
                         setPermissionMode("plan_readonly");
-                        setComposerText("Refine the plan: ");
+                        setComposerText("请调整计划，");
                       }}
                     />
                   );
@@ -1097,17 +1161,30 @@ export function App() {
         {/* FLOATING HITL APPROVAL CARD + COMPOSER */}
         <div className="wb-composer-dock">
           <div className="wb-composer-inner">
+            {welcome && <TraceMark />}
             {pendingApproval && liveStatus === "waiting_approval" && (
               <ApprovalCard
                 approval={pendingApproval}
                 submitting={submittingApproval}
                 onApprove={() => void handleApprovalDecision(true, "", false)}
                 onReject={(note) => void handleApprovalDecision(false, note, false)}
-                onAbort={() => void handleApprovalDecision(false, "Aborted by user", true)}
+                onAbort={() => void handleApprovalDecision(false, "用户已停止任务", true)}
               />
             )}
 
             <Composer
+              starters={STARTER_CARDS}
+              onStarter={card => {
+                const choice = STARTER_CARDS.find(c => c.id === card);
+                if (!choice) return;
+                if (selectedProject) startDraft(choice);
+                else { pendingStarter.current = choice; setOpenFolderOpen(true); }
+              }}
+              profile={profile}
+              profiles={catalog.profiles}
+              onSelectProfile={chooseProfile}
+              onManage={openModelTab}
+              welcome={welcome}
               value={composerText}
               onChange={setComposerText}
               onSend={() => void startRun(composerText)}
@@ -1127,12 +1204,40 @@ export function App() {
               cacheHitRate={composerTelemetry.cacheHitRate}
               placeholder={
                 !isLiveConnected
-                  ? "Connecting to local TraceCode backend (127.0.0.1:8799)…"
+                  ? probeFailed
+                    ? "本地服务不可用，请检查服务并重新连接。"
+                    : "正在连接本地服务…"
                   : !selectedProject
-                    ? "Open a local folder from the left sidebar to begin…"
-                    : "Ask TraceCode to explore, plan, edit, or verify… (Type / for commands)"
+                    ? "选择下方的文件夹，开始编程"
+                    : "描述任务或提出问题，输入 / 查看命令"
               }
             />
+            <div className="workspace-context">
+              <span className="environment-label" title={health?.sandbox_backend}>
+                <Monitor size={15}/>本地
+              </span>
+              <div className="folder-picker" ref={folderPicker}>
+                <button className="context-project" aria-expanded={folderMenu} title={selectedProject?.root_path ?? "选择项目文件夹"}
+                  onClick={() => projects.length ? setFolderMenu(v => !v) : setOpenFolderOpen(true)}>
+                  <FolderOpen size={15}/><span className="truncate">{selectedProject?.name ?? "选择文件夹"}</span><ChevronDown size={13}/>
+                </button>
+                {folderMenu && <div className="folder-list">
+                  {projects.map(p => <button key={p.project_id} title={p.root_path} onClick={() => chooseProject(p.project_id)}>
+                    <FolderOpen size={15}/><span className="truncate">{p.name}</span>
+                    {p.project_id === selectedProjectId && <Check size={14}/>}
+                  </button>)}
+                  <button onClick={() => {setFolderMenu(false); setOpenFolderOpen(true);}}>
+                    <FolderPlus size={15}/>打开本地文件夹
+                  </button>
+                </div>}
+              </div>
+              {gitBranch && isGit && <span className="context-branch" title={gitBranch}>
+                <GitBranch size={14}/><span className="truncate">{gitBranch}</span>
+              </span>}
+              <span className="context-isolation" title="修改先写入工作副本，应用补丁后才会更新本地项目">
+                <ShieldCheck size={15}/>隔离工作区
+              </span>
+            </div>
           </div>
         </div>
       </main>
@@ -1154,19 +1259,27 @@ export function App() {
           onCompactRun={handleCompactRun}
           compactBusy={compactBusy}
           applyRequestNonce={applyRequestNonce}
-          rates={health?.estimated_cny_per_million}
+          rates={activeTrace?.model_binding
+            ? (activeTrace.model_binding.input_rate != null && activeTrace.model_binding.output_rate != null
+              ? {input: activeTrace.model_binding.input_rate, output: activeTrace.model_binding.output_rate}
+              : undefined)
+            : (activeTrace?.model === health?.model ? health?.estimated_cny_per_million : undefined)}
           isLiveConnected={isLiveConnected}
         />
       )}
 
+      {modelTab && <ModelDialog tab={modelTab} catalog={catalog} selected={profileId} onSelect={chooseProfile}
+        onChange={setCatalog} onClose={() => setModelTab(null)} />}
+
       <OpenFolderModal
         open={openFolderOpen}
-        onClose={() => setOpenFolderOpen(false)}
+        onClose={() => { pendingStarter.current = null; setOpenFolderOpen(false); }}
         onCreated={(proj) => {
           setProjects((prev) => [proj, ...prev.filter((p) => p.project_id !== proj.project_id)]);
           setSelectedProjectId(proj.project_id);
           handleNewThread();
-          showNotice("info", `Opened folder "${proj.name}".`);
+          if (pendingStarter.current) startDraft(pendingStarter.current);
+          showNotice("info", `已打开项目「${proj.name}」。`);
         }}
       />
     </div>

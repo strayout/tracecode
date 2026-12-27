@@ -1,0 +1,68 @@
+{
+  "repository": "https://github.com/jab/bidict",
+  "pull_request": "https://github.com/jab/bidict/pull/411",
+  "license": "MPL-2.0",
+  "task": {
+    "task_id": "bidict-411",
+    "title": "Reversing a custom bidirectional mapping's values raises TypeError",
+    "description": "A bidict subclass backed by reversible collections.UserDict mappings advertises reversible values, yet reversed(mapping.values()) raises TypeError. Ensure both directions provide a reversed iterator in the correct order with mutation detection consistent with built-in mappings.",
+    "visible_tests": [
+      "tests"
+    ],
+    "difficulty": "medium",
+    "category": "bugfix"
+  },
+  "base": {
+    "commit": "3065b8f707b676fec4233ea35cb503ba7fada40b",
+    "sha256": {
+      "LICENSE": "099b9dcb04485b32cf93aba82b303e099bcf98ab2476fae716d22c930fd6b915",
+      "bidict/__init__.py": "e5f1e16a74af1b8f1a1a0c64489184a6db73624f3878a08a0ac0fffbe0e7a8a1",
+      "bidict/_abc.py": "4e0ec2c6ee8c865f627bea13186929323d197aadd361c8660a303cb99fa62f93",
+      "bidict/_base.py": "643161643c07a4607fcfd610e484252bc37d35bffbb4a46d063557270e68e0a2",
+      "bidict/_bidict.py": "b3fdd9c6e4f34c67e36d41ea95c2c5eb8a3f0d42057f23f23790bb6a03dfbab7",
+      "bidict/_dup.py": "52c6f45042ee6e49f66556e5580ed9e01db0e9eb285c87693e69589464497635",
+      "bidict/_exc.py": "d363004fd77c655f4dcffb3d4f52d4c8179935ce0ab9186492618cc9f691db68",
+      "bidict/_frozen.py": "4f9085592bf354297fd46df46d23a4db2f984126224c3f9c223656793bb956c8",
+      "bidict/_iter.py": "7cd85d5cb3950f2b83b0c429304d346fe5daed3ff77f3b8e3761619ad47f711b",
+      "bidict/_orderedbase.py": "8cf364d7d481b7c86b9600f955d2c4e6a415ef20fc5410f997b88d5cddce9d8c",
+      "bidict/_orderedbidict.py": "dad76a747d2f6ccde2f8229f8f7ab29b3fe9a3603875ff32bc4cf18ffff4a661",
+      "bidict/_typing.py": "1a08dca2fee9669deb281cabdefb133a3f6b5af00324fb8ccaf073611e5e94a9"
+    }
+  },
+  "fix": {
+    "commit": "925f73044fe72fae09edad2cb4ff05db02399175",
+    "sha256": {
+      "bidict/_base.py": "a9630a9334de50be9842b88406764ef71f58cccaea9d6f8ba1a938ba1732b3b2",
+      "tests/test_bidict.py": "408f5a248674dca24dfb896762740d76407d95a8e9f77f709da9481b08cae1d2"
+    }
+  },
+  "staging_map": {
+    "LICENSE": "LICENSE",
+    "bidict/__init__.py": "bidict/__init__.py",
+    "bidict/_abc.py": "bidict/_abc.py",
+    "bidict/_base.py": "bidict/_base.py",
+    "bidict/_bidict.py": "bidict/_bidict.py",
+    "bidict/_dup.py": "bidict/_dup.py",
+    "bidict/_exc.py": "bidict/_exc.py",
+    "bidict/_frozen.py": "bidict/_frozen.py",
+    "bidict/_iter.py": "bidict/_iter.py",
+    "bidict/_orderedbase.py": "bidict/_orderedbase.py",
+    "bidict/_orderedbidict.py": "bidict/_orderedbidict.py",
+    "bidict/_typing.py": "bidict/_typing.py"
+  },
+  "hidden_tests": {
+    "source": "tests/test_bidict.py",
+    "fix_lines_inclusive": [
+      [
+        1630,
+        1649
+      ]
+    ],
+    "header": "from __future__ import annotations\nfrom collections import UserDict\nfrom collections.abc import Iterator, Reversible\nimport pytest\nfrom bidict import bidict\n\n@pytest.mark.parametrize('items121', [[],[(1,5)],[(4,8),(3,9),(1,7)]])\n",
+    "expected_sha256": "d07bbffd4ef9d494ba370182608afd025b5ac2065f8a2e5266f9362da0f01e8e"
+  },
+  "fixture_notes": "A deterministic pytest parameter set replaces the upstream Hypothesis decorator. The upstream test function and assertions are unchanged. Visible tests are local smoke checks.",
+  "extra_files": {
+    "tests/test_mapping.py": "from collections import UserDict\nfrom bidict import bidict\nimport pytest\n\n@pytest.mark.parametrize(\"mapping\", [dict, UserDict])\ndef test_custom_mapping(mapping):\n    class Bi(bidict):\n        _fwdm_cls = _invm_cls = mapping\n    data = Bi({1: \"a\", 2: \"b\"})\n    assert data.inverse[\"a\"] == 1\n    view = data.values()\n    assert list(view) == [\"a\", \"b\"]\n    data[3] = \"c\"\n    assert list(view) == [\"a\", \"b\", \"c\"]\n    assert list(data.inverse.items()) == [(\"a\", 1), (\"b\", 2), (\"c\", 3)]\n\ndef test_native_reverse():\n    data = bidict([(2, \"b\"), (1, \"a\")])\n    assert list(reversed(data.values())) == [\"a\", \"b\"]\n    assert list(reversed(data.inverse.values())) == [1, 2]\n"
+  }
+}

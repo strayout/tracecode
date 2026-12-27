@@ -5,13 +5,15 @@ import { downloadTextFile } from "../utils/format";
 import "./PatchVerification.css";
 
 type Evidence = { cases: Record<string, "passed" | "failed" | "skipped" | "missing"> };
+const caseLabel = (state?: string) => ({passed: '通过', failed: '失败', skipped: '跳过', missing: '缺失'}[state ?? ''] ?? '未收集');
+
 const verdicts = {
-  fixed: "Failing tests fixed",
-  clean: "Passed · baseline already green",
-  failed: "Patch still fails tests",
-  inconclusive: "Incomplete test evidence",
+  fixed: "已修复失败的测试",
+  clean: "验证通过，原项目测试已全部通过",
+  failed: "应用补丁后仍有测试失败",
+  inconclusive: "测试结果不完整",
 };
-type Report = {
+export type VerificationReport = {
   before: Evidence;
   after: Evidence;
   fixed: string[];
@@ -28,18 +30,20 @@ function counts({ cases }: Evidence) {
   return all.filter(x => x === "passed").length + "/" + all.length;
 }
 
-export function PatchVerification({ runId, projectId, disabled }: {
+export function PatchVerification({ runId, projectId, disabled, busy, setBusy, report, setReport }: {
   runId: string;
   projectId: string;
   disabled: boolean;
+  busy: boolean;
+  setBusy: (value: boolean) => void;
+  report: VerificationReport | null;
+  setReport: (value: VerificationReport | null) => void;
 }) {
-  const [report, setReport] = useState<Report | null>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);
 
   async function verify() {
-    if (pending.current) return;
+    if (disabled || busy || pending.current) return;
     pending.current = true;
     setBusy(true);
     setReport(null);
@@ -53,7 +57,7 @@ export function PatchVerification({ runId, projectId, disabled }: {
       if (!res.ok) throw new Error(await readErrorDetail(res));
       setReport(await res.json());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not run verification.");
+      setError(err instanceof Error ? err.message : "验证未能执行。");
     } finally {
       pending.current = false;
       setBusy(false);
@@ -61,37 +65,38 @@ export function PatchVerification({ runId, projectId, disabled }: {
   }
 
   return (
-    <section className="patch-check" aria-label="Patch verification" aria-busy={busy}>
+    <section className="patch-check" aria-label="补丁验证" aria-busy={busy}>
       <div className="patch-check-head">
         <FlaskConical size={14} />
-        <strong>Clean verification</strong>
+        <strong>隔离验证</strong>
         <button className="btn-ghost-sm" type="button" onClick={verify} disabled={disabled || busy}>
           {busy ? <Loader2 size={12} className="spin" /> : report && <RotateCw size={12} />}
-          {busy ? "Testing…" : report ? "Run again" : "Verify patch"}
+          {busy ? "验证中…" : report ? "重新验证" : "验证补丁"}
         </button>
       </div>
       <div role="status">
         {error && <span className="patch-error">{error}</span>}
         {!error && !report && (busy
-          ? "Running pytest before and after the patch in separate containers…"
-          : "Compare the current project with its patched copy in Docker. No model calls or project writes.")}
+          ? "正在独立容器中分别测试修改前后的代码…"
+          : "在 Docker 中对比原项目与补丁副本，不调用模型，也不写入项目。")}
         {report && (
           <>
             <div className="patch-verdict" data-verdict={report.verdict}>{verdicts[report.verdict]}</div>
+            <div>应用前将核对项目快照和补丁是否与报告一致。</div>
             <div className="patch-summary tabular">
-              <span>{counts(report.before)} → {counts(report.after)} passed</span>
+              <span>{counts(report.before)} → {counts(report.after)} 通过</span>
               <button type="button" className="btn-subtle-sm" onClick={() =>
                 downloadTextFile(runId + ".verification.json", JSON.stringify(report, null, 2))}>
-                <Download size={12} /> Evidence
+                <Download size={12} /> 导出报告
               </button>
             </div>
             <details>
-              <summary>{report.fixed.length} fixed · {report.regressions.length} regressed · {report.missing.length} lost</summary>
+              <summary>{report.fixed.length} 修复 · {report.regressions.length} 退化 · {report.missing.length} 缺失</summary>
               <div className="patch-cases mono">
-                <p>pytest {report.target || "(all)"} · snapshot {report.snapshot_sha256.slice(0, 10)}</p>
+                <p>pytest {report.target || "（全部）"} · 快照 {report.snapshot_sha256.slice(0, 10)}</p>
                 {Array.from(new Set([...Object.keys(report.before.cases), ...Object.keys(report.after.cases)]))
                   .filter(k => report.before.cases[k] !== report.after.cases[k] || report.after.cases[k] === "failed")
-                  .map(k => <p key={k}>{k}<br />{report.before.cases[k] ?? "absent"} → {report.after.cases[k] ?? "absent"}</p>)}
+                  .map(k => <p key={k}>{k}<br />{caseLabel(report.before.cases[k])} → {caseLabel(report.after.cases[k])}</p>)}
               </div>
             </details>
           </>

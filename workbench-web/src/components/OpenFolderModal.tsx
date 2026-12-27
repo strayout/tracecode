@@ -35,14 +35,14 @@ export function OpenFolderModal({ open, onClose, onCreated }: OpenFolderModalPro
         }
       }
     } catch {
-      setError("Could not open native folder picker. Paste a local directory path instead.");
+      setError("无法打开文件夹选择器，请直接粘贴本地路径。");
     }
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!rootPath.trim()) {
-      setError("Enter a local repository folder path.");
+      setError("请填写本地项目路径。");
       return;
     }
     setBusy(true);
@@ -74,21 +74,21 @@ export function OpenFolderModal({ open, onClose, onCreated }: OpenFolderModalPro
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Open local folder">
+    <div className="modal-backdrop" onKeyDown={e => { if (e.key === "Escape" && !e.nativeEvent.isComposing && !busy) onClose(); }} role="dialog" aria-modal="true" aria-label="打开本地项目">
       <div className="modal-card">
         <div className="modal-head">
           <div>
-            <h2 className="modal-title">Open Local Folder</h2>
-            <p className="modal-sub">Register a local directory to explore, edit, and verify in sandbox.</p>
+            <h2 className="modal-title">打开本地项目</h2>
+            <p className="modal-sub">选择项目目录，后续修改和验证将在沙箱副本中进行。</p>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭">
             <X size={16} />
           </button>
         </div>
 
         <form className="modal-form" onSubmit={(e) => void handleSubmit(e)}>
           <label className="field-label">
-            <span>Folder Path</span>
+            <span>文件夹路径</span>
             <div className="path-input-row">
               <input
                 type="text"
@@ -101,25 +101,25 @@ export function OpenFolderModal({ open, onClose, onCreated }: OpenFolderModalPro
               {hasTauriPicker && (
                 <button type="button" className="btn-ghost-border" onClick={() => void handleBrowse()}>
                   <FolderOpen size={14} />
-                  Browse
+                  浏览
                 </button>
               )}
             </div>
           </label>
 
           <label className="field-label">
-            <span>Display Name (optional)</span>
+            <span>项目名称（可选）</span>
             <input
               type="text"
               className="text-input"
-              placeholder="Auto-detected from folder name"
+              placeholder="默认使用文件夹名称"
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </label>
 
           <label className="field-label">
-            <span>Default Test Command</span>
+            <span>默认测试命令</span>
             <input
               type="text"
               className="text-input mono"
@@ -133,10 +133,10 @@ export function OpenFolderModal({ open, onClose, onCreated }: OpenFolderModalPro
 
           <div className="modal-footer">
             <button type="button" className="btn-subtle" onClick={onClose} disabled={busy}>
-              Cancel
+              取消
             </button>
             <button type="submit" className="btn-primary-terra" disabled={busy}>
-              {busy ? "Opening…" : "Open Folder"}
+              {busy ? "正在打开…" : "打开项目"}
             </button>
           </div>
         </form>

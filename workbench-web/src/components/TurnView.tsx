@@ -39,6 +39,16 @@ interface TurnViewProps {
   onRefinePlan: () => void;
 }
 
+const modeName = (mode: string) => ({
+  auto: "自动路由", dynamic: "按需升级工具", text: "文本模式", ast: "语法树分析", explore: "子代理探索", mock_honest: "模拟运行",
+}[mode] ?? mode);
+
+const triggerLabels: Record<string, string> = {
+  search_miss_streak: "连续检索无果或结果过多", large_file_read: "读取大型 Python 文件",
+  edit_mismatch: "修改未匹配", post_edit_test_failure: "修改后测试失败",
+  repeated_test_failure: "连续测试失败", multi_file_friction: "跨文件定位受阻",
+};
+
 export function TurnView({
   turn,
   isLiveTurn,
@@ -134,7 +144,7 @@ export function TurnView({
 
       <div className="assistant-turn">
         {/* Turn telemetry micro-chips */}
-        {(stepMeta.parallelCount > 0 ||
+        {((trace.escalation_events?.length ?? 0) > 0 || stepMeta.parallelCount > 0 ||
           stepMeta.compactions.length > 0 ||
           stepMeta.cacheRate !== null ||
           stepMeta.pytestOutcome !== null ||
@@ -144,30 +154,37 @@ export function TurnView({
           <div className="turn-meta-chips">
             {stepMeta.routerReason && (
               <span className="inline-meta-chip" title={stepMeta.routerReason}>
-                Router → {trace.mode}
+                路由 → {modeName(trace.mode)}
               </span>
             )}
+            {trace.escalation_events?.map(event => (
+              <span key={event.step_index} className="inline-meta-chip"
+                title={`新增工具 · ${event.unlocked_tools.join("、")}`}>
+                第 {event.step_index} 步 · {event.trigger.split("+").map(t => triggerLabels[t] ?? t).join("、")}
+                {" · "}{modeName(event.from_tier)} → {modeName(event.to_tier)}
+              </span>
+            ))}
             {stepMeta.parallelCount > 0 && (
               <span className="inline-meta-chip">
                 <Layers size={11} />
-                Parallel ×{stepMeta.parallelCount}
+                并行 ×{stepMeta.parallelCount}
                 {stepMeta.parallelSavedMs > 0 ? ` · -${(stepMeta.parallelSavedMs / 1000).toFixed(1)}s` : ""}
               </span>
             )}
             {stepMeta.compactions.map((c, idx) => (
               <span key={idx} className="inline-meta-chip chip-amber">
                 <Sparkles size={11} />
-                Compacted {compactionLabel(c.level)}
+                已压缩 {compactionLabel(c.level)}
               </span>
             ))}
             {stepMeta.cacheRate !== null && stepMeta.cacheRate > 0 && (
               <span className="inline-meta-chip chip-sage">
-                Cache Hit {formatPct(stepMeta.cacheRate, 0)}
+                缓存命中 {formatPct(stepMeta.cacheRate, 0)}
               </span>
             )}
             {stepMeta.cacheBreaks > 0 && (
-              <span className="inline-meta-chip chip-fail" title="KV-cache hit dropped abruptly across consecutive turns">
-                KV-Cache Break ×{stepMeta.cacheBreaks}
+              <span className="inline-meta-chip chip-fail" title="连续对话中的缓存命中率显著下降">
+                缓存中断 ×{stepMeta.cacheBreaks}
               </span>
             )}
             {stepMeta.goalJudgeCount > 0 && stepMeta.lastGoalJudge && (
@@ -177,7 +194,7 @@ export function TurnView({
                 }`}
                 title={String(stepMeta.lastGoalJudge.reason ?? "")}
               >
-                /goal Judge {Boolean(stepMeta.lastGoalJudge.ok) ? "OK" : "Retry"} ×{stepMeta.goalJudgeCount}
+                目标检查 {Boolean(stepMeta.lastGoalJudge.ok) ? "通过" : "重试"} ×{stepMeta.goalJudgeCount}
               </span>
             )}
             {stepMeta.pytestOutcome && stepMeta.pytestOutcome.state !== "unknown" && (
@@ -203,15 +220,15 @@ export function TurnView({
             >
               {thinkingOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
               <span>
-                Thinking ({stepMeta.thoughts.length}{" "}
-                {stepMeta.thoughts.length === 1 ? "step" : "steps"})
+                执行思路（{stepMeta.thoughts.length}{" "}
+                步）
               </span>
             </button>
             {thinkingOpen && (
               <div className="thinking-content">
                 {stepMeta.thoughts.map((th) => (
                   <div key={th.step} className="thinking-step">
-                    <span className="thinking-step-label tabular">Step {th.step}</span>
+                    <span className="thinking-step-label tabular">第 {th.step} 步</span>
                     <p>{th.text}</p>
                   </div>
                 ))}
@@ -286,8 +303,8 @@ export function TurnView({
             <Loader2 size={14} className="spin" />
             <span>
               {trace.status === "waiting_approval"
-                ? "Waiting for your approval below…"
-                : "Thinking and working on the repository…"}
+                ? "等待你在下方批准操作…"
+                : "正在分析项目并执行任务…"}
             </span>
           </div>
         ) : trace.error ? (
@@ -307,24 +324,25 @@ export function TurnView({
             {trace.status === "completed" ? (
               <span className="turn-status ok">
                 <CheckCircle2 size={12} />
-                Completed
+                已完成
               </span>
             ) : trace.status === "failed" || trace.status === "aborted" ? (
               <span className="turn-status err">
                 <XCircle size={12} />
-                {trace.status === "aborted" ? "Aborted" : "Failed"}
+                {trace.status === "aborted" ? "已终止" : "失败"}
                 {trace.stop_reason ? ` · ${trace.stop_reason}` : ""}
               </span>
             ) : (
               <span className="turn-status">
                 <Clock size={12} />
-                {trace.status}
+                {({pending: "排队中", running: "运行中", waiting_approval: "等待审批"})[trace.status] ?? trace.status}
               </span>
             )}
             <span className="turn-footer-sep">·</span>
-            <span>{trace.mode}</span>
+            {trace.model && <span title={trace.model_binding?.name}>{trace.model}</span>}
+            <span>{modeName(trace.mode)}</span>
             <span className="turn-footer-sep">·</span>
-            <span>{trace.steps.length} steps</span>
+            <span>{trace.steps.length} 步</span>
             {trace.total_llm_ms || trace.total_tool_exec_ms ? (
               <>
                 <span className="turn-footer-sep">·</span>

@@ -67,6 +67,7 @@ class ToolResult(BaseModel):
     artifact_path: str | None = None
     permission_source: str = "allow"
     permission_wait_ms: int = 0
+    escalation: dict[str, Any] | None = None
 
 
 class TokenUsage(BaseModel):
@@ -124,12 +125,21 @@ class ApprovalDecision(BaseModel):
     abort_run: bool = False
 
 
+class ModelBinding(BaseModel):
+    """Public identity and CNY per million tokens at dispatch, never credentials."""
+    profile_id: str
+    name: str
+    input_rate: float | None = None
+    output_rate: float | None = None
+
+
 class RunTrace(BaseModel):
     run_id: str
     task_id: str
     prompt: str = ""
     mode: str = "text"
     model: str = "unknown"
+    model_binding: ModelBinding | None = None
     sandbox_backend: str = "unknown"
     status: RunStatus = RunStatus.PENDING
     steps: list[StepRecord] = Field(default_factory=list)
@@ -152,6 +162,7 @@ class RunTrace(BaseModel):
     cache_break_events: list[dict[str, Any]] = Field(default_factory=list)
     selected_mode_reason: str = ""
     goal_judge_events: list[dict[str, Any]] = Field(default_factory=list)
+    escalation_events: list[dict[str, Any]] = Field(default_factory=list)
     started_at: str = Field(default_factory=utc_now_iso)
     finished_at: str | None = None
     stop_reason: str = ""
