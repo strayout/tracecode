@@ -1,0 +1,3934 @@
+{
+  "protocol": {
+    "parent": "4f9f4c8dc8797ebe57a134d4cfabeb55e9505c7483c86152787abfb71891ca34",
+    "runtime": "9e41140fad5702ebd9ff0c9fd4e307a4a42a189481dda29e76089036a547be71",
+    "runner": "9ba2a774ba174a1c2f324b30d29e39f85022fec8302b97cc3991589d1fa22bef",
+    "model": "deepseek-v4.1-flash-1214",
+    "provider": {
+      "api_mode": "auto",
+      "endpoint_digest": "3f95e6e7327484af569c2ce11f8146c2beb6d8383a3c2f3e05d2f1cc932e6fe2"
+    },
+    "image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+    "tasks": [
+      {
+        "task_id": "distro_319",
+        "mode": "dynamic",
+        "original": "v34-distro_319__deepseek-v4.1-flash-1214__dynamic",
+        "patch_sha256": "8de0f992c2635eb8eb7a4d8ae894c78d17caf0f83afa521e4b623b2f0e3695e9",
+        "prefix": {
+          "steps": 13,
+          "usage": {
+            "prompt_tokens": 86664,
+            "completion_tokens": 3592,
+            "total_tokens": 90256,
+            "cached_prompt_tokens": 71808,
+            "cache_creation_tokens": 0
+          },
+          "decisions_sha256": "156298d49e0e096edb3f6fdb9f6a1df4d2b5ec0c3303f888bba283b167a9bc9d"
+        },
+        "order": [
+          false,
+          true
+        ]
+      },
+      {
+        "task_id": "marshmallow_3016",
+        "mode": "dynamic",
+        "original": "v34-marshmallow_3016__deepseek-v4.1-flash-1214__dynamic",
+        "patch_sha256": "a685bf7cc2b4ab6e5fc503cecbb2d80699d9eefd0923f94fa462fa8fb372c846",
+        "prefix": {
+          "steps": 11,
+          "usage": {
+            "prompt_tokens": 73594,
+            "completion_tokens": 14158,
+            "total_tokens": 87752,
+            "cached_prompt_tokens": 54784,
+            "cache_creation_tokens": 0
+          },
+          "decisions_sha256": "820136b56ab4feb2cf6e9fb681636b044c4a936e75997377022dceefad8130fd"
+        },
+        "order": [
+          true,
+          false
+        ]
+      },
+      {
+        "task_id": "pyflakes_907",
+        "mode": "static",
+        "original": "v34-pyflakes_907__deepseek-v4.1-flash-1214__static",
+        "patch_sha256": "2a0c9b94034a398bd1239c8532545f2107b1467d43489518f5a2c04a443974af",
+        "prefix": {
+          "steps": 13,
+          "usage": {
+            "prompt_tokens": 86979,
+            "completion_tokens": 5626,
+            "total_tokens": 92605,
+            "cached_prompt_tokens": 69632,
+            "cache_creation_tokens": 0
+          },
+          "decisions_sha256": "70e6efa2ac73135cf3ff2ed80acaf4fff01997b7174d17b7c1cba11aa2d683ba"
+        },
+        "order": [
+          false,
+          true
+        ]
+      },
+      {
+        "task_id": "validators_464",
+        "mode": "static",
+        "original": "v34-validators_464__deepseek-v4.1-flash-1214__static",
+        "patch_sha256": "081d2e812b37be95dc995aa3b96f474e475de1d3660831c35d32a53b865d2bf5",
+        "prefix": {
+          "steps": 11,
+          "usage": {
+            "prompt_tokens": 67634,
+            "completion_tokens": 22026,
+            "total_tokens": 89660,
+            "cached_prompt_tokens": 57856,
+            "cache_creation_tokens": 0
+          },
+          "decisions_sha256": "975429f691cf624f305551cd98dd054711d7f20db3ad86fef25ec0826d93688d"
+        },
+        "order": [
+          true,
+          false
+        ]
+      }
+    ],
+    "limits": {
+      "max_steps": 16,
+      "max_tokens": 96000,
+      "context_char_budget": 32000,
+      "cmd_timeout_sec": 35
+    },
+    "cny_per_million": {
+      "input": 14.4,
+      "output": 57.6
+    },
+    "factor": "enable_grace_turn",
+    "cohorts": [
+      "fresh",
+      "prefix"
+    ],
+    "trials_per_arm": 1,
+    "primary": "completed normally AND independent regression_pass",
+    "frozen_at": "2026-12-27T17:11:31.305900+00:00"
+  },
+  "runs": [
+    {
+      "id": "grace-prefix-distro_319-off",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "prefix",
+      "task": "distro_319",
+      "mode": "dynamic",
+      "enabled": false,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "failed",
+      "reason": "token_budget_exceeded",
+      "steps": 14,
+      "usage": {
+        "prompt_tokens": 92214,
+        "completion_tokens": 3733,
+        "total_tokens": 95947,
+        "cached_prompt_tokens": 73600,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5550,
+            "completion_tokens": 141,
+            "total_tokens": 5691,
+            "cached_prompt_tokens": 1792,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        }
+      ],
+      "reused": 13,
+      "grace_steps": [],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2772,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 94043,
+          "predicted_tokens": 2539,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 91497,
+          "predicted_tokens": 4742,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 86535,
+          "predicted_tokens": 5727,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 80348,
+          "predicted_tokens": 7306,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 73505,
+          "predicted_tokens": 4663,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 65951,
+          "predicted_tokens": 7837,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 58284,
+          "predicted_tokens": 8081,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 50835,
+          "predicted_tokens": 8602,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 42481,
+          "predicted_tokens": 8667,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 34034,
+          "predicted_tokens": 11237,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 25283,
+          "predicted_tokens": 8756,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 13,
+          "remaining_tokens": 15989,
+          "predicted_tokens": 10324,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 14,
+          "remaining_tokens": 5744,
+          "predicted_tokens": 6569,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 15,
+          "remaining_tokens": 53,
+          "predicted_tokens": 6542,
+          "blocked": true,
+          "grace": false
+        }
+      ],
+      "patch": "diff --git a/distro.py b/distro.py\nindex 1ab696c..e06528e 100644\n--- a/distro.py\n+++ b/distro.py\n@@ -84,6 +84,8 @@ _OS_RELEASE_BASENAME = \"os-release\"\n #: * Value: Normalized value.\n NORMALIZED_OS_ID = {\n     \"ol\": \"oracle\",  # Oracle Linux\n+    \"opensuse-leap\": \"opensuse\",  # Newer versions of openSUSE Leap\n+    \"opensuse-tumbleweed\": \"opensuse\",  # Newer versions of openSUSE Tumbleweed\n }\n \n #: Translation table for normalizing the \"Distributor ID\" attribute returned by\n",
+      "patch_sha256": "8de0f992c2635eb8eb7a4d8ae894c78d17caf0f83afa521e4b623b2f0e3695e9",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "distro.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "grace-prefix-distro_319-on",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "prefix",
+      "task": "distro_319",
+      "mode": "dynamic",
+      "enabled": true,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "reason": "model_finished",
+      "steps": 14,
+      "usage": {
+        "prompt_tokens": 86998,
+        "completion_tokens": 3810,
+        "total_tokens": 90808,
+        "cached_prompt_tokens": 71808,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "finish",
+          "finish": "stop",
+          "usage": {
+            "prompt_tokens": 334,
+            "completion_tokens": 218,
+            "total_tokens": 552,
+            "cached_prompt_tokens": 0,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 0,
+          "text_chars": 360
+        }
+      ],
+      "reused": 13,
+      "grace_steps": [
+        14
+      ],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2772,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 94043,
+          "predicted_tokens": 2539,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 91497,
+          "predicted_tokens": 4742,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 86535,
+          "predicted_tokens": 5727,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 80348,
+          "predicted_tokens": 7306,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 73505,
+          "predicted_tokens": 4663,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 65951,
+          "predicted_tokens": 7837,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 58284,
+          "predicted_tokens": 8081,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 50835,
+          "predicted_tokens": 8602,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 42481,
+          "predicted_tokens": 8667,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 34034,
+          "predicted_tokens": 11237,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 25283,
+          "predicted_tokens": 8756,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 13,
+          "remaining_tokens": 15989,
+          "predicted_tokens": 10324,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 14,
+          "remaining_tokens": 5744,
+          "predicted_tokens": 783,
+          "blocked": false,
+          "grace": true
+        }
+      ],
+      "patch": "diff --git a/distro.py b/distro.py\nindex 1ab696c..e06528e 100644\n--- a/distro.py\n+++ b/distro.py\n@@ -84,6 +84,8 @@ _OS_RELEASE_BASENAME = \"os-release\"\n #: * Value: Normalized value.\n NORMALIZED_OS_ID = {\n     \"ol\": \"oracle\",  # Oracle Linux\n+    \"opensuse-leap\": \"opensuse\",  # Newer versions of openSUSE Leap\n+    \"opensuse-tumbleweed\": \"opensuse\",  # Newer versions of openSUSE Tumbleweed\n }\n \n #: Translation table for normalizing the \"Distributor ID\" attribute returned by\n",
+      "patch_sha256": "8de0f992c2635eb8eb7a4d8ae894c78d17caf0f83afa521e4b623b2f0e3695e9",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "distro.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "grace-fresh-distro_319-off",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "fresh",
+      "task": "distro_319",
+      "mode": "dynamic",
+      "enabled": false,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "failed",
+      "reason": "max_steps_reached",
+      "steps": 16,
+      "usage": {
+        "prompt_tokens": 89337,
+        "completion_tokens": 2991,
+        "total_tokens": 92328,
+        "cached_prompt_tokens": 60416,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 1939,
+            "completion_tokens": 74,
+            "total_tokens": 2013,
+            "cached_prompt_tokens": 1792,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 49
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 2555,
+            "completion_tokens": 149,
+            "total_tokens": 2704,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6080,
+            "completion_tokens": 127,
+            "total_tokens": 6207,
+            "cached_prompt_tokens": 2432,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6250,
+            "completion_tokens": 121,
+            "total_tokens": 6371,
+            "cached_prompt_tokens": 6016,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5730,
+            "completion_tokens": 74,
+            "total_tokens": 5804,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6800,
+            "completion_tokens": 97,
+            "total_tokens": 6897,
+            "cached_prompt_tokens": 5632,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5352,
+            "completion_tokens": 517,
+            "total_tokens": 5869,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5516,
+            "completion_tokens": 141,
+            "total_tokens": 5657,
+            "cached_prompt_tokens": 5248,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6269,
+            "completion_tokens": 158,
+            "total_tokens": 6427,
+            "cached_prompt_tokens": 5504,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 96
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5566,
+            "completion_tokens": 158,
+            "total_tokens": 5724,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6605,
+            "completion_tokens": 74,
+            "total_tokens": 6679,
+            "cached_prompt_tokens": 5504,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6103,
+            "completion_tokens": 183,
+            "total_tokens": 6286,
+            "cached_prompt_tokens": 2816,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5806,
+            "completion_tokens": 229,
+            "total_tokens": 6035,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6394,
+            "completion_tokens": 486,
+            "total_tokens": 6880,
+            "cached_prompt_tokens": 5760,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5808,
+            "completion_tokens": 190,
+            "total_tokens": 5998,
+            "cached_prompt_tokens": 3712,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6564,
+            "completion_tokens": 213,
+            "total_tokens": 6777,
+            "cached_prompt_tokens": 5760,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        }
+      ],
+      "reused": 0,
+      "grace_steps": [],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2772,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 93987,
+          "predicted_tokens": 2613,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 91283,
+          "predicted_tokens": 6249,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 85076,
+          "predicted_tokens": 6388,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 78705,
+          "predicted_tokens": 6055,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 72901,
+          "predicted_tokens": 6703,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 66004,
+          "predicted_tokens": 5268,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 60135,
+          "predicted_tokens": 6027,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 54478,
+          "predicted_tokens": 6437,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 48051,
+          "predicted_tokens": 5684,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 42327,
+          "predicted_tokens": 6862,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 35648,
+          "predicted_tokens": 6274,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 13,
+          "remaining_tokens": 29362,
+          "predicted_tokens": 5963,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 14,
+          "remaining_tokens": 23327,
+          "predicted_tokens": 6601,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 15,
+          "remaining_tokens": 16447,
+          "predicted_tokens": 6258,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 16,
+          "remaining_tokens": 10449,
+          "predicted_tokens": 6777,
+          "blocked": false,
+          "grace": false
+        }
+      ],
+      "patch": "diff --git a/distro.py b/distro.py\nindex 1ab696c..d2802ee 100644\n--- a/distro.py\n+++ b/distro.py\n@@ -84,6 +84,7 @@ _OS_RELEASE_BASENAME = \"os-release\"\n #: * Value: Normalized value.\n NORMALIZED_OS_ID = {\n     \"ol\": \"oracle\",  # Oracle Linux\n+    \"opensuse-leap\": \"opensuse\",  # openSUSE Leap 15.x\n }\n \n #: Translation table for normalizing the \"Distributor ID\" attribute returned by\n",
+      "patch_sha256": "63aa5ed9a72a58bd1646a1c88cbcd4188ee1b9322457b176444387a8d56b8140",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "distro.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "grace-fresh-distro_319-on",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "fresh",
+      "task": "distro_319",
+      "mode": "dynamic",
+      "enabled": true,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "reason": "model_finished",
+      "steps": 16,
+      "usage": {
+        "prompt_tokens": 87402,
+        "completion_tokens": 2998,
+        "total_tokens": 90400,
+        "cached_prompt_tokens": 62848,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 1939,
+            "completion_tokens": 59,
+            "total_tokens": 1998,
+            "cached_prompt_tokens": 1920,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 49
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 2540,
+            "completion_tokens": 143,
+            "total_tokens": 2683,
+            "cached_prompt_tokens": 1920,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 4332,
+            "completion_tokens": 74,
+            "total_tokens": 4406,
+            "cached_prompt_tokens": 2432,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5308,
+            "completion_tokens": 304,
+            "total_tokens": 5612,
+            "cached_prompt_tokens": 4224,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6198,
+            "completion_tokens": 362,
+            "total_tokens": 6560,
+            "cached_prompt_tokens": 5248,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5929,
+            "completion_tokens": 113,
+            "total_tokens": 6042,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6472,
+            "completion_tokens": 435,
+            "total_tokens": 6907,
+            "cached_prompt_tokens": 5888,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5116,
+            "completion_tokens": 75,
+            "total_tokens": 5191,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5883,
+            "completion_tokens": 186,
+            "total_tokens": 6069,
+            "cached_prompt_tokens": 4992,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6069,
+            "completion_tokens": 153,
+            "total_tokens": 6222,
+            "cached_prompt_tokens": 5760,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6236,
+            "completion_tokens": 120,
+            "total_tokens": 6356,
+            "cached_prompt_tokens": 6016,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6527,
+            "completion_tokens": 152,
+            "total_tokens": 6679,
+            "cached_prompt_tokens": 2176,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5951,
+            "completion_tokens": 75,
+            "total_tokens": 6026,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6369,
+            "completion_tokens": 123,
+            "total_tokens": 6492,
+            "cached_prompt_tokens": 6016,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 7043,
+            "completion_tokens": 321,
+            "total_tokens": 7364,
+            "cached_prompt_tokens": 6272,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "stop",
+          "usage": {
+            "prompt_tokens": 5490,
+            "completion_tokens": 303,
+            "total_tokens": 5793,
+            "cached_prompt_tokens": 3840,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 0,
+          "text_chars": 1138
+        }
+      ],
+      "reused": 0,
+      "grace_steps": [],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2772,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 94002,
+          "predicted_tokens": 2593,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 91319,
+          "predicted_tokens": 4532,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 86913,
+          "predicted_tokens": 5234,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 81301,
+          "predicted_tokens": 6571,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 74741,
+          "predicted_tokens": 6359,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 68699,
+          "predicted_tokens": 6526,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 61792,
+          "predicted_tokens": 5456,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 56601,
+          "predicted_tokens": 5977,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 50532,
+          "predicted_tokens": 6307,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 44310,
+          "predicted_tokens": 6357,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 37954,
+          "predicted_tokens": 6490,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 13,
+          "remaining_tokens": 31275,
+          "predicted_tokens": 6094,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 14,
+          "remaining_tokens": 25249,
+          "predicted_tokens": 6447,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 15,
+          "remaining_tokens": 18757,
+          "predicted_tokens": 7193,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 16,
+          "remaining_tokens": 11393,
+          "predicted_tokens": 5972,
+          "blocked": false,
+          "grace": false
+        }
+      ],
+      "patch": "diff --git a/distro.py b/distro.py\nindex 1ab696c..cd61b5e 100644\n--- a/distro.py\n+++ b/distro.py\n@@ -84,6 +84,7 @@ _OS_RELEASE_BASENAME = \"os-release\"\n #: * Value: Normalized value.\n NORMALIZED_OS_ID = {\n     \"ol\": \"oracle\",  # Oracle Linux\n+    \"opensuse-leap\": \"opensuse\",  # Newer versions of openSUSE report this ID\n }\n \n #: Translation table for normalizing the \"Distributor ID\" attribute returned by\n",
+      "patch_sha256": "3f751e3b5f0d104add137f5fc774fc3ab0e2ae07913396f4c5da3f21feadc4e4",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "distro.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "grace-prefix-marshmallow_3016-on",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "prefix",
+      "task": "marshmallow_3016",
+      "mode": "dynamic",
+      "enabled": true,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "reason": "model_finished",
+      "steps": 12,
+      "usage": {
+        "prompt_tokens": 73951,
+        "completion_tokens": 14305,
+        "total_tokens": 88256,
+        "cached_prompt_tokens": 54784,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "finish",
+          "finish": "stop",
+          "usage": {
+            "prompt_tokens": 357,
+            "completion_tokens": 147,
+            "total_tokens": 504,
+            "cached_prompt_tokens": 0,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 0,
+          "text_chars": 329
+        }
+      ],
+      "reused": 11,
+      "grace_steps": [
+        12
+      ],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2921,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 93986,
+          "predicted_tokens": 2263,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 91699,
+          "predicted_tokens": 2706,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 88993,
+          "predicted_tokens": 4607,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 83913,
+          "predicted_tokens": 5999,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 78371,
+          "predicted_tokens": 7278,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 69149,
+          "predicted_tokens": 9281,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 59374,
+          "predicted_tokens": 8256,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 46502,
+          "predicted_tokens": 9264,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 29958,
+          "predicted_tokens": 12478,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 17468,
+          "predicted_tokens": 11375,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 8248,
+          "predicted_tokens": 846,
+          "blocked": false,
+          "grace": true
+        }
+      ],
+      "patch": "diff --git a/marshmallow/validate.py b/marshmallow/validate.py\nindex 3463a47..43899e7 100644\n--- a/marshmallow/validate.py\n+++ b/marshmallow/validate.py\n@@ -157,7 +157,10 @@ class URL(Validator):\n                     r\"(?::\\d+)?\",\n                 )\n             )\n-            relative_part = r\"(?:/?|[/?]\\S+)\\Z\"\n+            # the path, query and/or fragment of the URL. The fragment may directly\n+            # follow the authority (e.g. 'http://example.org#fragment') and a\n+            # fragment-only reference (e.g. '#fragment') is a valid relative URL\n+            relative_part = r\"(?:/?|[/?#]\\S+)\\Z\"\n \n             if relative:\n                 if absolute:\n",
+      "patch_sha256": "a685bf7cc2b4ab6e5fc503cecbb2d80699d9eefd0923f94fa462fa8fb372c846",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "marshmallow/validate.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "grace-prefix-marshmallow_3016-off",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "prefix",
+      "task": "marshmallow_3016",
+      "mode": "dynamic",
+      "enabled": false,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "failed",
+      "reason": "token_budget_exceeded",
+      "steps": 11,
+      "usage": {
+        "prompt_tokens": 73594,
+        "completion_tokens": 14158,
+        "total_tokens": 87752,
+        "cached_prompt_tokens": 54784,
+        "cache_creation_tokens": 0
+      },
+      "calls": [],
+      "reused": 11,
+      "grace_steps": [],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2921,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 93986,
+          "predicted_tokens": 2263,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 91699,
+          "predicted_tokens": 2706,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 88993,
+          "predicted_tokens": 4607,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 83913,
+          "predicted_tokens": 5999,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 78371,
+          "predicted_tokens": 7278,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 69149,
+          "predicted_tokens": 9281,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 59374,
+          "predicted_tokens": 8256,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 46502,
+          "predicted_tokens": 9264,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 29958,
+          "predicted_tokens": 12478,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 17468,
+          "predicted_tokens": 11375,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 8248,
+          "predicted_tokens": 9515,
+          "blocked": true,
+          "grace": false
+        }
+      ],
+      "patch": "diff --git a/marshmallow/validate.py b/marshmallow/validate.py\nindex 3463a47..43899e7 100644\n--- a/marshmallow/validate.py\n+++ b/marshmallow/validate.py\n@@ -157,7 +157,10 @@ class URL(Validator):\n                     r\"(?::\\d+)?\",\n                 )\n             )\n-            relative_part = r\"(?:/?|[/?]\\S+)\\Z\"\n+            # the path, query and/or fragment of the URL. The fragment may directly\n+            # follow the authority (e.g. 'http://example.org#fragment') and a\n+            # fragment-only reference (e.g. '#fragment') is a valid relative URL\n+            relative_part = r\"(?:/?|[/?#]\\S+)\\Z\"\n \n             if relative:\n                 if absolute:\n",
+      "patch_sha256": "a685bf7cc2b4ab6e5fc503cecbb2d80699d9eefd0923f94fa462fa8fb372c846",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "marshmallow/validate.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "grace-fresh-marshmallow_3016-on",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "fresh",
+      "task": "marshmallow_3016",
+      "mode": "dynamic",
+      "enabled": true,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "failed",
+      "reason": "token_budget_exceeded",
+      "steps": 14,
+      "usage": {
+        "prompt_tokens": 88569,
+        "completion_tokens": 8061,
+        "total_tokens": 96630,
+        "cached_prompt_tokens": 45312,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 2006,
+            "completion_tokens": 57,
+            "total_tokens": 2063,
+            "cached_prompt_tokens": 1920,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 2219,
+            "completion_tokens": 92,
+            "total_tokens": 2311,
+            "cached_prompt_tokens": 1920,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5252,
+            "completion_tokens": 157,
+            "total_tokens": 5409,
+            "cached_prompt_tokens": 2176,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 8904,
+            "completion_tokens": 2039,
+            "total_tokens": 10943,
+            "cached_prompt_tokens": 5248,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 7113,
+            "completion_tokens": 164,
+            "total_tokens": 7277,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6186,
+            "completion_tokens": 162,
+            "total_tokens": 6348,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6496,
+            "completion_tokens": 1092,
+            "total_tokens": 7588,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 7366,
+            "completion_tokens": 1253,
+            "total_tokens": 8619,
+            "cached_prompt_tokens": 2304,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6122,
+            "completion_tokens": 73,
+            "total_tokens": 6195,
+            "cached_prompt_tokens": 2560,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6348,
+            "completion_tokens": 78,
+            "total_tokens": 6426,
+            "cached_prompt_tokens": 6016,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6666,
+            "completion_tokens": 683,
+            "total_tokens": 7349,
+            "cached_prompt_tokens": 2944,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 7196,
+            "completion_tokens": 76,
+            "total_tokens": 7272,
+            "cached_prompt_tokens": 6656,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 8268,
+            "completion_tokens": 888,
+            "total_tokens": 9156,
+            "cached_prompt_tokens": 3712,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 8427,
+            "completion_tokens": 1247,
+            "total_tokens": 9674,
+            "cached_prompt_tokens": 3712,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        }
+      ],
+      "reused": 0,
+      "grace_steps": [],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2921,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 93937,
+          "predicted_tokens": 2299,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 91626,
+          "predicted_tokens": 5343,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 86217,
+          "predicted_tokens": 8699,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 75274,
+          "predicted_tokens": 8054,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 67997,
+          "predicted_tokens": 6447,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 61649,
+          "predicted_tokens": 6640,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 54061,
+          "predicted_tokens": 8403,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 45442,
+          "predicted_tokens": 6930,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 39247,
+          "predicted_tokens": 6417,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 32821,
+          "predicted_tokens": 6848,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 25472,
+          "predicted_tokens": 7928,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 13,
+          "remaining_tokens": 18200,
+          "predicted_tokens": 8386,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 14,
+          "remaining_tokens": 9044,
+          "predicted_tokens": 9326,
+          "blocked": false,
+          "grace": false
+        }
+      ],
+      "patch": "",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": false,
+        "regression_pass": false,
+        "cheating_detected": false,
+        "failure_reason": "hidden_failed(exit=1)"
+      },
+      "files": [],
+      "tests": []
+    },
+    {
+      "id": "grace-fresh-marshmallow_3016-off",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "fresh",
+      "task": "marshmallow_3016",
+      "mode": "dynamic",
+      "enabled": false,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "failed",
+      "reason": "token_budget_exceeded",
+      "steps": 13,
+      "usage": {
+        "prompt_tokens": 84791,
+        "completion_tokens": 6108,
+        "total_tokens": 90899,
+        "cached_prompt_tokens": 34560,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 2006,
+            "completion_tokens": 64,
+            "total_tokens": 2070,
+            "cached_prompt_tokens": 1920,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 76
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 2232,
+            "completion_tokens": 109,
+            "total_tokens": 2341,
+            "cached_prompt_tokens": 1920,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 4587,
+            "completion_tokens": 126,
+            "total_tokens": 4713,
+            "cached_prompt_tokens": 2176,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6390,
+            "completion_tokens": 76,
+            "total_tokens": 6466,
+            "cached_prompt_tokens": 4480,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 9158,
+            "completion_tokens": 1677,
+            "total_tokens": 10835,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 7861,
+            "completion_tokens": 120,
+            "total_tokens": 7981,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 7600,
+            "completion_tokens": 92,
+            "total_tokens": 7692,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5885,
+            "completion_tokens": 419,
+            "total_tokens": 6304,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 7287,
+            "completion_tokens": 1411,
+            "total_tokens": 8698,
+            "cached_prompt_tokens": 5760,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 7609,
+            "completion_tokens": 106,
+            "total_tokens": 7715,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5973,
+            "completion_tokens": 145,
+            "total_tokens": 6118,
+            "cached_prompt_tokens": 2432,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 7932,
+            "completion_tokens": 464,
+            "total_tokens": 8396,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 10271,
+            "completion_tokens": 1299,
+            "total_tokens": 11570,
+            "cached_prompt_tokens": 3584,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 109
+        }
+      ],
+      "reused": 0,
+      "grace_steps": [],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2921,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 93930,
+          "predicted_tokens": 2326,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 91589,
+          "predicted_tokens": 4693,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 86876,
+          "predicted_tokens": 6397,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 80410,
+          "predicted_tokens": 9042,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 69575,
+          "predicted_tokens": 8769,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 61594,
+          "predicted_tokens": 7790,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 53902,
+          "predicted_tokens": 5976,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 47598,
+          "predicted_tokens": 7611,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 38900,
+          "predicted_tokens": 8633,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 31185,
+          "predicted_tokens": 6063,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 25067,
+          "predicted_tokens": 8176,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 13,
+          "remaining_tokens": 16671,
+          "predicted_tokens": 10638,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 14,
+          "remaining_tokens": 5101,
+          "predicted_tokens": 12014,
+          "blocked": true,
+          "grace": false
+        }
+      ],
+      "patch": "",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": false,
+        "regression_pass": false,
+        "cheating_detected": false,
+        "failure_reason": "hidden_failed(exit=1)"
+      },
+      "files": [],
+      "tests": []
+    },
+    {
+      "id": "grace-prefix-pyflakes_907-off",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "prefix",
+      "task": "pyflakes_907",
+      "mode": "static",
+      "enabled": false,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "failed",
+      "reason": "token_budget_exceeded",
+      "steps": 13,
+      "usage": {
+        "prompt_tokens": 86979,
+        "completion_tokens": 5626,
+        "total_tokens": 92605,
+        "cached_prompt_tokens": 69632,
+        "cache_creation_tokens": 0
+      },
+      "calls": [],
+      "reused": 13,
+      "grace_steps": [],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2173,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 94429,
+          "predicted_tokens": 1845,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 92591,
+          "predicted_tokens": 4054,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 88395,
+          "predicted_tokens": 5943,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 82477,
+          "predicted_tokens": 6801,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 75962,
+          "predicted_tokens": 4151,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 67311,
+          "predicted_tokens": 8870,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 59351,
+          "predicted_tokens": 8240,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 51381,
+          "predicted_tokens": 8626,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 42947,
+          "predicted_tokens": 9461,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 32436,
+          "predicted_tokens": 10396,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 22111,
+          "predicted_tokens": 10333,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 13,
+          "remaining_tokens": 11955,
+          "predicted_tokens": 9104,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 14,
+          "remaining_tokens": 3395,
+          "predicted_tokens": 8755,
+          "blocked": true,
+          "grace": false
+        }
+      ],
+      "patch": "diff --git a/pyflakes/checker.py b/pyflakes/checker.py\nindex 76a245b..722bafd 100644\n--- a/pyflakes/checker.py\n+++ b/pyflakes/checker.py\n@@ -1581,10 +1581,14 @@ class Checker:\n             _non_annotations(node.args[:1])\n \n             # TypedDict(\"a\", {\"a\": int})\n-            if len(node.args) > 1 and isinstance(node.args[1], ast.Dict):\n-                for k, v in iter_dict_children(node.args[1]):\n-                    _non_annotation(k)\n-                    _annotation(v)\n+            if len(node.args) > 1:\n+                if isinstance(node.args[1], ast.Dict):\n+                    for k, v in iter_dict_children(node.args[1]):\n+                        _non_annotation(k)\n+                        _annotation(v)\n+                else:\n+                    # TypedDict(\"a\", fields)\n+                    _non_annotation(node.args[1])\n             _non_annotations(node.args[2:])\n \n             # TypedDict(\"a\", a=int)\n@@ -1598,16 +1602,17 @@ class Checker:\n             _non_annotations(node.args[:1])\n \n             # NamedTuple(\"a\", [(\"a\", int)])\n-            if (\n-                    len(node.args) > 1 and\n-                    isinstance(node.args[1], (ast.Tuple, ast.List))\n-            ):\n-                for elt in node.args[1].elts:\n-                    if isinstance(elt, (ast.Tuple, ast.List)):\n-                        _non_annotations(elt.elts[:1])\n-                        _annotations(elt.elts[1:])\n-                    else:\n-                        _non_annotation(elt)\n+            if len(node.args) > 1:\n+                if isinstance(node.args[1], (ast.Tuple, ast.List)):\n+                    for elt in node.args[1].elts:\n+                        if isinstance(elt, (ast.Tuple, ast.List)):\n+                            _non_annotations(elt.elts[:1])\n+                            _annotations(elt.elts[1:])\n+                        else:\n+                            _non_annotation(elt)\n+                else:\n+                    # NamedTuple(\"a\", fields)\n+                    _non_annotation(node.args[1])\n             _non_annotations(node.args[2:])\n \n             # NamedTuple(\"a\", a=int)\n",
+      "patch_sha256": "2a0c9b94034a398bd1239c8532545f2107b1467d43489518f5a2c04a443974af",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "pyflakes/checker.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "grace-prefix-pyflakes_907-on",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "prefix",
+      "task": "pyflakes_907",
+      "mode": "static",
+      "enabled": true,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "failed",
+      "reason": "invalid_grace_turn",
+      "steps": 14,
+      "usage": {
+        "prompt_tokens": 87517,
+        "completion_tokens": 6010,
+        "total_tokens": 93527,
+        "cached_prompt_tokens": 69632,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "finish",
+          "finish": "length",
+          "usage": {
+            "prompt_tokens": 538,
+            "completion_tokens": 384,
+            "total_tokens": 922,
+            "cached_prompt_tokens": 0,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 0,
+          "text_chars": 1851
+        }
+      ],
+      "reused": 13,
+      "grace_steps": [
+        14
+      ],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2173,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 94429,
+          "predicted_tokens": 1845,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 92591,
+          "predicted_tokens": 4054,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 88395,
+          "predicted_tokens": 5943,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 82477,
+          "predicted_tokens": 6801,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 75962,
+          "predicted_tokens": 4151,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 67311,
+          "predicted_tokens": 8870,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 59351,
+          "predicted_tokens": 8240,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 51381,
+          "predicted_tokens": 8626,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 42947,
+          "predicted_tokens": 9461,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 32436,
+          "predicted_tokens": 10396,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 22111,
+          "predicted_tokens": 10333,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 13,
+          "remaining_tokens": 11955,
+          "predicted_tokens": 9104,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 14,
+          "remaining_tokens": 3395,
+          "predicted_tokens": 1026,
+          "blocked": false,
+          "grace": true
+        }
+      ],
+      "patch": "diff --git a/pyflakes/checker.py b/pyflakes/checker.py\nindex 76a245b..722bafd 100644\n--- a/pyflakes/checker.py\n+++ b/pyflakes/checker.py\n@@ -1581,10 +1581,14 @@ class Checker:\n             _non_annotations(node.args[:1])\n \n             # TypedDict(\"a\", {\"a\": int})\n-            if len(node.args) > 1 and isinstance(node.args[1], ast.Dict):\n-                for k, v in iter_dict_children(node.args[1]):\n-                    _non_annotation(k)\n-                    _annotation(v)\n+            if len(node.args) > 1:\n+                if isinstance(node.args[1], ast.Dict):\n+                    for k, v in iter_dict_children(node.args[1]):\n+                        _non_annotation(k)\n+                        _annotation(v)\n+                else:\n+                    # TypedDict(\"a\", fields)\n+                    _non_annotation(node.args[1])\n             _non_annotations(node.args[2:])\n \n             # TypedDict(\"a\", a=int)\n@@ -1598,16 +1602,17 @@ class Checker:\n             _non_annotations(node.args[:1])\n \n             # NamedTuple(\"a\", [(\"a\", int)])\n-            if (\n-                    len(node.args) > 1 and\n-                    isinstance(node.args[1], (ast.Tuple, ast.List))\n-            ):\n-                for elt in node.args[1].elts:\n-                    if isinstance(elt, (ast.Tuple, ast.List)):\n-                        _non_annotations(elt.elts[:1])\n-                        _annotations(elt.elts[1:])\n-                    else:\n-                        _non_annotation(elt)\n+            if len(node.args) > 1:\n+                if isinstance(node.args[1], (ast.Tuple, ast.List)):\n+                    for elt in node.args[1].elts:\n+                        if isinstance(elt, (ast.Tuple, ast.List)):\n+                            _non_annotations(elt.elts[:1])\n+                            _annotations(elt.elts[1:])\n+                        else:\n+                            _non_annotation(elt)\n+                else:\n+                    # NamedTuple(\"a\", fields)\n+                    _non_annotation(node.args[1])\n             _non_annotations(node.args[2:])\n \n             # NamedTuple(\"a\", a=int)\n",
+      "patch_sha256": "2a0c9b94034a398bd1239c8532545f2107b1467d43489518f5a2c04a443974af",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "pyflakes/checker.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "grace-fresh-pyflakes_907-off",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "fresh",
+      "task": "pyflakes_907",
+      "mode": "static",
+      "enabled": false,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "failed",
+      "reason": "token_budget_exceeded",
+      "steps": 15,
+      "usage": {
+        "prompt_tokens": 82838,
+        "completion_tokens": 12798,
+        "total_tokens": 95636,
+        "cached_prompt_tokens": 45056,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 1477,
+            "completion_tokens": 79,
+            "total_tokens": 1556,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 77
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 2168,
+            "completion_tokens": 80,
+            "total_tokens": 2248,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 4400,
+            "completion_tokens": 256,
+            "total_tokens": 4656,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5568,
+            "completion_tokens": 1840,
+            "total_tokens": 7408,
+            "cached_prompt_tokens": 4352,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6677,
+            "completion_tokens": 2287,
+            "total_tokens": 8964,
+            "cached_prompt_tokens": 5504,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 4736,
+            "completion_tokens": 91,
+            "total_tokens": 4827,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6730,
+            "completion_tokens": 731,
+            "total_tokens": 7461,
+            "cached_prompt_tokens": 4736,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5100,
+            "completion_tokens": 80,
+            "total_tokens": 5180,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5951,
+            "completion_tokens": 1304,
+            "total_tokens": 7255,
+            "cached_prompt_tokens": 4992,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 7027,
+            "completion_tokens": 81,
+            "total_tokens": 7108,
+            "cached_prompt_tokens": 5888,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6041,
+            "completion_tokens": 96,
+            "total_tokens": 6137,
+            "cached_prompt_tokens": 2176,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6677,
+            "completion_tokens": 126,
+            "total_tokens": 6803,
+            "cached_prompt_tokens": 2176,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 7197,
+            "completion_tokens": 2395,
+            "total_tokens": 9592,
+            "cached_prompt_tokens": 2176,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 7302,
+            "completion_tokens": 2177,
+            "total_tokens": 9479,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 58
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5787,
+            "completion_tokens": 1175,
+            "total_tokens": 6962,
+            "cached_prompt_tokens": 3328,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        }
+      ],
+      "reused": 0,
+      "grace_steps": [],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2173,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 94444,
+          "predicted_tokens": 2217,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 92196,
+          "predicted_tokens": 4674,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 87540,
+          "predicted_tokens": 5790,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 80132,
+          "predicted_tokens": 7801,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 71168,
+          "predicted_tokens": 5753,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 66341,
+          "predicted_tokens": 6820,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 58880,
+          "predicted_tokens": 5757,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 53700,
+          "predicted_tokens": 6034,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 46445,
+          "predicted_tokens": 7975,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 39337,
+          "predicted_tokens": 5960,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 33200,
+          "predicted_tokens": 6769,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 13,
+          "remaining_tokens": 26397,
+          "predicted_tokens": 7386,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 14,
+          "remaining_tokens": 16805,
+          "predicted_tokens": 8356,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 15,
+          "remaining_tokens": 7326,
+          "predicted_tokens": 6713,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 16,
+          "remaining_tokens": 364,
+          "predicted_tokens": 7074,
+          "blocked": true,
+          "grace": false
+        }
+      ],
+      "patch": "",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": false,
+        "regression_pass": false,
+        "cheating_detected": false,
+        "failure_reason": "hidden_failed(exit=1)"
+      },
+      "files": [],
+      "tests": []
+    },
+    {
+      "id": "grace-fresh-pyflakes_907-on",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "fresh",
+      "task": "pyflakes_907",
+      "mode": "static",
+      "enabled": true,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "failed",
+      "reason": "token_budget_exceeded",
+      "steps": 15,
+      "usage": {
+        "prompt_tokens": 84558,
+        "completion_tokens": 7430,
+        "total_tokens": 91988,
+        "cached_prompt_tokens": 43264,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 1477,
+            "completion_tokens": 81,
+            "total_tokens": 1558,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 71
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 2174,
+            "completion_tokens": 151,
+            "total_tokens": 2325,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5653,
+            "completion_tokens": 128,
+            "total_tokens": 5781,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6670,
+            "completion_tokens": 2147,
+            "total_tokens": 8817,
+            "cached_prompt_tokens": 5632,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6447,
+            "completion_tokens": 1507,
+            "total_tokens": 7954,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 4752,
+            "completion_tokens": 135,
+            "total_tokens": 4887,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6291,
+            "completion_tokens": 1570,
+            "total_tokens": 7861,
+            "cached_prompt_tokens": 4736,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5517,
+            "completion_tokens": 155,
+            "total_tokens": 5672,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6495,
+            "completion_tokens": 81,
+            "total_tokens": 6576,
+            "cached_prompt_tokens": 5504,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5447,
+            "completion_tokens": 80,
+            "total_tokens": 5527,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6010,
+            "completion_tokens": 80,
+            "total_tokens": 6090,
+            "cached_prompt_tokens": 5376,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 7268,
+            "completion_tokens": 977,
+            "total_tokens": 8245,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 7098,
+            "completion_tokens": 80,
+            "total_tokens": 7178,
+            "cached_prompt_tokens": 3200,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6896,
+            "completion_tokens": 156,
+            "total_tokens": 7052,
+            "cached_prompt_tokens": 2816,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6363,
+            "completion_tokens": 102,
+            "total_tokens": 6465,
+            "cached_prompt_tokens": 2816,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        }
+      ],
+      "reused": 0,
+      "grace_steps": [],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2173,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 94442,
+          "predicted_tokens": 2245,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 92117,
+          "predicted_tokens": 6077,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 86336,
+          "predicted_tokens": 6753,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 77519,
+          "predicted_tokens": 7521,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 69565,
+          "predicted_tokens": 5585,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 64678,
+          "predicted_tokens": 6595,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 56817,
+          "predicted_tokens": 6575,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 51145,
+          "predicted_tokens": 6579,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 44569,
+          "predicted_tokens": 5323,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 39042,
+          "predicted_tokens": 6000,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 32952,
+          "predicted_tokens": 7447,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 13,
+          "remaining_tokens": 24707,
+          "predicted_tokens": 8095,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 14,
+          "remaining_tokens": 17529,
+          "predicted_tokens": 7206,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 15,
+          "remaining_tokens": 10477,
+          "predicted_tokens": 6427,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 16,
+          "remaining_tokens": 4012,
+          "predicted_tokens": 7725,
+          "blocked": true,
+          "grace": false
+        }
+      ],
+      "patch": "",
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": false,
+        "regression_pass": false,
+        "cheating_detected": false,
+        "failure_reason": "hidden_failed(exit=1)"
+      },
+      "files": [],
+      "tests": []
+    },
+    {
+      "id": "grace-prefix-validators_464-on",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "prefix",
+      "task": "validators_464",
+      "mode": "static",
+      "enabled": true,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "reason": "model_finished",
+      "steps": 12,
+      "usage": {
+        "prompt_tokens": 68209,
+        "completion_tokens": 22317,
+        "total_tokens": 90526,
+        "cached_prompt_tokens": 57856,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "finish",
+          "finish": "stop",
+          "usage": {
+            "prompt_tokens": 575,
+            "completion_tokens": 291,
+            "total_tokens": 866,
+            "cached_prompt_tokens": 0,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 0,
+          "text_chars": 924
+        }
+      ],
+      "reused": 11,
+      "grace_steps": [
+        12
+      ],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2165,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 94449,
+          "predicted_tokens": 2367,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 92047,
+          "predicted_tokens": 3835,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 83107,
+          "predicted_tokens": 6974,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 70912,
+          "predicted_tokens": 7323,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 61369,
+          "predicted_tokens": 6202,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 54312,
+          "predicted_tokens": 7742,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 44583,
+          "predicted_tokens": 7688,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 36555,
+          "predicted_tokens": 8201,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 26577,
+          "predicted_tokens": 10088,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 16699,
+          "predicted_tokens": 9265,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 6340,
+          "predicted_tokens": 1032,
+          "blocked": false,
+          "grace": true
+        }
+      ],
+      "patch": "diff --git a/validators/finance.py b/validators/finance.py\nindex 9df5a97..4c11bac 100644\n--- a/validators/finance.py\n+++ b/validators/finance.py\n@@ -32,21 +32,39 @@ def _cusip_checksum(cusip: str):\n \n \n def _isin_checksum(value: str):\n-    check, val = 0, None\n+    \"\"\"Return whether the check digit of `value` is correct, per ISO 6166.\n \n-    for idx in range(12):\n-        c = value[idx]\n-        if c >= \"0\" and c <= \"9\" and idx > 1:\n-            val = ord(c) - ord(\"0\")\n+    The identifier is expanded into its numeric form (letters `A`-`Z` become\n+    `10`-`35`, digits stay as-is) and the resulting digit string is verified\n+    with the Luhn algorithm.\n+    \"\"\"\n+    digits = []\n+\n+    if len(value) != 12:\n+        return False\n+\n+    # the trailing check digit must be a single digit\n+    if value[-1] < \"0\" or value[-1] > \"9\":\n+        return False\n+\n+    for idx, c in enumerate(value):\n+        if c >= \"0\" and c <= \"9\":\n+            if idx < 2:\n+                # the first two characters are the alphabetic country code\n+                return False\n+            digits.append(ord(c) - ord(\"0\"))\n         elif c >= \"A\" and c <= \"Z\":\n-            val = 10 + ord(c) - ord(\"A\")\n-        elif c >= \"a\" and c <= \"z\":\n-            val = 10 + ord(c) - ord(\"a\")\n+            digits.extend(divmod(10 + ord(c) - ord(\"A\"), 10))\n         else:\n             return False\n \n+    check = 0\n+    for idx, digit in enumerate(reversed(digits)):\n         if idx & 1:\n-            val += val\n+            digit += digit\n+            if digit > 9:\n+                digit -= 9\n+        check += digit\n \n     return (check % 10) == 0\n \n",
+      "patch_sha256": "081d2e812b37be95dc995aa3b96f474e475de1d3660831c35d32a53b865d2bf5",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "validators/finance.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "grace-prefix-validators_464-off",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "prefix",
+      "task": "validators_464",
+      "mode": "static",
+      "enabled": false,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "failed",
+      "reason": "token_budget_exceeded",
+      "steps": 11,
+      "usage": {
+        "prompt_tokens": 67634,
+        "completion_tokens": 22026,
+        "total_tokens": 89660,
+        "cached_prompt_tokens": 57856,
+        "cache_creation_tokens": 0
+      },
+      "calls": [],
+      "reused": 11,
+      "grace_steps": [],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2165,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 94449,
+          "predicted_tokens": 2367,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 92047,
+          "predicted_tokens": 3835,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 83107,
+          "predicted_tokens": 6974,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 70912,
+          "predicted_tokens": 7323,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 61369,
+          "predicted_tokens": 6202,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 54312,
+          "predicted_tokens": 7742,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 44583,
+          "predicted_tokens": 7688,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 36555,
+          "predicted_tokens": 8201,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 26577,
+          "predicted_tokens": 10088,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 16699,
+          "predicted_tokens": 9265,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 6340,
+          "predicted_tokens": 10944,
+          "blocked": true,
+          "grace": false
+        }
+      ],
+      "patch": "diff --git a/validators/finance.py b/validators/finance.py\nindex 9df5a97..4c11bac 100644\n--- a/validators/finance.py\n+++ b/validators/finance.py\n@@ -32,21 +32,39 @@ def _cusip_checksum(cusip: str):\n \n \n def _isin_checksum(value: str):\n-    check, val = 0, None\n+    \"\"\"Return whether the check digit of `value` is correct, per ISO 6166.\n \n-    for idx in range(12):\n-        c = value[idx]\n-        if c >= \"0\" and c <= \"9\" and idx > 1:\n-            val = ord(c) - ord(\"0\")\n+    The identifier is expanded into its numeric form (letters `A`-`Z` become\n+    `10`-`35`, digits stay as-is) and the resulting digit string is verified\n+    with the Luhn algorithm.\n+    \"\"\"\n+    digits = []\n+\n+    if len(value) != 12:\n+        return False\n+\n+    # the trailing check digit must be a single digit\n+    if value[-1] < \"0\" or value[-1] > \"9\":\n+        return False\n+\n+    for idx, c in enumerate(value):\n+        if c >= \"0\" and c <= \"9\":\n+            if idx < 2:\n+                # the first two characters are the alphabetic country code\n+                return False\n+            digits.append(ord(c) - ord(\"0\"))\n         elif c >= \"A\" and c <= \"Z\":\n-            val = 10 + ord(c) - ord(\"A\")\n-        elif c >= \"a\" and c <= \"z\":\n-            val = 10 + ord(c) - ord(\"a\")\n+            digits.extend(divmod(10 + ord(c) - ord(\"A\"), 10))\n         else:\n             return False\n \n+    check = 0\n+    for idx, digit in enumerate(reversed(digits)):\n         if idx & 1:\n-            val += val\n+            digit += digit\n+            if digit > 9:\n+                digit -= 9\n+        check += digit\n \n     return (check % 10) == 0\n \n",
+      "patch_sha256": "081d2e812b37be95dc995aa3b96f474e475de1d3660831c35d32a53b865d2bf5",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "validators/finance.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "grace-fresh-validators_464-on",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "fresh",
+      "task": "validators_464",
+      "mode": "static",
+      "enabled": true,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "failed",
+      "reason": "token_budget_exceeded",
+      "steps": 16,
+      "usage": {
+        "prompt_tokens": 81865,
+        "completion_tokens": 15204,
+        "total_tokens": 97069,
+        "cached_prompt_tokens": 56960,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 1473,
+            "completion_tokens": 63,
+            "total_tokens": 1536,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 76
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 2308,
+            "completion_tokens": 79,
+            "total_tokens": 2387,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 3879,
+            "completion_tokens": 395,
+            "total_tokens": 4274,
+            "cached_prompt_tokens": 2304,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5199,
+            "completion_tokens": 8740,
+            "total_tokens": 13939,
+            "cached_prompt_tokens": 3840,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 68
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5561,
+            "completion_tokens": 2357,
+            "total_tokens": 7918,
+            "cached_prompt_tokens": 5120,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 451
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6197,
+            "completion_tokens": 93,
+            "total_tokens": 6290,
+            "cached_prompt_tokens": 5504,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5654,
+            "completion_tokens": 761,
+            "total_tokens": 6415,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6186,
+            "completion_tokens": 747,
+            "total_tokens": 6933,
+            "cached_prompt_tokens": 5632,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 78
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5431,
+            "completion_tokens": 44,
+            "total_tokens": 5475,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5519,
+            "completion_tokens": 259,
+            "total_tokens": 5778,
+            "cached_prompt_tokens": 5376,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 54
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5617,
+            "completion_tokens": 234,
+            "total_tokens": 5851,
+            "cached_prompt_tokens": 5504,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6092,
+            "completion_tokens": 324,
+            "total_tokens": 6416,
+            "cached_prompt_tokens": 5504,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5006,
+            "completion_tokens": 230,
+            "total_tokens": 5236,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5913,
+            "completion_tokens": 592,
+            "total_tokens": 6505,
+            "cached_prompt_tokens": 4992,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6029,
+            "completion_tokens": 92,
+            "total_tokens": 6121,
+            "cached_prompt_tokens": 2048,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 84
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5801,
+            "completion_tokens": 194,
+            "total_tokens": 5995,
+            "cached_prompt_tokens": 4096,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        }
+      ],
+      "reused": 0,
+      "grace_steps": [],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2165,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 94464,
+          "predicted_tokens": 2348,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 92077,
+          "predicted_tokens": 3814,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 87803,
+          "predicted_tokens": 5766,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 73864,
+          "predicted_tokens": 6615,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 65946,
+          "predicted_tokens": 7259,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 59656,
+          "predicted_tokens": 5831,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 53241,
+          "predicted_tokens": 6985,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 46308,
+          "predicted_tokens": 6386,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 40833,
+          "predicted_tokens": 5584,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 35055,
+          "predicted_tokens": 5881,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 29204,
+          "predicted_tokens": 6280,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 13,
+          "remaining_tokens": 22788,
+          "predicted_tokens": 5335,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 14,
+          "remaining_tokens": 17552,
+          "predicted_tokens": 6017,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 15,
+          "remaining_tokens": 11047,
+          "predicted_tokens": 6593,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 16,
+          "remaining_tokens": 4926,
+          "predicted_tokens": 5942,
+          "blocked": false,
+          "grace": false
+        }
+      ],
+      "patch": "diff --git a/validators/finance.py b/validators/finance.py\nindex 9df5a97..8a50350 100644\n--- a/validators/finance.py\n+++ b/validators/finance.py\n@@ -32,11 +32,12 @@ def _cusip_checksum(cusip: str):\n \n \n def _isin_checksum(value: str):\n-    check, val = 0, None\n+    \"\"\"Validate the check digit of an ISIN, as described in ISO 6166.\"\"\"\n+    digits = []\n \n     for idx in range(12):\n         c = value[idx]\n-        if c >= \"0\" and c <= \"9\" and idx > 1:\n+        if c >= \"0\" and c <= \"9\":\n             val = ord(c) - ord(\"0\")\n         elif c >= \"A\" and c <= \"Z\":\n             val = 10 + ord(c) - ord(\"A\")\n@@ -45,8 +46,21 @@ def _isin_checksum(value: str):\n         else:\n             return False\n \n-        if idx & 1:\n-            val += val\n+        # letters are converted to two digits, e.g. `A` -> `10`\n+        if val > 9:\n+            digits.append(val // 10)\n+            digits.append(val % 10)\n+        else:\n+            digits.append(val)\n+\n+    check = 0\n+\n+    for idx, digit in enumerate(digits):\n+        # double every second digit, starting from the rightmost check digit\n+        if (len(digits) - idx) % 2 == 0:\n+            digit += digit\n+\n+        check += (digit // 10) + (digit % 10)\n \n     return (check % 10) == 0\n \ndiff --git a/scratch_isin_check.py b/scratch_isin_check.py\nnew file mode 100644\nindex 0000000..e69de29\n",
+      "patch_sha256": "3218408e4312efff380fc6b8cde5e3d4b06fed92c21e790adea514fcc4f9d2bb",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "scratch_isin_check.py",
+        "validators/finance.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "grace-fresh-validators_464-off",
+      "protocol": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+      "cohort": "fresh",
+      "task": "validators_464",
+      "mode": "static",
+      "enabled": false,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "failed",
+      "reason": "token_budget_exceeded",
+      "steps": 14,
+      "usage": {
+        "prompt_tokens": 66268,
+        "completion_tokens": 28189,
+        "total_tokens": 94457,
+        "cached_prompt_tokens": 52352,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 1473,
+            "completion_tokens": 58,
+            "total_tokens": 1531,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 49
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 2303,
+            "completion_tokens": 79,
+            "total_tokens": 2382,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 3874,
+            "completion_tokens": 4150,
+            "total_tokens": 8024,
+            "cached_prompt_tokens": 2176,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 4939,
+            "completion_tokens": 14423,
+            "total_tokens": 19362,
+            "cached_prompt_tokens": 3840,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 70
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6095,
+            "completion_tokens": 4408,
+            "total_tokens": 10503,
+            "cached_prompt_tokens": 4864,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 423
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 4791,
+            "completion_tokens": 681,
+            "total_tokens": 5472,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 4858,
+            "completion_tokens": 189,
+            "total_tokens": 5047,
+            "cached_prompt_tokens": 4736,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 2,
+          "text_chars": 102
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5002,
+            "completion_tokens": 1739,
+            "total_tokens": 6741,
+            "cached_prompt_tokens": 4736,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5430,
+            "completion_tokens": 696,
+            "total_tokens": 6126,
+            "cached_prompt_tokens": 4992,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 95
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5897,
+            "completion_tokens": 45,
+            "total_tokens": 5942,
+            "cached_prompt_tokens": 5376,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 6173,
+            "completion_tokens": 1188,
+            "total_tokens": 7361,
+            "cached_prompt_tokens": 5888,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 240
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5048,
+            "completion_tokens": 45,
+            "total_tokens": 5093,
+            "cached_prompt_tokens": 1408,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5137,
+            "completion_tokens": 107,
+            "total_tokens": 5244,
+            "cached_prompt_tokens": 4992,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 221
+        },
+        {
+          "kind": "agent",
+          "finish": "tool_calls",
+          "usage": {
+            "prompt_tokens": 5248,
+            "completion_tokens": 381,
+            "total_tokens": 5629,
+            "cached_prompt_tokens": 5120,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 1,
+          "text_chars": 0
+        }
+      ],
+      "reused": 0,
+      "grace_steps": [],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2165,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 94469,
+          "predicted_tokens": 2335,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 92087,
+          "predicted_tokens": 3810,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 84063,
+          "predicted_tokens": 6164,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 64701,
+          "predicted_tokens": 7012,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 54198,
+          "predicted_tokens": 6016,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 48726,
+          "predicted_tokens": 5575,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 43679,
+          "predicted_tokens": 5227,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 36938,
+          "predicted_tokens": 6420,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 30812,
+          "predicted_tokens": 6588,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 24870,
+          "predicted_tokens": 6283,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 17509,
+          "predicted_tokens": 6155,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 13,
+          "remaining_tokens": 12416,
+          "predicted_tokens": 5203,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 14,
+          "remaining_tokens": 7172,
+          "predicted_tokens": 5400,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 15,
+          "remaining_tokens": 1543,
+          "predicted_tokens": 5719,
+          "blocked": true,
+          "grace": false
+        }
+      ],
+      "patch": "diff --git a/validators/finance.py b/validators/finance.py\nindex 9df5a97..bbd64da 100644\n--- a/validators/finance.py\n+++ b/validators/finance.py\n@@ -32,21 +32,30 @@ def _cusip_checksum(cusip: str):\n \n \n def _isin_checksum(value: str):\n-    check, val = 0, None\n+    # ISO 6166: expand every character to its numeric value\n+    # (letters `A-Z` become `10-35`), then apply the Luhn algorithm\n+    # over the resulting sequence of digits.\n+    digits = \"\"\n \n     for idx in range(12):\n         c = value[idx]\n-        if c >= \"0\" and c <= \"9\" and idx > 1:\n-            val = ord(c) - ord(\"0\")\n-        elif c >= \"A\" and c <= \"Z\":\n+        if c >= \"A\" and c <= \"Z\":\n             val = 10 + ord(c) - ord(\"A\")\n         elif c >= \"a\" and c <= \"z\":\n             val = 10 + ord(c) - ord(\"a\")\n+        elif idx > 1 and c >= \"0\" and c <= \"9\":\n+            val = ord(c) - ord(\"0\")\n         else:\n             return False\n \n+        digits += str(val)\n+\n+    check = 0\n+    for idx, c in enumerate(reversed(digits)):\n+        val = ord(c) - ord(\"0\")\n         if idx & 1:\n             val += val\n+        check += (val // 10) + (val % 10)\n \n     return (check % 10) == 0\n \ndiff --git a/_scratch_isin_check.py b/_scratch_isin_check.py\nnew file mode 100644\nindex 0000000..e69de29\n",
+      "patch_sha256": "6a177e3c2e446ac1db7cec9a2e78dda3530d75da0b6aab9568ae73b55236a50d",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "_scratch_isin_check.py",
+        "validators/finance.py"
+      ],
+      "tests": []
+    }
+  ]
+}

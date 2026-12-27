@@ -154,6 +154,17 @@ def test_unexpected_slight_overrun_counts_as_final_turn_without_retry(tmp_path, 
     assert trace.status == RunStatus.COMPLETED
 
 
+@pytest.mark.parametrize("first,second,expected_calls", [(4000, 5000, 2), (2000, 2000, 3)])
+def test_disable_grace_keeps_preflight_and_strict_after_call_limit(tmp_path, task, box, first, second, expected_calls):
+    client = MockLLMClient([request("write_file", 1, first), request("run_tests", 2, second),
+                            LLMResponse(text="Done", usage=TokenUsage(total_tokens=6050))])
+    trace = runtime(tmp_path, client, max_tokens=10000, enable_grace_turn=False).run(
+        task, box, registry=registry([PASS]))
+    assert trace.stop_reason == "token_budget_exceeded", trace.error
+    assert client.call_count == expected_calls and not trace.final_summary
+    assert all(step.guardrail_event != "grace_turn" for step in trace.steps)
+
+
 def test_cancellation_during_grace_keeps_usage(tmp_path, task, box):
     from threading import Event
 

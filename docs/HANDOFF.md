@@ -1,5 +1,11 @@
 # TraceCode 项目交接
 
+## V3.4.2 收尾宽限复验
+
+- [四题实验](../benchmarks/grace_v342/README.md) 使用冻结标签 `v3.4.2-grace-ab`，仅变更 `enable_grace_turn`。在原决策重放组，四个补丁哈希保持一致，端到端 0/4 → 3/4。从头运行组未触发宽限。不要将这三次成功追加到历史 90 条记录。
+- pyflakes 的收尾响应被截断。单独重复测试指令后，生产版改用两行指令，输出上限仍为 384 Token。更换指令后的四题复验端到端 4/4，限于同一批原决策。复核命令为 `python scripts/audit_grace_ab.py`。安装包版本仍为 3.3.0。
+- 下一步先检查 Flash 的只读检索开销。从头运行的 marshmallow 和 pyflakes 在两侧均未生成补丁。validators 两侧的补丁通过验收但包含临时脚本，评测通过不等同于可以直接合并。
+
 ## V3.4.1 生产配置与对照实验
 
 - 安装包版本沿用 3.3.0。生产默认值为 14 步、96,000 Token。环境变量 `TRACECODE_MAX_STEPS` 和 `TRACECODE_MAX_TOKENS` 可覆盖。服务启动时加载配置。收尾宽限按原始用量计费，缓存折扣只适合事后重算。详见[运行时规则](ARCHITECTURE.md)。

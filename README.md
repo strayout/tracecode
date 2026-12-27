@@ -6,6 +6,8 @@
 
 **V3.4.1** 将生产默认值调整为 14 步、96,000 Token，新增调用前预测、测试基线比较和受限收尾。[预算与提示词对照](benchmarks/holdout_v341/README.md) 单独保留 16 步实验，使用 `v3.4-eval` 和 `v3.4.1-prompt` 两个冻结版本重放。新运行时机制未纳入这两组对照。
 
+**V3.4.2** 的 [Grace Turn 单因子对照](benchmarks/grace_v342/report.md) 针对四份已通过验收但超预算的补丁。重新执行原模型决策，再用真实模型收尾，端到端从 0/4 变为 3/4。从头独立运行时四题均未触发宽限，尚未观察到可归因的整体提升。
+
 [逐题结果](benchmarks/holdout_v34/report.md) · [冻结协议与复现](benchmarks/holdout_v34/README.md) · [运行时架构](docs/ARCHITECTURE.md) · [失败复盘](docs/postmortems/packaging_1504.md)
 
 ## 从一次运行读懂系统

@@ -1,0 +1,696 @@
+{
+  "protocol": {
+    "parent": "4f9f4c8dc8797ebe57a134d4cfabeb55e9505c7483c86152787abfb71891ca34",
+    "runtime": "cddeaf4f78477aacdbdff001d2161f2aea77696b5127239ee2c7c0c5304803b2",
+    "runner": "9ba2a774ba174a1c2f324b30d29e39f85022fec8302b97cc3991589d1fa22bef",
+    "model": "deepseek-v4.1-flash-1214",
+    "provider": {
+      "api_mode": "auto",
+      "endpoint_digest": "3f95e6e7327484af569c2ce11f8146c2beb6d8383a3c2f3e05d2f1cc932e6fe2"
+    },
+    "image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+    "tasks": [
+      {
+        "task_id": "distro_319",
+        "mode": "dynamic",
+        "original": "v34-distro_319__deepseek-v4.1-flash-1214__dynamic",
+        "patch_sha256": "8de0f992c2635eb8eb7a4d8ae894c78d17caf0f83afa521e4b623b2f0e3695e9",
+        "prefix": {
+          "steps": 13,
+          "usage": {
+            "prompt_tokens": 86664,
+            "completion_tokens": 3592,
+            "total_tokens": 90256,
+            "cached_prompt_tokens": 71808,
+            "cache_creation_tokens": 0
+          },
+          "decisions_sha256": "156298d49e0e096edb3f6fdb9f6a1df4d2b5ec0c3303f888bba283b167a9bc9d"
+        },
+        "order": [
+          false,
+          true
+        ]
+      },
+      {
+        "task_id": "marshmallow_3016",
+        "mode": "dynamic",
+        "original": "v34-marshmallow_3016__deepseek-v4.1-flash-1214__dynamic",
+        "patch_sha256": "a685bf7cc2b4ab6e5fc503cecbb2d80699d9eefd0923f94fa462fa8fb372c846",
+        "prefix": {
+          "steps": 11,
+          "usage": {
+            "prompt_tokens": 73594,
+            "completion_tokens": 14158,
+            "total_tokens": 87752,
+            "cached_prompt_tokens": 54784,
+            "cache_creation_tokens": 0
+          },
+          "decisions_sha256": "820136b56ab4feb2cf6e9fb681636b044c4a936e75997377022dceefad8130fd"
+        },
+        "order": [
+          true,
+          false
+        ]
+      },
+      {
+        "task_id": "pyflakes_907",
+        "mode": "static",
+        "original": "v34-pyflakes_907__deepseek-v4.1-flash-1214__static",
+        "patch_sha256": "2a0c9b94034a398bd1239c8532545f2107b1467d43489518f5a2c04a443974af",
+        "prefix": {
+          "steps": 13,
+          "usage": {
+            "prompt_tokens": 86979,
+            "completion_tokens": 5626,
+            "total_tokens": 92605,
+            "cached_prompt_tokens": 69632,
+            "cache_creation_tokens": 0
+          },
+          "decisions_sha256": "70e6efa2ac73135cf3ff2ed80acaf4fff01997b7174d17b7c1cba11aa2d683ba"
+        },
+        "order": [
+          false,
+          true
+        ]
+      },
+      {
+        "task_id": "validators_464",
+        "mode": "static",
+        "original": "v34-validators_464__deepseek-v4.1-flash-1214__static",
+        "patch_sha256": "081d2e812b37be95dc995aa3b96f474e475de1d3660831c35d32a53b865d2bf5",
+        "prefix": {
+          "steps": 11,
+          "usage": {
+            "prompt_tokens": 67634,
+            "completion_tokens": 22026,
+            "total_tokens": 89660,
+            "cached_prompt_tokens": 57856,
+            "cache_creation_tokens": 0
+          },
+          "decisions_sha256": "975429f691cf624f305551cd98dd054711d7f20db3ad86fef25ec0826d93688d"
+        },
+        "order": [
+          true,
+          false
+        ]
+      }
+    ],
+    "limits": {
+      "max_steps": 16,
+      "max_tokens": 96000,
+      "context_char_budget": 32000,
+      "cmd_timeout_sec": 35
+    },
+    "cny_per_million": {
+      "input": 14.4,
+      "output": 57.6
+    },
+    "factor": "summary_instruction",
+    "cohorts": [
+      "prefix"
+    ],
+    "trials_per_arm": 1,
+    "primary": "completed normally AND independent regression_pass",
+    "frozen_at": "2026-12-27T17:21:41.842425+00:00",
+    "parent_trial": "a19f6ecb33816370764c153390ee0e39a9d5e2f3588ee90412a78ba29ebee24d",
+    "enabled": true
+  },
+  "runs": [
+    {
+      "id": "grace-prefix-distro_319-on",
+      "protocol": "486c90f8cad580642dbab2e900b930e6496fd7aee54962300e48a16fc6533b4d",
+      "cohort": "prefix",
+      "task": "distro_319",
+      "mode": "dynamic",
+      "enabled": true,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "reason": "model_finished",
+      "steps": 14,
+      "usage": {
+        "prompt_tokens": 87022,
+        "completion_tokens": 3938,
+        "total_tokens": 90960,
+        "cached_prompt_tokens": 71808,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "finish",
+          "finish": "stop",
+          "usage": {
+            "prompt_tokens": 358,
+            "completion_tokens": 346,
+            "total_tokens": 704,
+            "cached_prompt_tokens": 0,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 0,
+          "text_chars": 168
+        }
+      ],
+      "reused": 13,
+      "grace_steps": [
+        14
+      ],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2772,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 94043,
+          "predicted_tokens": 2539,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 91497,
+          "predicted_tokens": 4742,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 86535,
+          "predicted_tokens": 5727,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 80348,
+          "predicted_tokens": 7306,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 73505,
+          "predicted_tokens": 4663,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 65951,
+          "predicted_tokens": 7837,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 58284,
+          "predicted_tokens": 8081,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 50835,
+          "predicted_tokens": 8602,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 42481,
+          "predicted_tokens": 8667,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 34034,
+          "predicted_tokens": 11237,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 25283,
+          "predicted_tokens": 8756,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 13,
+          "remaining_tokens": 15989,
+          "predicted_tokens": 10324,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 14,
+          "remaining_tokens": 5744,
+          "predicted_tokens": 814,
+          "blocked": false,
+          "grace": true
+        }
+      ],
+      "patch": "diff --git a/distro.py b/distro.py\nindex 1ab696c..e06528e 100644\n--- a/distro.py\n+++ b/distro.py\n@@ -84,6 +84,8 @@ _OS_RELEASE_BASENAME = \"os-release\"\n #: * Value: Normalized value.\n NORMALIZED_OS_ID = {\n     \"ol\": \"oracle\",  # Oracle Linux\n+    \"opensuse-leap\": \"opensuse\",  # Newer versions of openSUSE Leap\n+    \"opensuse-tumbleweed\": \"opensuse\",  # Newer versions of openSUSE Tumbleweed\n }\n \n #: Translation table for normalizing the \"Distributor ID\" attribute returned by\n",
+      "patch_sha256": "8de0f992c2635eb8eb7a4d8ae894c78d17caf0f83afa521e4b623b2f0e3695e9",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "distro.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "grace-prefix-marshmallow_3016-on",
+      "protocol": "486c90f8cad580642dbab2e900b930e6496fd7aee54962300e48a16fc6533b4d",
+      "cohort": "prefix",
+      "task": "marshmallow_3016",
+      "mode": "dynamic",
+      "enabled": true,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "reason": "model_finished",
+      "steps": 12,
+      "usage": {
+        "prompt_tokens": 73975,
+        "completion_tokens": 14355,
+        "total_tokens": 88330,
+        "cached_prompt_tokens": 54784,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "finish",
+          "finish": "stop",
+          "usage": {
+            "prompt_tokens": 381,
+            "completion_tokens": 197,
+            "total_tokens": 578,
+            "cached_prompt_tokens": 0,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 0,
+          "text_chars": 157
+        }
+      ],
+      "reused": 11,
+      "grace_steps": [
+        12
+      ],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2921,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 93986,
+          "predicted_tokens": 2263,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 91699,
+          "predicted_tokens": 2706,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 88993,
+          "predicted_tokens": 4607,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 83913,
+          "predicted_tokens": 5999,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 78371,
+          "predicted_tokens": 7278,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 69149,
+          "predicted_tokens": 9281,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 59374,
+          "predicted_tokens": 8256,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 46502,
+          "predicted_tokens": 9264,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 29958,
+          "predicted_tokens": 12478,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 17468,
+          "predicted_tokens": 11375,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 8248,
+          "predicted_tokens": 877,
+          "blocked": false,
+          "grace": true
+        }
+      ],
+      "patch": "diff --git a/marshmallow/validate.py b/marshmallow/validate.py\nindex 3463a47..43899e7 100644\n--- a/marshmallow/validate.py\n+++ b/marshmallow/validate.py\n@@ -157,7 +157,10 @@ class URL(Validator):\n                     r\"(?::\\d+)?\",\n                 )\n             )\n-            relative_part = r\"(?:/?|[/?]\\S+)\\Z\"\n+            # the path, query and/or fragment of the URL. The fragment may directly\n+            # follow the authority (e.g. 'http://example.org#fragment') and a\n+            # fragment-only reference (e.g. '#fragment') is a valid relative URL\n+            relative_part = r\"(?:/?|[/?#]\\S+)\\Z\"\n \n             if relative:\n                 if absolute:\n",
+      "patch_sha256": "a685bf7cc2b4ab6e5fc503cecbb2d80699d9eefd0923f94fa462fa8fb372c846",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "marshmallow/validate.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "grace-prefix-pyflakes_907-on",
+      "protocol": "486c90f8cad580642dbab2e900b930e6496fd7aee54962300e48a16fc6533b4d",
+      "cohort": "prefix",
+      "task": "pyflakes_907",
+      "mode": "static",
+      "enabled": true,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "reason": "model_finished",
+      "steps": 14,
+      "usage": {
+        "prompt_tokens": 87541,
+        "completion_tokens": 5845,
+        "total_tokens": 93386,
+        "cached_prompt_tokens": 69632,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "finish",
+          "finish": "stop",
+          "usage": {
+            "prompt_tokens": 562,
+            "completion_tokens": 219,
+            "total_tokens": 781,
+            "cached_prompt_tokens": 0,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 0,
+          "text_chars": 189
+        }
+      ],
+      "reused": 13,
+      "grace_steps": [
+        14
+      ],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2173,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 94429,
+          "predicted_tokens": 1845,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 92591,
+          "predicted_tokens": 4054,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 88395,
+          "predicted_tokens": 5943,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 82477,
+          "predicted_tokens": 6801,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 75962,
+          "predicted_tokens": 4151,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 67311,
+          "predicted_tokens": 8870,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 59351,
+          "predicted_tokens": 8240,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 51381,
+          "predicted_tokens": 8626,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 42947,
+          "predicted_tokens": 9461,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 32436,
+          "predicted_tokens": 10396,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 22111,
+          "predicted_tokens": 10333,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 13,
+          "remaining_tokens": 11955,
+          "predicted_tokens": 9104,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 14,
+          "remaining_tokens": 3395,
+          "predicted_tokens": 1057,
+          "blocked": false,
+          "grace": true
+        }
+      ],
+      "patch": "diff --git a/pyflakes/checker.py b/pyflakes/checker.py\nindex 76a245b..722bafd 100644\n--- a/pyflakes/checker.py\n+++ b/pyflakes/checker.py\n@@ -1581,10 +1581,14 @@ class Checker:\n             _non_annotations(node.args[:1])\n \n             # TypedDict(\"a\", {\"a\": int})\n-            if len(node.args) > 1 and isinstance(node.args[1], ast.Dict):\n-                for k, v in iter_dict_children(node.args[1]):\n-                    _non_annotation(k)\n-                    _annotation(v)\n+            if len(node.args) > 1:\n+                if isinstance(node.args[1], ast.Dict):\n+                    for k, v in iter_dict_children(node.args[1]):\n+                        _non_annotation(k)\n+                        _annotation(v)\n+                else:\n+                    # TypedDict(\"a\", fields)\n+                    _non_annotation(node.args[1])\n             _non_annotations(node.args[2:])\n \n             # TypedDict(\"a\", a=int)\n@@ -1598,16 +1602,17 @@ class Checker:\n             _non_annotations(node.args[:1])\n \n             # NamedTuple(\"a\", [(\"a\", int)])\n-            if (\n-                    len(node.args) > 1 and\n-                    isinstance(node.args[1], (ast.Tuple, ast.List))\n-            ):\n-                for elt in node.args[1].elts:\n-                    if isinstance(elt, (ast.Tuple, ast.List)):\n-                        _non_annotations(elt.elts[:1])\n-                        _annotations(elt.elts[1:])\n-                    else:\n-                        _non_annotation(elt)\n+            if len(node.args) > 1:\n+                if isinstance(node.args[1], (ast.Tuple, ast.List)):\n+                    for elt in node.args[1].elts:\n+                        if isinstance(elt, (ast.Tuple, ast.List)):\n+                            _non_annotations(elt.elts[:1])\n+                            _annotations(elt.elts[1:])\n+                        else:\n+                            _non_annotation(elt)\n+                else:\n+                    # NamedTuple(\"a\", fields)\n+                    _non_annotation(node.args[1])\n             _non_annotations(node.args[2:])\n \n             # NamedTuple(\"a\", a=int)\n",
+      "patch_sha256": "2a0c9b94034a398bd1239c8532545f2107b1467d43489518f5a2c04a443974af",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "pyflakes/checker.py"
+      ],
+      "tests": []
+    },
+    {
+      "id": "grace-prefix-validators_464-on",
+      "protocol": "486c90f8cad580642dbab2e900b930e6496fd7aee54962300e48a16fc6533b4d",
+      "cohort": "prefix",
+      "task": "validators_464",
+      "mode": "static",
+      "enabled": true,
+      "model": "deepseek-v4.1-flash-1214",
+      "status": "completed",
+      "reason": "model_finished",
+      "steps": 12,
+      "usage": {
+        "prompt_tokens": 68233,
+        "completion_tokens": 22197,
+        "total_tokens": 90430,
+        "cached_prompt_tokens": 57856,
+        "cache_creation_tokens": 0
+      },
+      "calls": [
+        {
+          "kind": "finish",
+          "finish": "stop",
+          "usage": {
+            "prompt_tokens": 599,
+            "completion_tokens": 171,
+            "total_tokens": 770,
+            "cached_prompt_tokens": 0,
+            "cache_creation_tokens": 0
+          },
+          "tool_count": 0,
+          "text_chars": 125
+        }
+      ],
+      "reused": 11,
+      "grace_steps": [
+        12
+      ],
+      "forecasts": [
+        {
+          "step_index": 1,
+          "remaining_tokens": 96000,
+          "predicted_tokens": 2165,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 2,
+          "remaining_tokens": 94449,
+          "predicted_tokens": 2367,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 3,
+          "remaining_tokens": 92047,
+          "predicted_tokens": 3835,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 4,
+          "remaining_tokens": 83107,
+          "predicted_tokens": 6974,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 5,
+          "remaining_tokens": 70912,
+          "predicted_tokens": 7323,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 6,
+          "remaining_tokens": 61369,
+          "predicted_tokens": 6202,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 7,
+          "remaining_tokens": 54312,
+          "predicted_tokens": 7742,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 8,
+          "remaining_tokens": 44583,
+          "predicted_tokens": 7688,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 9,
+          "remaining_tokens": 36555,
+          "predicted_tokens": 8201,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 10,
+          "remaining_tokens": 26577,
+          "predicted_tokens": 10088,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 11,
+          "remaining_tokens": 16699,
+          "predicted_tokens": 9265,
+          "blocked": false,
+          "grace": false
+        },
+        {
+          "step_index": 12,
+          "remaining_tokens": 6340,
+          "predicted_tokens": 1062,
+          "blocked": false,
+          "grace": true
+        }
+      ],
+      "patch": "diff --git a/validators/finance.py b/validators/finance.py\nindex 9df5a97..4c11bac 100644\n--- a/validators/finance.py\n+++ b/validators/finance.py\n@@ -32,21 +32,39 @@ def _cusip_checksum(cusip: str):\n \n \n def _isin_checksum(value: str):\n-    check, val = 0, None\n+    \"\"\"Return whether the check digit of `value` is correct, per ISO 6166.\n \n-    for idx in range(12):\n-        c = value[idx]\n-        if c >= \"0\" and c <= \"9\" and idx > 1:\n-            val = ord(c) - ord(\"0\")\n+    The identifier is expanded into its numeric form (letters `A`-`Z` become\n+    `10`-`35`, digits stay as-is) and the resulting digit string is verified\n+    with the Luhn algorithm.\n+    \"\"\"\n+    digits = []\n+\n+    if len(value) != 12:\n+        return False\n+\n+    # the trailing check digit must be a single digit\n+    if value[-1] < \"0\" or value[-1] > \"9\":\n+        return False\n+\n+    for idx, c in enumerate(value):\n+        if c >= \"0\" and c <= \"9\":\n+            if idx < 2:\n+                # the first two characters are the alphabetic country code\n+                return False\n+            digits.append(ord(c) - ord(\"0\"))\n         elif c >= \"A\" and c <= \"Z\":\n-            val = 10 + ord(c) - ord(\"A\")\n-        elif c >= \"a\" and c <= \"z\":\n-            val = 10 + ord(c) - ord(\"a\")\n+            digits.extend(divmod(10 + ord(c) - ord(\"A\"), 10))\n         else:\n             return False\n \n+    check = 0\n+    for idx, digit in enumerate(reversed(digits)):\n         if idx & 1:\n-            val += val\n+            digit += digit\n+            if digit > 9:\n+                digit -= 9\n+        check += digit\n \n     return (check % 10) == 0\n \n",
+      "patch_sha256": "081d2e812b37be95dc995aa3b96f474e475de1d3660831c35d32a53b865d2bf5",
+      "verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "files": [
+        "validators/finance.py"
+      ],
+      "tests": []
+    }
+  ]
+}
