@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from tracecode.models import CompactionEvent, ToolCall, ToolResult
+from tracecode.tools.pytest_scope import failure_digest
 
 if TYPE_CHECKING:
     from tracecode.runtime.context import ContextCompactor
@@ -155,6 +156,7 @@ class ToolRegistry:
                     name=call.name,
                     ok=True,
                     output=output,
+                    failure_digest=failure_digest(raw_output) if call.name == "run_tests" else None,
                     error=None,
                     truncated=truncated,
                     duration_ms=int((time.monotonic() - t0) * 1000),

@@ -26,6 +26,8 @@ def _resolve_project_root() -> Path:
 
 
 PROJECT_ROOT = _resolve_project_root()
+DEFAULT_MAX_STEPS = 14
+DEFAULT_MAX_TOKENS = 96_000
 
 
 class Settings(BaseModel):
@@ -33,8 +35,8 @@ class Settings(BaseModel):
     openai_api_key: str = Field(default="")
     model: str = Field(default="gpt-6.3-astra")
     api_mode: Literal["auto", "chat", "responses"] = Field(default="auto")
-    max_steps: int = Field(default=10, ge=1, le=50)
-    max_tokens: int = Field(default=40000, ge=1000)
+    max_steps: int = Field(default=DEFAULT_MAX_STEPS, ge=1, le=50)
+    max_tokens: int = Field(default=DEFAULT_MAX_TOKENS, ge=1000)
     context_char_budget: int = Field(default=32000, ge=4000)
     sandbox_backend: Literal["docker_wsl", "docker_local", "local_temp"] = Field(default="docker_wsl")
     wsl_distro: str = Field(default="Ubuntu-E")
@@ -89,8 +91,8 @@ def load_settings(env_file: Path | str | None = None) -> Settings:
         openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
         model=os.getenv("TRACECODE_MODEL", "gpt-6.3-astra").strip() or "gpt-6.3-astra",
         api_mode=api_mode_raw,  # type: ignore[arg-type]
-        max_steps=int(os.getenv("TRACECODE_MAX_STEPS", "10")),
-        max_tokens=int(os.getenv("TRACECODE_MAX_TOKENS", "40000")),
+        max_steps=int(os.getenv("TRACECODE_MAX_STEPS", str(DEFAULT_MAX_STEPS))),
+        max_tokens=int(os.getenv("TRACECODE_MAX_TOKENS", str(DEFAULT_MAX_TOKENS))),
         context_char_budget=int(os.getenv("TRACECODE_CONTEXT_CHAR_BUDGET", "32000")),
         sandbox_backend=sandbox_raw,  # type: ignore[arg-type]
         wsl_distro=os.getenv("TRACECODE_WSL_DISTRO", "Ubuntu-E").strip() or "Ubuntu-E",

@@ -204,6 +204,14 @@ class OpenAIRelayClient(BaseLLMClient):
                 return resp
             raise
 
+    def finish_text(self, messages: list[dict[str, Any]], *, limit: int) -> LLMResponse:
+        # Per-call view shares the transport without changing concurrent requests.
+        from copy import copy
+
+        client = copy(self)
+        client._output_limit = min(self._output_limit or limit, limit)
+        return client.generate(messages, [])
+
     def summarize(self, system_prompt: str, user_content: str) -> tuple[str, TokenUsage]:
         resp = self.generate(
             [

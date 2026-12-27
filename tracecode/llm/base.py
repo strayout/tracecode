@@ -51,6 +51,10 @@ class BaseLLMClient(ABC):
     ) -> LLMResponse:
         """Generate next assistant turn given chat-style messages and OpenAI tool schemas."""
 
+    def finish_text(self, messages: list[dict[str, Any]], *, limit: int) -> LLMResponse:
+        """Tool-free final request. Backends with an output cap should enforce limit."""
+        return self.generate(messages, [])
+
     def summarize(self, system_prompt: str, user_content: str) -> tuple[str, TokenUsage]:
         """Optional helper for L3/L4 context compaction summaries."""
         resp = self.generate(

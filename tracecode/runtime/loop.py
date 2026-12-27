@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+from tracecode.config import DEFAULT_MAX_STEPS, DEFAULT_MAX_TOKENS
 from tracecode.llm.base import BaseLLMClient, is_prompt_too_long_error
 from tracecode.models import (
     ApprovalDecision,
@@ -22,6 +23,15 @@ from tracecode.models import (
     ToolCall,
     ToolResult,
     utc_now_iso,
+)
+from tracecode.runtime.budget import (
+    FINAL_OUTPUT_LIMIT,
+    CallForecast,
+    ended_with_tests,
+    final_messages,
+    grace_allowance,
+    request_size,
+    valid_final,
 )
 from tracecode.runtime.context import (
     ContextCompactor,
@@ -40,6 +50,7 @@ from tracecode.runtime.subagent import make_explore_subagent_tool
 from tracecode.sandbox.base import SandboxBackend
 from tracecode.tools import ReadFileState, ToolDef, ToolRegistry, build_tool_registry
 from tracecode.tools.ast_tools import make_ast_tools
+from tracecode.tools.pytest_scope import PytestScopes
 
 logger = logging.getLogger(__name__)
 
@@ -119,8 +130,8 @@ class AgentRuntime:
         self,
         llm: BaseLLMClient,
         *,
-        max_steps: int = 10,
-        max_tokens: int = 40000,
+        max_steps: int = DEFAULT_MAX_STEPS,
+        max_tokens: int = DEFAULT_MAX_TOKENS,
         context_char_budget: int = 32000,
         cmd_timeout_sec: int = 20,
         permission_mode: PermissionMode = "default",
@@ -374,6 +385,8 @@ class AgentRuntime:
         last_test_output = ""
         goal_judges_used = 0
         prev_cached_tokens: int | None = None
+        forecast = CallForecast()
+        test_scopes = PytestScopes(pristine=not initial_messages and not initial_step_index)
 
         def budget_exhausted() -> bool:
             # Usage is known only after the provider responds. Once charged,
@@ -409,10 +422,33 @@ class AgentRuntime:
                 guardrail_event: str | None = None
                 step_compactions: list[CompactionEvent] = []
 
+                remaining = self.max_tokens - trace.total_usage.total_tokens
+                size = request_size(messages, tool_schemas)
+                estimate = forecast.estimate(size)
+                previous = trace.steps[-1] if trace.steps else None
+                verified = (
+                    self.enable_v2_features and not self.goal_judge
+                    and self.permission_mode != "plan_readonly" and not task.allow_test_edits_in_sandbox
+                    and edited_any_source and ran_tests_after_edit and last_test_passed
+                    and ended_with_tests(previous)
+                )
+                grace = False
+                if verified and previous is not None and estimate >= remaining:
+                    diff = sandbox.git_diff()
+                    if diff.strip():
+                        target = str(previous.tool_calls[-1].arguments.get("target") or "").strip()
+                        final = final_messages(task.title, target, last_test_output, diff)
+                        allowance = remaining + grace_allowance(self.max_tokens)
+                        if request_size(final, []) // 2 + FINAL_OUTPUT_LIMIT <= allowance:
+                            messages = final
+                            grace = True
+                            guardrail_event = "grace_turn"
+
                 # 1. Context budget check & progressive compaction.
-                if self.enable_v2_features:
+                if self.enable_v2_features and not grace:
                     messages, comp_evs, sum_usage = self.compactor.prepare(
-                        rid, step_idx, messages, self.context_char_budget, self.llm, rf_state=rf_state
+                        rid, step_idx, messages, self.context_char_budget, self.llm, rf_state=rf_state,
+                        economize=(estimate * 3 >= remaining or forecast.prompt * self.max_steps > self.max_tokens),
                     )
                     trace.total_usage = trace.total_usage.add(sum_usage)
                     if comp_evs:
@@ -425,7 +461,7 @@ class AgentRuntime:
                                 "compaction",
                                 {"run_id": rid, "step_index": step_idx, **cev.model_dump()},
                             )
-                else:
+                elif not self.enable_v2_features:
                     if estimate_context_chars(messages) > self.context_char_budget:
                         if _compact_old_tool_messages_v1(messages, keep_recent=4):
                             guardrail_event = "context_compacted"
@@ -446,7 +482,7 @@ class AgentRuntime:
                 if budget_exhausted():
                     break
                 # 2. Call LLM (with L4 reactive compaction retry on prompt_too_long / HTTP 413).
-                t_llm = time.monotonic()
+                llm_ns = 0
                 delta_cb = None
                 if self.stream_deltas and event_callback is not None:
                     def _on_delta(chunk: str, _s: int = step_idx) -> None:
@@ -459,15 +495,36 @@ class AgentRuntime:
 
                 reactive_retried = False
                 while True:
+                    remaining = self.max_tokens - trace.total_usage.total_tokens
+                    size = request_size(messages, [] if grace else tool_schemas)
+                    estimate = CallForecast().estimate(size) if grace else forecast.estimate(size)
+                    # A non-shrinking prompt already consumed the remaining budget on
+                    # the last call. Never terminate solely on a bytes/token heuristic.
+                    blocked = not grace and size >= forecast.previous_bytes and forecast.prompt >= remaining
+                    self._emit(event_callback, "budget_forecast", {
+                        "run_id": rid, "step_index": step_idx, "predicted_tokens": estimate,
+                        "remaining_tokens": remaining, "grace": grace, "blocked": blocked,
+                    })
+                    if blocked:
+                        trace.status = RunStatus.FAILED
+                        trace.stop_reason = "token_budget_exceeded"
+                        break
+                    # Measure provider calls only. Windows' coarse monotonic clock
+                    # can lose a full timer tick on short subagent requests.
+                    started_ns = time.perf_counter_ns()
                     try:
-                        if delta_cb is not None:
+                        if grace:
+                            llm_resp = self.llm.finish_text(messages, limit=FINAL_OUTPUT_LIMIT)
+                        elif delta_cb is not None:
                             llm_resp = self.llm.generate(messages, tool_schemas, on_text_delta=delta_cb)
                         else:
                             llm_resp = self.llm.generate(messages, tool_schemas)
+                        llm_ns += time.perf_counter_ns() - started_ns
                         break
                     except Exception as llm_exc:
+                        llm_ns += time.perf_counter_ns() - started_ns
                         if (
-                            self.enable_v2_features
+                            self.enable_v2_features and not grace
                             and not reactive_retried
                             and is_prompt_too_long_error(llm_exc)
                         ):
@@ -490,11 +547,12 @@ class AgentRuntime:
                             continue
                         raise
 
-                llm_ms = int((time.monotonic() - t_llm) * 1000)
+                llm_ms = llm_ns // 1_000_000
                 trace.total_llm_ms += llm_ms
                 if trace.stop_reason == "token_budget_exceeded":
                     break
                 trace.total_usage = trace.total_usage.add(llm_resp.usage)
+                forecast.observe(size, llm_resp.usage)
 
                 # KV-cache hit-drop detector across consecutive steps.
                 cur_cached = int(llm_resp.usage.cached_prompt_tokens or 0)
@@ -518,6 +576,8 @@ class AgentRuntime:
                     usage=llm_resp.usage,
                     llm_ms=llm_ms,
                     context_chars=ctx_chars,
+                    predicted_tokens=estimate,
+                    remaining_before_call=remaining,
                     guardrail_event=guardrail_event,
                     compactions=step_compactions,
                     permission_decisions=[],
@@ -525,7 +585,30 @@ class AgentRuntime:
                 trace.steps.append(step)
 
                 # 3. Token budget check BEFORE accepting final answer or executing any tool.
-                if budget_exhausted():
+                # If the provider exceeded our forecast on an otherwise valid final
+                # answer, count that answer as the single grace turn. Never call again.
+                total = trace.total_usage.total_tokens
+                if (not grace and verified and total >= self.max_tokens
+                        and valid_final(llm_resp, total, self.max_tokens) and sandbox.git_diff().strip()):
+                    grace = True
+                    step.guardrail_event = "grace_turn"
+                if grace:
+                    # This branch always terminates. Never execute tools, retry a partial
+                    # summary, dispatch a judge or subtract cached tokens from usage.
+                    step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
+                    step.tool_results.extend(skipped_for_budget(tc) for tc in llm_resp.tool_calls)
+                    if cancel_event is not None and cancel_event.is_set():
+                        trace.status = RunStatus.ABORTED
+                        trace.stop_reason = "user_cancelled"
+                        break
+                    if not valid_final(llm_resp, total, self.max_tokens):
+                        trace.status = RunStatus.FAILED
+                        trace.stop_reason = (
+                            "token_budget_exceeded" if trace.total_usage.total_tokens >= self.max_tokens
+                            else "invalid_grace_turn"
+                        )
+                        break
+                elif budget_exhausted():
                     step.guardrail_event = "token_budget_exceeded"
                     step.tool_results.extend(skipped_for_budget(tc) for tc in llm_resp.tool_calls)
                     step.elapsed_ms = int((time.monotonic() - t_step) * 1000)
@@ -564,6 +647,10 @@ class AgentRuntime:
                         assistant_text=llm_resp.text or "",
                         last_test_passed=last_test_passed,
                     )
+                    if grace and force_prompt:
+                        trace.status = RunStatus.FAILED
+                        trace.stop_reason = "invalid_grace_turn"
+                        break
                     if force_prompt and step_idx < end_idx - 1:
                         messages.append({"role": "assistant", "content": llm_resp.text or ""})
                         messages.append({"role": "user", "content": force_prompt})
@@ -917,6 +1004,9 @@ class AgentRuntime:
                             res, comp_ev = tool_registry.execute_with_events(tc)
                             one_ms = int((time.monotonic() - t_one) * 1000)
                             step_tool_exec_ms += one_ms
+                            note = test_scopes.observe(tc, res, read_only=tool_registry.is_read_only(tc.name))
+                            if note:
+                                it["notice"] = "\n".join(filter(None, [it["notice"], note]))
                             res.permission_source = it["perm_source"]
                             res.permission_wait_ms = it["perm_wait_ms"]
                             self._finalize_tool_item(
@@ -941,8 +1031,7 @@ class AgentRuntime:
                                 out_str = (res.output or "").lstrip()
                                 passed = bool(
                                     res.ok
-                                    and out_str.startswith("[EXIT=0")
-                                    and not out_str.startswith("[TIMEOUT")
+                                    and out_str.startswith("[EXIT=0 |")
                                 )
                                 last_test_passed = passed
                                 last_test_output = res.output if res.ok else f"ERROR: {res.error}"

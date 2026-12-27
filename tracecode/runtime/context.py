@@ -464,14 +464,18 @@ class ContextCompactor:
         llm: BaseLLMClient | None,
         *,
         rf_state: ReadFileState | None = None,
+        economize: bool = False,
     ) -> tuple[list[dict[str, Any]], list[CompactionEvent], TokenUsage]:
         """Run L2 -> L3 progressive compaction when estimated context exceeds budget."""
         events: list[CompactionEvent] = []
         extra_usage = TokenUsage()
-        if estimate_context_chars(messages) <= budget_chars:
+        # Under token pressure offload old, consumed outputs earlier, without
+        # lowering the threshold for a paid L3 summary or touching unseen results.
+        threshold = budget_chars // 2 if economize else budget_chars
+        if estimate_context_chars(messages) <= threshold:
             return messages, events, extra_usage
 
-        target = int(budget_chars * 0.78)
+        target = threshold if economize else int(budget_chars * 0.78)
         ev2 = self.micro_compact(run_id, messages, target)
         if ev2 is not None:
             events.append(ev2)

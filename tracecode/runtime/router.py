@@ -296,6 +296,9 @@ class EscalationTracker:
                     self.failed_edits += 1
 
             elif tc.name == "run_tests":
+                if res.test_baseline == "same_failures":
+                    # Known failing scope is not evidence of a new regression or a pass.
+                    continue
                 out_str = (res.output or "").lstrip()
                 passed = bool(res.ok and out_str.startswith("[EXIT=0") and not out_str.startswith("[TIMEOUT"))
                 if passed:

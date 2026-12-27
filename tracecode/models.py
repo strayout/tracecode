@@ -68,6 +68,8 @@ class ToolResult(BaseModel):
     permission_source: str = "allow"
     permission_wait_ms: int = 0
     escalation: dict[str, Any] | None = None
+    test_baseline: Literal["recorded", "same_failures", "changed", "unknown"] | None = None
+    failure_digest: str | None = None
 
 
 class TokenUsage(BaseModel):
@@ -105,6 +107,8 @@ class StepRecord(BaseModel):
     parallel_batches: int = 0
     parallel_saved_ms: int = 0
     context_chars: int = 0
+    predicted_tokens: int | None = None
+    remaining_before_call: int | None = None
     guardrail_event: str | None = None
     compactions: list[CompactionEvent] = Field(default_factory=list)
     permission_decisions: list[dict[str, Any]] = Field(default_factory=list)
