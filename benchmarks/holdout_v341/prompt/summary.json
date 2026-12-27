@@ -1,0 +1,53 @@
+{
+  "status": "pass",
+  "protocol_sha256": "bc3f875114583934f5c0d53397acc1d5bc9f58e180498d0d1a399420fd48c6e6",
+  "tasks": 3,
+  "repositories": 3,
+  "total_runs": 6,
+  "total_replay_matched": 6,
+  "by_cell": {
+    "deepseek-v4.1-flash-1214::dynamic": {
+      "model": "deepseek-v4.1-flash-1214",
+      "mode": "dynamic",
+      "attempts": 3,
+      "replay_matched": 3,
+      "patch_pass": 0,
+      "end_to_end": 0,
+      "patch_pass_rate": 0.0,
+      "end_to_end_rate": 0.0,
+      "total_tokens": 306962,
+      "avg_tokens": 102320.7,
+      "total_cost_cny": 5.2922,
+      "cost_per_attempt_cny": 1.7641,
+      "cost_per_patch_pass_cny": null,
+      "cost_per_end_to_end_cny": null,
+      "iso_rate_total_cost_cny": 5.2922,
+      "escalation_runs": 0,
+      "zero_escalation_runs": 3,
+      "cached_prompt_tokens": 179328,
+      "total_escalations": 0
+    },
+    "gpt-6.3-astra::dynamic": {
+      "model": "gpt-6.3-astra",
+      "mode": "dynamic",
+      "attempts": 3,
+      "replay_matched": 3,
+      "patch_pass": 3,
+      "end_to_end": 3,
+      "patch_pass_rate": 1.0,
+      "end_to_end_rate": 1.0,
+      "total_tokens": 151428,
+      "avg_tokens": 50476.0,
+      "total_cost_cny": 2.2958,
+      "cost_per_attempt_cny": 0.7653,
+      "cost_per_patch_pass_cny": 0.7653,
+      "cost_per_end_to_end_cny": 0.7653,
+      "iso_rate_total_cost_cny": 2.2958,
+      "escalation_runs": 0,
+      "zero_escalation_runs": 3,
+      "cached_prompt_tokens": 108672,
+      "total_escalations": 0
+    }
+  },
+  "comparisons": {}
+}

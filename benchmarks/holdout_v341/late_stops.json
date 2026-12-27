@@ -1,0 +1,44 @@
+{
+  "v34-click_3434__deepseek-v4.1-flash-1214__miniswe": {
+    "previous_tool": "bash",
+    "previous_test_passed": false,
+    "last_call_tokens": 10694,
+    "last_guard": "token_budget_exceeded"
+  },
+  "v34-distro_319__deepseek-v4.1-flash-1214__dynamic": {
+    "previous_tool": "run_tests",
+    "previous_test_passed": true,
+    "last_call_tokens": 10743,
+    "last_guard": "token_budget_exceeded"
+  },
+  "v34-marshmallow_3016__deepseek-v4.1-flash-1214__dynamic": {
+    "previous_tool": "run_tests",
+    "previous_test_passed": true,
+    "last_call_tokens": 9307,
+    "last_guard": "token_budget_exceeded"
+  },
+  "v34-marshmallow_3016__deepseek-v4.1-flash-1214__miniswe": {
+    "previous_tool": "bash",
+    "previous_test_passed": false,
+    "last_call_tokens": 8918,
+    "last_guard": "token_budget_exceeded"
+  },
+  "v34-pyflakes_907__deepseek-v4.1-flash-1214__static": {
+    "previous_tool": "run_tests",
+    "previous_test_passed": true,
+    "last_call_tokens": 8714,
+    "last_guard": "token_budget_exceeded"
+  },
+  "v34-sqlparse-867__deepseek-v4.1-flash-1214__static": {
+    "previous_tool": "get_diff",
+    "previous_test_passed": false,
+    "last_call_tokens": 9365,
+    "last_guard": "token_budget_exceeded"
+  },
+  "v34-validators_464__deepseek-v4.1-flash-1214__static": {
+    "previous_tool": "run_tests",
+    "previous_test_passed": true,
+    "last_call_tokens": 13788,
+    "last_guard": "token_budget_exceeded"
+  }
+}

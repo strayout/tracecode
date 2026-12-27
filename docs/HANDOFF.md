@@ -1,5 +1,11 @@
 # TraceCode 项目交接
 
+## V3.4.1 生产配置与对照实验
+
+- 安装包版本沿用 3.3.0。生产默认值为 14 步、96,000 Token。环境变量 `TRACECODE_MAX_STEPS` 和 `TRACECODE_MAX_TOKENS` 可覆盖。服务启动时加载配置。收尾宽限按原始用量计费，缓存折扣只适合事后重算。详见[运行时规则](ARCHITECTURE.md)。
+- [对照结果](../benchmarks/holdout_v341/report.md) 分两组。预算组复用 V3.4 代码，仅改变两项预算。提示词组从同一基线单独提交，在两个模型和三道题上检查 AST 引用检索。组内固定 16 步和 96,000 Token。不能据此评价生产版的预测、压缩或收尾规则。
+- 离线检查运行 `python scripts/audit_v34.py` 和 `python scripts/audit_v341.py`。真实 Docker 重放请按[冻结工作树说明](../benchmarks/holdout_v341/README.md)执行。当前主分支的运行时摘要已变化，禁止改写原协议或跳过校验。
+
 ## V3.4 运行时与留出实验 · 2026-12-27
 
 - 当前实验以 [冻结协议](../benchmarks/holdout_v34/protocol.json) 为准。15 个独立仓库、两个服务标识和三种策略共 90 次真实运行。43 次补丁通过，30 次端到端成功。见[逐题结果](../benchmarks/holdout_v34/report.md)。

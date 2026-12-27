@@ -1,0 +1,87 @@
+{
+  "version": 3,
+  "suite": "holdout_v34",
+  "frozen_at": "2026-12-27T11:48:10.492858+00:00",
+  "image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+  "runtime_sha256": "f80c5c94c69b94175de065649d2b970160342d85a68117086ebd843b1a28761c",
+  "tasks": [
+    {
+      "task_id": "bidict-411",
+      "repository": "https://github.com/jab/bidict",
+      "pull_request": "https://github.com/jab/bidict/pull/411",
+      "license": "MPL-2.0",
+      "base_commit": "3065b8f707b676fec4233ea35cb503ba7fada40b",
+      "fix_commit": "925f73044fe72fae09edad2cb4ff05db02399175",
+      "manifest_sha256": "a02297aad4d4e547604e991df67d44f93d0c20565a808f36afb60b7cc887504e",
+      "snapshot_sha256": "88f5efb043a68866513fc19309f7171b697027fce78e1502a18da568e57f9d5d",
+      "hidden_sha256": "f2a29e13901be19f47f92933d79807e9d1eeefd14d0555344be85cad7d2551b8"
+    },
+    {
+      "task_id": "pathspec-197",
+      "repository": "https://github.com/cpburnz/python-pathspec",
+      "pull_request": "https://github.com/cpburnz/python-pathspec/pull/197",
+      "license": "MIT",
+      "base_commit": "74b1b133598d30c10203db11d7ac50b780e769c0",
+      "fix_commit": "1ae5f97b048d9b690b26b97097837a913a88a22e",
+      "manifest_sha256": "f99399ac7f66b91b1dffe3a311673e5544b7537d077244899ece59d0f7ba3ff4",
+      "snapshot_sha256": "033cac9eefcc7827060783245df8f5258e255306da19b6d4e778af786f7aebdb",
+      "hidden_sha256": "92a0b6a61dbb5b2cd2897d3b648298c6bae6a72f79c1e00955169c227a41bf74"
+    },
+    {
+      "task_id": "tenacity-741",
+      "repository": "https://github.com/jd/tenacity",
+      "pull_request": "https://github.com/jd/tenacity/pull/741",
+      "license": "Apache-2.0",
+      "base_commit": "4a74682e0186b5f2d25906aa190cd639c705a958",
+      "fix_commit": "b6201eceedfc719e996dcbc3f6c17f21011fb236",
+      "manifest_sha256": "2d29134330dd61bdc6567be63a0f34af29c14500fe563fa75324d07c35c7f7e3",
+      "snapshot_sha256": "5426718a7b6f9286af045ca75300c0afd5c5c2e0e72e26c63c1f70c249e63c0c",
+      "hidden_sha256": "3abd15114fe691c351f863f9a1a920b852d6e3b14b9c792d340cc79da84e97da"
+    }
+  ],
+  "ground_truth_sha256": "7316464cac25690e9078732f2d008d066c018ad726d9549b85739030b85929f2",
+  "providers": {
+    "deepseek-v4.1-flash-1214": {
+      "api_mode": "auto",
+      "endpoint_digest": "3f95e6e7327484af569c2ce11f8146c2beb6d8383a3c2f3e05d2f1cc932e6fe2"
+    },
+    "gpt-6.3-astra": {
+      "api_mode": "auto",
+      "endpoint_digest": "68a56a0457ffdc524917fac609f465b450ff674be572fa106474bed96fe25af4"
+    }
+  },
+  "models": [
+    "deepseek-v4.1-flash-1214",
+    "gpt-6.3-astra"
+  ],
+  "modes": [
+    "dynamic"
+  ],
+  "max_steps": 16,
+  "max_tokens": 96000,
+  "context_char_budget": 32000,
+  "cmd_timeout_sec": 35,
+  "usd_to_cny": 7.2,
+  "pricing_basis": "common_reference_not_billed",
+  "pricing_usd_per_1m": {
+    "deepseek-v4.1-flash-1214": {
+      "input": 2.0,
+      "output": 8.0
+    },
+    "gpt-6.3-astra": {
+      "input": 2.0,
+      "output": 8.0
+    }
+  },
+  "pricing_cny_per_1m": {
+    "deepseek-v4.1-flash-1214": {
+      "input": 14.4,
+      "output": 57.6
+    },
+    "gpt-6.3-astra": {
+      "input": 14.4,
+      "output": 57.6
+    }
+  },
+  "order": "task-sorted, alternating model and mode order"
+}

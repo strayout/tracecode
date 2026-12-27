@@ -1,0 +1,386 @@
+{
+  "status": "pass",
+  "protocol_sha256": "4f9f4c8dc8797ebe57a134d4cfabeb55e9505c7483c86152787abfb71891ca34",
+  "tasks": 15,
+  "repositories": 15,
+  "total_runs": 90,
+  "total_replay_matched": 90,
+  "by_cell": {
+    "deepseek-v4.1-flash-1214::miniswe": {
+      "model": "deepseek-v4.1-flash-1214",
+      "mode": "miniswe",
+      "attempts": 15,
+      "replay_matched": 15,
+      "patch_pass": 7,
+      "end_to_end": 5,
+      "patch_pass_rate": 0.4667,
+      "end_to_end_rate": 0.3333,
+      "total_tokens": 1112060,
+      "avg_tokens": 74137.3,
+      "total_cost_cny": 21.1676,
+      "cost_per_attempt_cny": 1.4112,
+      "cost_per_patch_pass_cny": 3.0239,
+      "cost_per_end_to_end_cny": 4.2335,
+      "iso_rate_total_cost_cny": 21.1676,
+      "escalation_runs": 0,
+      "zero_escalation_runs": 15,
+      "cached_prompt_tokens": 799232,
+      "total_escalations": 0
+    },
+    "deepseek-v4.1-flash-1214::static": {
+      "model": "deepseek-v4.1-flash-1214",
+      "mode": "static",
+      "attempts": 15,
+      "replay_matched": 15,
+      "patch_pass": 7,
+      "end_to_end": 4,
+      "patch_pass_rate": 0.4667,
+      "end_to_end_rate": 0.2667,
+      "total_tokens": 1398070,
+      "avg_tokens": 93204.7,
+      "total_cost_cny": 25.4258,
+      "cost_per_attempt_cny": 1.6951,
+      "cost_per_patch_pass_cny": 3.6323,
+      "cost_per_end_to_end_cny": 6.3564,
+      "iso_rate_total_cost_cny": 25.4258,
+      "escalation_runs": 0,
+      "zero_escalation_runs": 15,
+      "cached_prompt_tokens": 784768,
+      "total_escalations": 0
+    },
+    "deepseek-v4.1-flash-1214::dynamic": {
+      "model": "deepseek-v4.1-flash-1214",
+      "mode": "dynamic",
+      "attempts": 15,
+      "replay_matched": 15,
+      "patch_pass": 4,
+      "end_to_end": 2,
+      "patch_pass_rate": 0.2667,
+      "end_to_end_rate": 0.1333,
+      "total_tokens": 1464090,
+      "avg_tokens": 97606.0,
+      "total_cost_cny": 27.9133,
+      "cost_per_attempt_cny": 1.8609,
+      "cost_per_patch_pass_cny": 6.9783,
+      "cost_per_end_to_end_cny": 13.9566,
+      "iso_rate_total_cost_cny": 27.9133,
+      "escalation_runs": 1,
+      "zero_escalation_runs": 14,
+      "cached_prompt_tokens": 861696,
+      "total_escalations": 1
+    },
+    "gpt-6.3-astra::miniswe": {
+      "model": "gpt-6.3-astra",
+      "mode": "miniswe",
+      "attempts": 15,
+      "replay_matched": 15,
+      "patch_pass": 10,
+      "end_to_end": 10,
+      "patch_pass_rate": 0.6667,
+      "end_to_end_rate": 0.6667,
+      "total_tokens": 405917,
+      "avg_tokens": 27061.1,
+      "total_cost_cny": 6.6794,
+      "cost_per_attempt_cny": 0.4453,
+      "cost_per_patch_pass_cny": 0.6679,
+      "cost_per_end_to_end_cny": 0.6679,
+      "iso_rate_total_cost_cny": 6.6794,
+      "escalation_runs": 0,
+      "zero_escalation_runs": 15,
+      "cached_prompt_tokens": 247040,
+      "total_escalations": 0
+    },
+    "gpt-6.3-astra::static": {
+      "model": "gpt-6.3-astra",
+      "mode": "static",
+      "attempts": 15,
+      "replay_matched": 15,
+      "patch_pass": 12,
+      "end_to_end": 12,
+      "patch_pass_rate": 0.8,
+      "end_to_end_rate": 0.8,
+      "total_tokens": 737135,
+      "avg_tokens": 49142.3,
+      "total_cost_cny": 11.5589,
+      "cost_per_attempt_cny": 0.7706,
+      "cost_per_patch_pass_cny": 0.9632,
+      "cost_per_end_to_end_cny": 0.9632,
+      "iso_rate_total_cost_cny": 11.5589,
+      "escalation_runs": 0,
+      "zero_escalation_runs": 15,
+      "cached_prompt_tokens": 432000,
+      "total_escalations": 0
+    },
+    "gpt-6.3-astra::dynamic": {
+      "model": "gpt-6.3-astra",
+      "mode": "dynamic",
+      "attempts": 15,
+      "replay_matched": 15,
+      "patch_pass": 12,
+      "end_to_end": 12,
+      "patch_pass_rate": 0.8,
+      "end_to_end_rate": 0.8,
+      "total_tokens": 642321,
+      "avg_tokens": 42821.4,
+      "total_cost_cny": 9.9747,
+      "cost_per_attempt_cny": 0.665,
+      "cost_per_patch_pass_cny": 0.8312,
+      "cost_per_end_to_end_cny": 0.8312,
+      "iso_rate_total_cost_cny": 9.9747,
+      "escalation_runs": 1,
+      "zero_escalation_runs": 14,
+      "cached_prompt_tokens": 410112,
+      "total_escalations": 1
+    }
+  },
+  "comparisons": {
+    "miniswe_vs_static__deepseek-v4.1-flash-1214": {
+      "baseline": "deepseek-v4.1-flash-1214::miniswe",
+      "candidate": "deepseek-v4.1-flash-1214::static",
+      "patch_pass": {
+        "wins": 1,
+        "losses": 1,
+        "ties": 13,
+        "two_sided_p": 1.0
+      },
+      "end_to_end": {
+        "wins": 1,
+        "losses": 2,
+        "ties": 12,
+        "two_sided_p": 1.0
+      },
+      "lower_cost_cny": {
+        "wins": 4,
+        "losses": 11,
+        "ties": 0,
+        "two_sided_p": 0.11846923828125
+      },
+      "lower_tokens": {
+        "wins": 1,
+        "losses": 14,
+        "ties": 0,
+        "two_sided_p": 0.0009765625
+      },
+      "gains_end_to_end": [
+        "marshmallow_3016"
+      ],
+      "losses_end_to_end": [
+        "pyflakes_907",
+        "validators_464"
+      ]
+    },
+    "static_vs_dynamic__deepseek-v4.1-flash-1214": {
+      "baseline": "deepseek-v4.1-flash-1214::static",
+      "candidate": "deepseek-v4.1-flash-1214::dynamic",
+      "patch_pass": {
+        "wins": 0,
+        "losses": 3,
+        "ties": 12,
+        "two_sided_p": 0.25
+      },
+      "end_to_end": {
+        "wins": 0,
+        "losses": 2,
+        "ties": 13,
+        "two_sided_p": 0.5
+      },
+      "lower_cost_cny": {
+        "wins": 5,
+        "losses": 10,
+        "ties": 0,
+        "two_sided_p": 0.3017578125
+      },
+      "lower_tokens": {
+        "wins": 7,
+        "losses": 8,
+        "ties": 0,
+        "two_sided_p": 1.0
+      },
+      "gains_end_to_end": [],
+      "losses_end_to_end": [
+        "distro_319",
+        "marshmallow_3016"
+      ]
+    },
+    "miniswe_vs_static__gpt-6.3-astra": {
+      "baseline": "gpt-6.3-astra::miniswe",
+      "candidate": "gpt-6.3-astra::static",
+      "patch_pass": {
+        "wins": 3,
+        "losses": 1,
+        "ties": 11,
+        "two_sided_p": 0.625
+      },
+      "end_to_end": {
+        "wins": 3,
+        "losses": 1,
+        "ties": 11,
+        "two_sided_p": 0.625
+      },
+      "lower_cost_cny": {
+        "wins": 1,
+        "losses": 14,
+        "ties": 0,
+        "two_sided_p": 0.0009765625
+      },
+      "lower_tokens": {
+        "wins": 1,
+        "losses": 14,
+        "ties": 0,
+        "two_sided_p": 0.0009765625
+      },
+      "gains_end_to_end": [
+        "bidict-411",
+        "click_3434",
+        "marshmallow_3016"
+      ],
+      "losses_end_to_end": [
+        "python_dotenv_680"
+      ]
+    },
+    "static_vs_dynamic__gpt-6.3-astra": {
+      "baseline": "gpt-6.3-astra::static",
+      "candidate": "gpt-6.3-astra::dynamic",
+      "patch_pass": {
+        "wins": 1,
+        "losses": 1,
+        "ties": 13,
+        "two_sided_p": 1.0
+      },
+      "end_to_end": {
+        "wins": 1,
+        "losses": 1,
+        "ties": 13,
+        "two_sided_p": 1.0
+      },
+      "lower_cost_cny": {
+        "wins": 9,
+        "losses": 6,
+        "ties": 0,
+        "two_sided_p": 0.60723876953125
+      },
+      "lower_tokens": {
+        "wins": 10,
+        "losses": 5,
+        "ties": 0,
+        "two_sided_p": 0.3017578125
+      },
+      "gains_end_to_end": [
+        "python_dotenv_680"
+      ],
+      "losses_end_to_end": [
+        "validators_464"
+      ]
+    },
+    "same_model_harness__deepseek-v4.1-flash-1214": {
+      "baseline": "deepseek-v4.1-flash-1214::miniswe",
+      "candidate": "deepseek-v4.1-flash-1214::dynamic",
+      "patch_pass": {
+        "wins": 0,
+        "losses": 3,
+        "ties": 12,
+        "two_sided_p": 0.25
+      },
+      "end_to_end": {
+        "wins": 0,
+        "losses": 3,
+        "ties": 12,
+        "two_sided_p": 0.25
+      },
+      "lower_cost_cny": {
+        "wins": 3,
+        "losses": 12,
+        "ties": 0,
+        "two_sided_p": 0.03515625
+      },
+      "lower_tokens": {
+        "wins": 1,
+        "losses": 14,
+        "ties": 0,
+        "two_sided_p": 0.0009765625
+      },
+      "gains_end_to_end": [],
+      "losses_end_to_end": [
+        "distro_319",
+        "pyflakes_907",
+        "validators_464"
+      ]
+    },
+    "same_model_harness__gpt-6.3-astra": {
+      "baseline": "gpt-6.3-astra::miniswe",
+      "candidate": "gpt-6.3-astra::dynamic",
+      "patch_pass": {
+        "wins": 3,
+        "losses": 1,
+        "ties": 11,
+        "two_sided_p": 0.625
+      },
+      "end_to_end": {
+        "wins": 3,
+        "losses": 1,
+        "ties": 11,
+        "two_sided_p": 0.625
+      },
+      "lower_cost_cny": {
+        "wins": 3,
+        "losses": 12,
+        "ties": 0,
+        "two_sided_p": 0.03515625
+      },
+      "lower_tokens": {
+        "wins": 3,
+        "losses": 12,
+        "ties": 0,
+        "two_sided_p": 0.03515625
+      },
+      "gains_end_to_end": [
+        "bidict-411",
+        "click_3434",
+        "marshmallow_3016"
+      ],
+      "losses_end_to_end": [
+        "validators_464"
+      ]
+    },
+    "cross_model__deepseek-v4.1-flash-1214_dynamic_vs_gpt-6.3-astra_miniswe": {
+      "baseline": "gpt-6.3-astra::miniswe",
+      "candidate": "deepseek-v4.1-flash-1214::dynamic",
+      "patch_pass": {
+        "wins": 1,
+        "losses": 7,
+        "ties": 7,
+        "two_sided_p": 0.0703125
+      },
+      "end_to_end": {
+        "wins": 0,
+        "losses": 8,
+        "ties": 7,
+        "two_sided_p": 0.0078125
+      },
+      "lower_cost_cny": {
+        "wins": 0,
+        "losses": 15,
+        "ties": 0,
+        "two_sided_p": 6.103515625e-05
+      },
+      "lower_tokens": {
+        "wins": 0,
+        "losses": 15,
+        "ties": 0,
+        "two_sided_p": 6.103515625e-05
+      },
+      "gains_end_to_end": [],
+      "losses_end_to_end": [
+        "distro_319",
+        "pathspec-197",
+        "pyflakes_907",
+        "python_dotenv_680",
+        "sqlparse-867",
+        "tabulate-337",
+        "tenacity-741",
+        "validators_464"
+      ],
+      "break_even_rate_ratio": 0.04786
+    }
+  }
+}

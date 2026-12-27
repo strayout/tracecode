@@ -1,0 +1,69 @@
+{
+  "budget": {
+    "v34-bidict-411__deepseek-v4.1-flash-1214__dynamic": [],
+    "v34-bidict-411__gpt-6.3-astra__dynamic": [
+      {
+        "step": 1,
+        "name": "repo_map",
+        "ok": true
+      }
+    ],
+    "v34-pathspec-197__deepseek-v4.1-flash-1214__dynamic": [],
+    "v34-pathspec-197__gpt-6.3-astra__dynamic": [],
+    "v34-tenacity-741__deepseek-v4.1-flash-1214__dynamic": [],
+    "v34-tenacity-741__gpt-6.3-astra__dynamic": []
+  },
+  "prompt": {
+    "v34-bidict-411__deepseek-v4.1-flash-1214__dynamic": [],
+    "v34-bidict-411__gpt-6.3-astra__dynamic": [
+      {
+        "step": 1,
+        "name": "repo_map",
+        "ok": true
+      },
+      {
+        "step": 2,
+        "name": "find_references",
+        "ok": true,
+        "symbol": "_set_reversed",
+        "visible_hits": 1
+      }
+    ],
+    "v34-pathspec-197__deepseek-v4.1-flash-1214__dynamic": [
+      {
+        "step": 1,
+        "name": "repo_map",
+        "ok": true
+      }
+    ],
+    "v34-pathspec-197__gpt-6.3-astra__dynamic": [
+      {
+        "step": 1,
+        "name": "repo_map",
+        "ok": true
+      },
+      {
+        "step": 2,
+        "name": "find_references",
+        "ok": true,
+        "symbol": "match_file",
+        "visible_hits": 26
+      }
+    ],
+    "v34-tenacity-741__deepseek-v4.1-flash-1214__dynamic": [],
+    "v34-tenacity-741__gpt-6.3-astra__dynamic": [
+      {
+        "step": 1,
+        "name": "repo_map",
+        "ok": true
+      },
+      {
+        "step": 2,
+        "name": "find_references",
+        "ok": true,
+        "symbol": "BaseRetrying._run_wait",
+        "visible_hits": 1
+      }
+    ]
+  }
+}

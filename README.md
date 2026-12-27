@@ -4,6 +4,8 @@
 
 **V3.4 留出实验**覆盖 15 个独立 Python 仓库的 15 个历史修复 PR。每个模型分别运行极简循环、静态路由和动态路由，共 90 次尝试。每题独立检查基础版本能否复现缺陷，以及上游修复能否消除缺陷。
 
+**V3.4.1** 将生产默认值调整为 14 步、96,000 Token，新增调用前预测、测试基线比较和受限收尾。[预算与提示词对照](benchmarks/holdout_v341/README.md) 单独保留 16 步实验，使用 `v3.4-eval` 和 `v3.4.1-prompt` 两个冻结版本重放。新运行时机制未纳入这两组对照。
+
 [逐题结果](benchmarks/holdout_v34/report.md) · [冻结协议与复现](benchmarks/holdout_v34/README.md) · [运行时架构](docs/ARCHITECTURE.md) · [失败复盘](docs/postmortems/packaging_1504.md)
 
 ## 从一次运行读懂系统

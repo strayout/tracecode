@@ -1,0 +1,93 @@
+[
+  {
+    "run_id": "v34-bidict-411__deepseek-v4.1-flash-1214__dynamic",
+    "reason": "provider_rate_limit",
+    "steps": 9,
+    "usage": {
+      "prompt_tokens": 63652,
+      "completion_tokens": 4441,
+      "total_tokens": 68093,
+      "cached_prompt_tokens": 34304,
+      "cache_creation_tokens": 0
+    },
+    "first_patch_pass": false
+  },
+  {
+    "run_id": "v34-bidict-411__gpt-6.3-astra__dynamic",
+    "reason": "provider_rate_limit",
+    "steps": 5,
+    "usage": {
+      "prompt_tokens": 23897,
+      "completion_tokens": 468,
+      "total_tokens": 24365,
+      "cached_prompt_tokens": 15360,
+      "cache_creation_tokens": 0
+    },
+    "first_patch_pass": true
+  },
+  {
+    "run_id": "v34-bidict-411__gpt-6.3-astra__static",
+    "reason": "provider_rate_limit",
+    "steps": 8,
+    "usage": {
+      "prompt_tokens": 37217,
+      "completion_tokens": 724,
+      "total_tokens": 37941,
+      "cached_prompt_tokens": 27904,
+      "cache_creation_tokens": 0
+    },
+    "first_patch_pass": true
+  },
+  {
+    "run_id": "v34-click_3434__deepseek-v4.1-flash-1214__dynamic",
+    "reason": "provider_rate_limit",
+    "steps": 3,
+    "usage": {
+      "prompt_tokens": 10129,
+      "completion_tokens": 1017,
+      "total_tokens": 11146,
+      "cached_prompt_tokens": 6016,
+      "cache_creation_tokens": 0
+    },
+    "first_patch_pass": false
+  },
+  {
+    "run_id": "v34-click_3434__deepseek-v4.1-flash-1214__miniswe",
+    "reason": "provider_rate_limit",
+    "steps": 2,
+    "usage": {
+      "prompt_tokens": 1146,
+      "completion_tokens": 195,
+      "total_tokens": 1341,
+      "cached_prompt_tokens": 768,
+      "cache_creation_tokens": 0
+    },
+    "first_patch_pass": false
+  },
+  {
+    "run_id": "v34-click_3434__deepseek-v4.1-flash-1214__static",
+    "reason": "provider_rate_limit",
+    "steps": 4,
+    "usage": {
+      "prompt_tokens": 16058,
+      "completion_tokens": 1610,
+      "total_tokens": 17668,
+      "cached_prompt_tokens": 8448,
+      "cache_creation_tokens": 0
+    },
+    "first_patch_pass": false
+  },
+  {
+    "run_id": "v34-click_3434__gpt-6.3-astra__static",
+    "reason": "provider_rate_limit",
+    "steps": 0,
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "cached_prompt_tokens": 0,
+      "cache_creation_tokens": 0
+    },
+    "first_patch_pass": null
+  }
+]

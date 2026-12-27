@@ -28,6 +28,7 @@ jobs:
           python scripts/check_claims.py
           python scripts/score_holdout.py benchmarks/holdout/evidence.json --format markdown --gate
           python scripts/audit_v34.py
+          python scripts/audit_v341.py
       # Exclude before collection. MySQL imports optional drivers and Docker needs WSL2.
       # The portable anti-cheat tests fall back to LocalTempSandbox on Linux.
       - name: Run portable tests with mock models

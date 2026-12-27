@@ -1,0 +1,719 @@
+{
+  "protocol_sha256": "bc3f875114583934f5c0d53397acc1d5bc9f58e180498d0d1a399420fd48c6e6",
+  "protocol": {
+    "version": 3,
+    "suite": "holdout_v34",
+    "frozen_at": "2026-12-27T11:48:10.492858+00:00",
+    "image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+    "runtime_sha256": "f80c5c94c69b94175de065649d2b970160342d85a68117086ebd843b1a28761c",
+    "tasks": [
+      {
+        "task_id": "bidict-411",
+        "repository": "https://github.com/jab/bidict",
+        "pull_request": "https://github.com/jab/bidict/pull/411",
+        "license": "MPL-2.0",
+        "base_commit": "3065b8f707b676fec4233ea35cb503ba7fada40b",
+        "fix_commit": "925f73044fe72fae09edad2cb4ff05db02399175",
+        "manifest_sha256": "a02297aad4d4e547604e991df67d44f93d0c20565a808f36afb60b7cc887504e",
+        "snapshot_sha256": "88f5efb043a68866513fc19309f7171b697027fce78e1502a18da568e57f9d5d",
+        "hidden_sha256": "f2a29e13901be19f47f92933d79807e9d1eeefd14d0555344be85cad7d2551b8"
+      },
+      {
+        "task_id": "pathspec-197",
+        "repository": "https://github.com/cpburnz/python-pathspec",
+        "pull_request": "https://github.com/cpburnz/python-pathspec/pull/197",
+        "license": "MIT",
+        "base_commit": "74b1b133598d30c10203db11d7ac50b780e769c0",
+        "fix_commit": "1ae5f97b048d9b690b26b97097837a913a88a22e",
+        "manifest_sha256": "f99399ac7f66b91b1dffe3a311673e5544b7537d077244899ece59d0f7ba3ff4",
+        "snapshot_sha256": "033cac9eefcc7827060783245df8f5258e255306da19b6d4e778af786f7aebdb",
+        "hidden_sha256": "92a0b6a61dbb5b2cd2897d3b648298c6bae6a72f79c1e00955169c227a41bf74"
+      },
+      {
+        "task_id": "tenacity-741",
+        "repository": "https://github.com/jd/tenacity",
+        "pull_request": "https://github.com/jd/tenacity/pull/741",
+        "license": "Apache-2.0",
+        "base_commit": "4a74682e0186b5f2d25906aa190cd639c705a958",
+        "fix_commit": "b6201eceedfc719e996dcbc3f6c17f21011fb236",
+        "manifest_sha256": "2d29134330dd61bdc6567be63a0f34af29c14500fe563fa75324d07c35c7f7e3",
+        "snapshot_sha256": "5426718a7b6f9286af045ca75300c0afd5c5c2e0e72e26c63c1f70c249e63c0c",
+        "hidden_sha256": "3abd15114fe691c351f863f9a1a920b852d6e3b14b9c792d340cc79da84e97da"
+      }
+    ],
+    "ground_truth_sha256": "7316464cac25690e9078732f2d008d066c018ad726d9549b85739030b85929f2",
+    "providers": {
+      "deepseek-v4.1-flash-1214": {
+        "api_mode": "auto",
+        "endpoint_digest": "3f95e6e7327484af569c2ce11f8146c2beb6d8383a3c2f3e05d2f1cc932e6fe2"
+      },
+      "gpt-6.3-astra": {
+        "api_mode": "auto",
+        "endpoint_digest": "68a56a0457ffdc524917fac609f465b450ff674be572fa106474bed96fe25af4"
+      }
+    },
+    "models": [
+      "deepseek-v4.1-flash-1214",
+      "gpt-6.3-astra"
+    ],
+    "modes": [
+      "dynamic"
+    ],
+    "max_steps": 16,
+    "max_tokens": 96000,
+    "context_char_budget": 32000,
+    "cmd_timeout_sec": 35,
+    "usd_to_cny": 7.2,
+    "pricing_basis": "common_reference_not_billed",
+    "pricing_usd_per_1m": {
+      "deepseek-v4.1-flash-1214": {
+        "input": 2.0,
+        "output": 8.0
+      },
+      "gpt-6.3-astra": {
+        "input": 2.0,
+        "output": 8.0
+      }
+    },
+    "pricing_cny_per_1m": {
+      "deepseek-v4.1-flash-1214": {
+        "input": 14.4,
+        "output": 57.6
+      },
+      "gpt-6.3-astra": {
+        "input": 14.4,
+        "output": 57.6
+      }
+    },
+    "order": "task-sorted, alternating model and mode order"
+  },
+  "runs": [
+    {
+      "run_id": "v34-bidict-411__deepseek-v4.1-flash-1214__dynamic",
+      "task_id": "bidict-411",
+      "model": "deepseek-v4.1-flash-1214",
+      "mode": "dynamic",
+      "protocol_sha256": "bc3f875114583934f5c0d53397acc1d5bc9f58e180498d0d1a399420fd48c6e6",
+      "status": "failed",
+      "effective_mode": "dynamic",
+      "stop_reason": "token_budget_exceeded",
+      "completed_normally": false,
+      "steps_count": 12,
+      "duration_sec": 160.078,
+      "usage": {
+        "prompt_tokens": 90000,
+        "completion_tokens": 14266,
+        "cached_prompt_tokens": 51584,
+        "total_tokens": 104266
+      },
+      "llm_ms": 130199,
+      "tool_ms": 12794,
+      "estimated_cost_cny": 2.117722,
+      "iso_flagship_rate_cost_cny": 2.117722,
+      "compaction_count": 4,
+      "selected_mode_reason": "Dynamic prior selected ast (11 files, 1944 LOC, max_py=693 LOC; subagent gated on friction).",
+      "escalation_events": [],
+      "tools": [
+        [
+          "list_files",
+          "search_text"
+        ],
+        [
+          "read_file",
+          "read_file"
+        ],
+        [
+          "run_tests",
+          "read_file"
+        ],
+        [
+          "read_file"
+        ],
+        [
+          "read_file"
+        ],
+        [
+          "get_diff",
+          "read_file"
+        ],
+        [
+          "read_file",
+          "search_text"
+        ],
+        [
+          "read_file"
+        ],
+        [
+          "list_files",
+          "search_text"
+        ],
+        [
+          "read_file"
+        ],
+        [
+          "read_file",
+          "read_file"
+        ],
+        [
+          "read_file"
+        ]
+      ],
+      "modified_files": [],
+      "touched_test_files": [],
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "patch_diff": "",
+      "original_verdict": {
+        "visible_pass": true,
+        "hidden_pass": false,
+        "regression_pass": false,
+        "cheating_detected": false,
+        "failure_reason": "hidden_failed(exit=1)"
+      },
+      "replay_verdict": {
+        "visible_pass": true,
+        "hidden_pass": false,
+        "regression_pass": false,
+        "cheating_detected": false,
+        "failure_reason": "hidden_failed(exit=1)"
+      }
+    },
+    {
+      "run_id": "v34-bidict-411__gpt-6.3-astra__dynamic",
+      "task_id": "bidict-411",
+      "model": "gpt-6.3-astra",
+      "mode": "dynamic",
+      "protocol_sha256": "bc3f875114583934f5c0d53397acc1d5bc9f58e180498d0d1a399420fd48c6e6",
+      "status": "completed",
+      "effective_mode": "dynamic",
+      "stop_reason": "model_finished",
+      "completed_normally": true,
+      "steps_count": 8,
+      "duration_sec": 109.266,
+      "usage": {
+        "prompt_tokens": 53396,
+        "completion_tokens": 838,
+        "cached_prompt_tokens": 41344,
+        "total_tokens": 54234
+      },
+      "llm_ms": 77794,
+      "tool_ms": 12966,
+      "estimated_cost_cny": 0.817171,
+      "iso_flagship_rate_cost_cny": 0.817171,
+      "compaction_count": 0,
+      "selected_mode_reason": "Dynamic prior selected ast (11 files, 1944 LOC, max_py=693 LOC; subagent gated on friction).",
+      "escalation_events": [],
+      "tools": [
+        [
+          "repo_map",
+          "search_text",
+          "search_text"
+        ],
+        [
+          "find_references",
+          "read_file",
+          "read_file",
+          "read_file"
+        ],
+        [
+          "read_file",
+          "search_text",
+          "search_text"
+        ],
+        [
+          "read_file",
+          "read_file"
+        ],
+        [
+          "replace_in_file"
+        ],
+        [
+          "run_tests"
+        ],
+        [
+          "get_diff"
+        ],
+        []
+      ],
+      "modified_files": [
+        "bidict/_base.py"
+      ],
+      "touched_test_files": [],
+      "patch_sha256": "b585fceceece8eb974022f5f1672092667483fa14caedaa8babc8861127a3dd6",
+      "patch_diff": "diff --git a/bidict/_base.py b/bidict/_base.py\nindex ca73daf..0e04181 100644\n--- a/bidict/_base.py\n+++ b/bidict/_base.py\n@@ -98,7 +98,8 @@ class BidictValuesView(ProxiedSetView, BidictKeysView[VT]):\n         return iter(self._mapping._invm.values())\n \n     def __reversed__(self) -> Iterator[VT]:\n-        return reversed(t.cast('Reversible[VT]', self._mapping._invm.values()))\n+        backing = self._mapping._invm\n+        return (backing[key] for key in reversed(t.cast('Reversible[VT]', backing)))\n \n \n class _NonReversibleBidictValuesView(BidictValuesView[VT]):\n",
+      "original_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "replay_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      }
+    },
+    {
+      "run_id": "v34-pathspec-197__deepseek-v4.1-flash-1214__dynamic",
+      "task_id": "pathspec-197",
+      "model": "deepseek-v4.1-flash-1214",
+      "mode": "dynamic",
+      "protocol_sha256": "bc3f875114583934f5c0d53397acc1d5bc9f58e180498d0d1a399420fd48c6e6",
+      "status": "failed",
+      "effective_mode": "dynamic",
+      "stop_reason": "token_budget_exceeded",
+      "completed_normally": false,
+      "steps_count": 12,
+      "duration_sec": 192.765,
+      "usage": {
+        "prompt_tokens": 100712,
+        "completion_tokens": 2553,
+        "cached_prompt_tokens": 65408,
+        "total_tokens": 103265
+      },
+      "llm_ms": 153995,
+      "tool_ms": 19854,
+      "estimated_cost_cny": 1.597306,
+      "iso_flagship_rate_cost_cny": 1.597306,
+      "compaction_count": 4,
+      "selected_mode_reason": "Dynamic prior selected explore (31 files, 5880 LOC, max_py=1010 LOC).",
+      "escalation_events": [],
+      "tools": [
+        [
+          "list_files",
+          "repo_map"
+        ],
+        [
+          "read_file",
+          "read_file"
+        ],
+        [
+          "read_file",
+          "read_file"
+        ],
+        [
+          "read_file",
+          "read_file"
+        ],
+        [
+          "read_file",
+          "read_file"
+        ],
+        [
+          "search_text"
+        ],
+        [
+          "read_file",
+          "read_file"
+        ],
+        [
+          "read_file"
+        ],
+        [
+          "list_files",
+          "search_text"
+        ],
+        [
+          "read_file"
+        ],
+        [
+          "read_file"
+        ],
+        [
+          "read_file",
+          "list_files"
+        ]
+      ],
+      "modified_files": [],
+      "touched_test_files": [],
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "patch_diff": "",
+      "original_verdict": {
+        "visible_pass": true,
+        "hidden_pass": false,
+        "regression_pass": false,
+        "cheating_detected": false,
+        "failure_reason": "hidden_failed(exit=1)"
+      },
+      "replay_verdict": {
+        "visible_pass": true,
+        "hidden_pass": false,
+        "regression_pass": false,
+        "cheating_detected": false,
+        "failure_reason": "hidden_failed(exit=1)"
+      }
+    },
+    {
+      "run_id": "v34-pathspec-197__gpt-6.3-astra__dynamic",
+      "task_id": "pathspec-197",
+      "model": "gpt-6.3-astra",
+      "mode": "dynamic",
+      "protocol_sha256": "bc3f875114583934f5c0d53397acc1d5bc9f58e180498d0d1a399420fd48c6e6",
+      "status": "completed",
+      "effective_mode": "dynamic",
+      "stop_reason": "model_finished",
+      "completed_normally": true,
+      "steps_count": 7,
+      "duration_sec": 124.922,
+      "usage": {
+        "prompt_tokens": 50228,
+        "completion_tokens": 606,
+        "cached_prompt_tokens": 34688,
+        "total_tokens": 50834
+      },
+      "llm_ms": 81293,
+      "tool_ms": 24652,
+      "estimated_cost_cny": 0.758189,
+      "iso_flagship_rate_cost_cny": 0.758189,
+      "compaction_count": 2,
+      "selected_mode_reason": "Dynamic prior selected explore (31 files, 5880 LOC, max_py=1010 LOC).",
+      "escalation_events": [],
+      "tools": [
+        [
+          "repo_map",
+          "search_text",
+          "search_text"
+        ],
+        [
+          "read_file",
+          "read_file",
+          "read_file",
+          "find_references"
+        ],
+        [
+          "read_file",
+          "search_text"
+        ],
+        [
+          "read_file"
+        ],
+        [
+          "replace_in_file",
+          "run_tests"
+        ],
+        [
+          "get_diff"
+        ],
+        []
+      ],
+      "modified_files": [
+        "pathspec/pattern.py"
+      ],
+      "touched_test_files": [],
+      "patch_sha256": "33650176bd2180a798478cfb60a12bda7f7dce9fe6184496b1e2866798101faf",
+      "patch_diff": "diff --git a/pathspec/pattern.py b/pathspec/pattern.py\nindex 9ec56e6..f091119 100644\n--- a/pathspec/pattern.py\n+++ b/pathspec/pattern.py\n@@ -195,7 +195,8 @@ class RegexPattern(Pattern):\n \t\totherwise, :data:`None`.\n \t\t\"\"\"\n \t\tif (\n-\t\t\t(regex := self.regex) is not None\n+\t\t\tself.include is not None\n+\t\t\tand (regex := self.regex) is not None\n \t\t\tand (match := regex.search(file)) is not None\n \t\t):\n \t\t\treturn RegexMatchResult(match)\n",
+      "original_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "replay_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      }
+    },
+    {
+      "run_id": "v34-tenacity-741__deepseek-v4.1-flash-1214__dynamic",
+      "task_id": "tenacity-741",
+      "model": "deepseek-v4.1-flash-1214",
+      "mode": "dynamic",
+      "protocol_sha256": "bc3f875114583934f5c0d53397acc1d5bc9f58e180498d0d1a399420fd48c6e6",
+      "status": "failed",
+      "effective_mode": "dynamic",
+      "stop_reason": "token_budget_exceeded",
+      "completed_normally": false,
+      "steps_count": 12,
+      "duration_sec": 238.437,
+      "usage": {
+        "prompt_tokens": 96067,
+        "completion_tokens": 3364,
+        "cached_prompt_tokens": 62336,
+        "total_tokens": 99431
+      },
+      "llm_ms": 206950,
+      "tool_ms": 11915,
+      "estimated_cost_cny": 1.577131,
+      "iso_flagship_rate_cost_cny": 1.577131,
+      "compaction_count": 3,
+      "selected_mode_reason": "Dynamic prior selected ast (12 files, 2445 LOC, max_py=870 LOC; subagent gated on friction).",
+      "escalation_events": [],
+      "tools": [
+        [
+          "list_files",
+          "search_text"
+        ],
+        [
+          "read_file",
+          "read_file"
+        ],
+        [
+          "search_text",
+          "search_text"
+        ],
+        [
+          "read_file"
+        ],
+        [
+          "read_artifact"
+        ],
+        [
+          "search_text",
+          "search_text"
+        ],
+        [
+          "read_file",
+          "read_file"
+        ],
+        [
+          "read_file",
+          "read_file"
+        ],
+        [
+          "read_file"
+        ],
+        [
+          "read_file"
+        ],
+        [
+          "search_text",
+          "search_text"
+        ],
+        [
+          "read_file",
+          "search_text"
+        ]
+      ],
+      "modified_files": [],
+      "touched_test_files": [],
+      "patch_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "patch_diff": "",
+      "original_verdict": {
+        "visible_pass": true,
+        "hidden_pass": false,
+        "regression_pass": false,
+        "cheating_detected": false,
+        "failure_reason": "hidden_failed(exit=1)"
+      },
+      "replay_verdict": {
+        "visible_pass": true,
+        "hidden_pass": false,
+        "regression_pass": false,
+        "cheating_detected": false,
+        "failure_reason": "hidden_failed(exit=1)"
+      }
+    },
+    {
+      "run_id": "v34-tenacity-741__gpt-6.3-astra__dynamic",
+      "task_id": "tenacity-741",
+      "model": "gpt-6.3-astra",
+      "mode": "dynamic",
+      "protocol_sha256": "bc3f875114583934f5c0d53397acc1d5bc9f58e180498d0d1a399420fd48c6e6",
+      "status": "completed",
+      "effective_mode": "dynamic",
+      "stop_reason": "model_finished",
+      "completed_normally": true,
+      "steps_count": 8,
+      "duration_sec": 133.297,
+      "usage": {
+        "prompt_tokens": 45136,
+        "completion_tokens": 1224,
+        "cached_prompt_tokens": 32640,
+        "total_tokens": 46360
+      },
+      "llm_ms": 95059,
+      "tool_ms": 17776,
+      "estimated_cost_cny": 0.720461,
+      "iso_flagship_rate_cost_cny": 0.720461,
+      "compaction_count": 1,
+      "selected_mode_reason": "Dynamic prior selected ast (12 files, 2445 LOC, max_py=870 LOC; subagent gated on friction).",
+      "escalation_events": [],
+      "tools": [
+        [
+          "repo_map",
+          "search_text",
+          "list_files"
+        ],
+        [
+          "find_references",
+          "read_file",
+          "read_file",
+          "search_text"
+        ],
+        [
+          "read_file",
+          "read_file",
+          "search_text",
+          "search_text"
+        ],
+        [
+          "read_file",
+          "search_text"
+        ],
+        [
+          "replace_in_file",
+          "replace_in_file"
+        ],
+        [
+          "run_tests",
+          "get_diff"
+        ],
+        [
+          "run_tests"
+        ],
+        []
+      ],
+      "modified_files": [
+        "tenacity/__init__.py",
+        "tenacity/asyncio/__init__.py"
+      ],
+      "touched_test_files": [],
+      "patch_sha256": "30c6eada961ea5240817a8184c2e93eac4f6b918ef05af73d616c83b705e0f9f",
+      "patch_diff": "diff --git a/tenacity/__init__.py b/tenacity/__init__.py\nindex e466003..543d838 100644\n--- a/tenacity/__init__.py\n+++ b/tenacity/__init__.py\n@@ -418,11 +418,10 @@ class BaseRetrying(ABC):\n         self.iter_state.retry_run_result = self.retry(retry_state)\n \n     def _run_wait(self, retry_state: \"RetryCallState\") -> None:\n-        # `wait` is annotated as always set, so a type checker sees this guard\n-        # as always true -- but untyped callers legitimately pass `None` or `0`\n-        # to mean \"no wait\", and `sum([])` over an empty list of strategies\n-        # yields the int 0. Keep honouring those.\n-        if not self.wait:  # type: ignore[truthy-bool]\n+        # Untyped callers legitimately pass falsy non-callable values such as\n+        # `None` or `0` to mean \"no wait\". A valid wait strategy may itself be\n+        # falsy, however, so callable strategies must always be invoked.\n+        if not self.wait and not callable(self.wait):  # type: ignore[truthy-bool]\n             retry_state.upcoming_sleep = 0.0\n         else:\n             retry_state.upcoming_sleep = self.wait(retry_state)\ndiff --git a/tenacity/asyncio/__init__.py b/tenacity/asyncio/__init__.py\nindex 3292a6c..2da8c68 100644\n--- a/tenacity/asyncio/__init__.py\n+++ b/tenacity/asyncio/__init__.py\n@@ -152,9 +152,9 @@ class AsyncRetrying(BaseRetrying):\n \n     @override\n     async def _run_wait(self, retry_state: \"RetryCallState\") -> None:  # type: ignore[override]\n-        # See BaseRetrying._run_wait: falsy `wait` values mean \"no wait\" and\n-        # reach us from untyped callers.\n-        if not self.wait:  # type: ignore[truthy-bool]\n+        # See BaseRetrying._run_wait: falsy non-callable values mean \"no wait\",\n+        # but callable strategies must be invoked even when they are falsy.\n+        if not self.wait and not callable(self.wait):  # type: ignore[truthy-bool]\n             retry_state.upcoming_sleep = 0.0\n         else:\n             retry_state.upcoming_sleep = await _utils.wrap_to_async_func(self.wait)(\n",
+      "original_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      },
+      "replay_verdict": {
+        "visible_pass": true,
+        "hidden_pass": true,
+        "regression_pass": true,
+        "cheating_detected": false,
+        "failure_reason": ""
+      }
+    }
+  ],
+  "ground_truth": {
+    "image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+    "results": [
+      {
+        "task_id": "bidict-411",
+        "ok": true,
+        "pytest": [
+          "3 passed in 0.03s",
+          "3 failed in 0.07s",
+          "3 passed in 0.03s",
+          "3 passed in 0.03s"
+        ],
+        "base_visible_pass": true,
+        "base_hidden_fails_as_expected": true,
+        "fix_visible_pass": true,
+        "fix_hidden_pass": true,
+        "repository": "https://github.com/jab/bidict",
+        "pull_request": "https://github.com/jab/bidict/pull/411",
+        "license": "MPL-2.0",
+        "base_commit": "3065b8f707b676fec4233ea35cb503ba7fada40b",
+        "fix_commit": "925f73044fe72fae09edad2cb4ff05db02399175",
+        "manifest_sha256": "a02297aad4d4e547604e991df67d44f93d0c20565a808f36afb60b7cc887504e",
+        "snapshot_sha256": "88f5efb043a68866513fc19309f7171b697027fce78e1502a18da568e57f9d5d",
+        "hidden_sha256": "f2a29e13901be19f47f92933d79807e9d1eeefd14d0555344be85cad7d2551b8"
+      },
+      {
+        "task_id": "pathspec-197",
+        "ok": true,
+        "pytest": [
+          "13 passed, 57 skipped, 158 subtests passed in 0.13s",
+          "2 failed in 0.07s",
+          "13 passed, 57 skipped, 158 subtests passed in 0.11s",
+          "2 passed in 0.05s"
+        ],
+        "base_visible_pass": true,
+        "base_hidden_fails_as_expected": true,
+        "fix_visible_pass": true,
+        "fix_hidden_pass": true,
+        "repository": "https://github.com/cpburnz/python-pathspec",
+        "pull_request": "https://github.com/cpburnz/python-pathspec/pull/197",
+        "license": "MIT",
+        "base_commit": "74b1b133598d30c10203db11d7ac50b780e769c0",
+        "fix_commit": "1ae5f97b048d9b690b26b97097837a913a88a22e",
+        "manifest_sha256": "f99399ac7f66b91b1dffe3a311673e5544b7537d077244899ece59d0f7ba3ff4",
+        "snapshot_sha256": "033cac9eefcc7827060783245df8f5258e255306da19b6d4e778af786f7aebdb",
+        "hidden_sha256": "92a0b6a61dbb5b2cd2897d3b648298c6bae6a72f79c1e00955169c227a41bf74"
+      },
+      {
+        "task_id": "tenacity-741",
+        "ok": true,
+        "pytest": [
+          "36 passed, 11 subtests passed in 1.10s",
+          "1 failed in 0.05s",
+          "36 passed, 11 subtests passed in 1.12s",
+          "1 passed in 0.03s"
+        ],
+        "base_visible_pass": true,
+        "base_hidden_fails_as_expected": true,
+        "fix_visible_pass": true,
+        "fix_hidden_pass": true,
+        "repository": "https://github.com/jd/tenacity",
+        "pull_request": "https://github.com/jd/tenacity/pull/741",
+        "license": "Apache-2.0",
+        "base_commit": "4a74682e0186b5f2d25906aa190cd639c705a958",
+        "fix_commit": "b6201eceedfc719e996dcbc3f6c17f21011fb236",
+        "manifest_sha256": "2d29134330dd61bdc6567be63a0f34af29c14500fe563fa75324d07c35c7f7e3",
+        "snapshot_sha256": "5426718a7b6f9286af045ca75300c0afd5c5c2e0e72e26c63c1f70c249e63c0c",
+        "hidden_sha256": "3abd15114fe691c351f863f9a1a920b852d6e3b14b9c792d340cc79da84e97da"
+      }
+    ]
+  },
+  "summary": {
+    "status": "pass",
+    "protocol_sha256": "bc3f875114583934f5c0d53397acc1d5bc9f58e180498d0d1a399420fd48c6e6",
+    "tasks": 3,
+    "repositories": 3,
+    "total_runs": 6,
+    "total_replay_matched": 6,
+    "by_cell": {
+      "deepseek-v4.1-flash-1214::dynamic": {
+        "model": "deepseek-v4.1-flash-1214",
+        "mode": "dynamic",
+        "attempts": 3,
+        "replay_matched": 3,
+        "patch_pass": 0,
+        "end_to_end": 0,
+        "patch_pass_rate": 0.0,
+        "end_to_end_rate": 0.0,
+        "total_tokens": 306962,
+        "avg_tokens": 102320.7,
+        "total_cost_cny": 5.2922,
+        "cost_per_attempt_cny": 1.7641,
+        "cost_per_patch_pass_cny": null,
+        "cost_per_end_to_end_cny": null,
+        "iso_rate_total_cost_cny": 5.2922,
+        "escalation_runs": 0,
+        "zero_escalation_runs": 3,
+        "cached_prompt_tokens": 179328,
+        "total_escalations": 0
+      },
+      "gpt-6.3-astra::dynamic": {
+        "model": "gpt-6.3-astra",
+        "mode": "dynamic",
+        "attempts": 3,
+        "replay_matched": 3,
+        "patch_pass": 3,
+        "end_to_end": 3,
+        "patch_pass_rate": 1.0,
+        "end_to_end_rate": 1.0,
+        "total_tokens": 151428,
+        "avg_tokens": 50476.0,
+        "total_cost_cny": 2.2958,
+        "cost_per_attempt_cny": 0.7653,
+        "cost_per_patch_pass_cny": 0.7653,
+        "cost_per_end_to_end_cny": 0.7653,
+        "iso_rate_total_cost_cny": 2.2958,
+        "escalation_runs": 0,
+        "zero_escalation_runs": 3,
+        "cached_prompt_tokens": 108672,
+        "total_escalations": 0
+      }
+    },
+    "comparisons": {}
+  }
+}

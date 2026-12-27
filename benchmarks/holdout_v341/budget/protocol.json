@@ -1,0 +1,221 @@
+{
+  "version": 3,
+  "suite": "holdout_v34",
+  "frozen_at": "2026-12-27T11:45:09.333769+00:00",
+  "image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+  "runtime_sha256": "499688d3ec55e4439ecdf8cdc9bbc43f8c280357fb8b2f5f493738ffab829b08",
+  "tasks": [
+    {
+      "task_id": "attrs_1513",
+      "repository": "https://github.com/python-attrs/attrs",
+      "pull_request": "https://github.com/python-attrs/attrs/pull/1513",
+      "license": "MIT",
+      "base_commit": "ab7f8b2f4c0f747d5b1575247ce35e5adaad182e",
+      "fix_commit": "af9c510912ce604a94896cc35c27368d5baf6ae6",
+      "manifest_sha256": "a9f0e813bbd533496f288c663fc497273c7c031aec29f2b3a26ec9eb66d6c4a8",
+      "snapshot_sha256": "1529c6eb592ae9b57c1c7c41dac05791d04332a9aa2150d45aa4ccc7c6c4d133",
+      "hidden_sha256": "8d130e69204f349ff1f0653bd20f4a225617eae09c294dd81c600f295a686ca5"
+    },
+    {
+      "task_id": "bidict-411",
+      "repository": "https://github.com/jab/bidict",
+      "pull_request": "https://github.com/jab/bidict/pull/411",
+      "license": "MPL-2.0",
+      "base_commit": "3065b8f707b676fec4233ea35cb503ba7fada40b",
+      "fix_commit": "925f73044fe72fae09edad2cb4ff05db02399175",
+      "manifest_sha256": "a02297aad4d4e547604e991df67d44f93d0c20565a808f36afb60b7cc887504e",
+      "snapshot_sha256": "88f5efb043a68866513fc19309f7171b697027fce78e1502a18da568e57f9d5d",
+      "hidden_sha256": "f2a29e13901be19f47f92933d79807e9d1eeefd14d0555344be85cad7d2551b8"
+    },
+    {
+      "task_id": "click_3434",
+      "repository": "https://github.com/pallets/click",
+      "pull_request": "https://github.com/pallets/click/pull/3434",
+      "license": "BSD-3-Clause",
+      "base_commit": "63274a79d08fdc5c19220696144489f7144a8547",
+      "fix_commit": "3bb230dcd5d751f8605b46e9df5a541639d5fd4e",
+      "manifest_sha256": "6cf5822b4614914a77e6fa63bd00826a1e8d8a2d179abec5ae9735c9b0d970a5",
+      "snapshot_sha256": "5b6bf9f3cce70be6597fb9a797ddedaa8494ca485bfca3b526bdea07fe542be7",
+      "hidden_sha256": "b84da73930274e582611532ad570ce6c0bee9b72864a51b30a0571976b0f9bc4"
+    },
+    {
+      "task_id": "distro_319",
+      "repository": "https://github.com/python-distro/distro",
+      "pull_request": "https://github.com/python-distro/distro/pull/319",
+      "license": "Apache-2.0",
+      "base_commit": "1072f99d8dbde752221ac7ecbd5fa2b5322df6ea",
+      "fix_commit": "dd1a802e30f5b11bd3ada0e676b2f1956003c8a7",
+      "manifest_sha256": "1e88b7a301940453ea66d8187abb49bfb10242bc8398abcbc49595378c752c94",
+      "snapshot_sha256": "a42befbc9a5d7a7ed9f86f9a436760414e39560985c94ff716a0e40fe61aa3b2",
+      "hidden_sha256": "bcd1269af8d64c8117dfd147cc5c38bcac933733e46e7fe7c88c41e302a943d5"
+    },
+    {
+      "task_id": "jmespath_126",
+      "repository": "https://github.com/jmespath/jmespath.py",
+      "pull_request": "https://github.com/jmespath/jmespath.py/pull/126",
+      "license": "MIT",
+      "base_commit": "de035093b7e52c6a6ea4411f41d2aec10d499dcb",
+      "fix_commit": "51dc960b61f38118bffab6471c912279f0e4ecfe",
+      "manifest_sha256": "3e0669158d5a901406f03670ca1bf6619bcedf58c7db0edded4f7589f13e58a2",
+      "snapshot_sha256": "397a9d94b06310f74ba370e61a5ff094e867e8981e1319b60ddb89ab94244909",
+      "hidden_sha256": "eb433f1d8f32c4f4db417720fcf1193e41ece32384118c139ceb72c4eec40ecf"
+    },
+    {
+      "task_id": "marshmallow_3016",
+      "repository": "https://github.com/marshmallow-code/marshmallow",
+      "pull_request": "https://github.com/marshmallow-code/marshmallow/pull/3016",
+      "license": "MIT",
+      "base_commit": "3207be31474530f7c0685dfbd7b4faca5b35fbf5",
+      "fix_commit": "902f99c4151d1f0c4c3b8e8dfbafc7b6a76aeaa6",
+      "manifest_sha256": "2d6de49c6a1f0a12c1bc0ea123cbb56951bb792173285d979eece31207d011b1",
+      "snapshot_sha256": "ec1e707f95d5f5a48a3b72e29572ab96603933912b080e2b6b73151648ff5e8a",
+      "hidden_sha256": "d66b7bbd71aec8e08f39fc1b47048733a2f4b4803d2d93ac53682ac255f78c60"
+    },
+    {
+      "task_id": "pathspec-197",
+      "repository": "https://github.com/cpburnz/python-pathspec",
+      "pull_request": "https://github.com/cpburnz/python-pathspec/pull/197",
+      "license": "MIT",
+      "base_commit": "74b1b133598d30c10203db11d7ac50b780e769c0",
+      "fix_commit": "1ae5f97b048d9b690b26b97097837a913a88a22e",
+      "manifest_sha256": "f99399ac7f66b91b1dffe3a311673e5544b7537d077244899ece59d0f7ba3ff4",
+      "snapshot_sha256": "033cac9eefcc7827060783245df8f5258e255306da19b6d4e778af786f7aebdb",
+      "hidden_sha256": "92a0b6a61dbb5b2cd2897d3b648298c6bae6a72f79c1e00955169c227a41bf74"
+    },
+    {
+      "task_id": "pyflakes_907",
+      "repository": "https://github.com/PyCQA/pyflakes",
+      "pull_request": "https://github.com/PyCQA/pyflakes/pull/907",
+      "license": "MIT",
+      "base_commit": "9f0a7f9c8feb4d086a918a708bb778b38ce7a248",
+      "fix_commit": "5f2af952d81a8bead32d3ab91a60f7efbc6d8aea",
+      "manifest_sha256": "f075c863281f9da26d5265e1d56cb7ead3e79d8dd3990c2169f20837962fa9db",
+      "snapshot_sha256": "d5adc81eb80635d0408ad4520ab6af7932c5852852cce5955cf45a9d2185a388",
+      "hidden_sha256": "304620215be2b6629e828a0a76412ffd4ee4e18bc5ccf349d9da168d467235a2"
+    },
+    {
+      "task_id": "python_dotenv_680",
+      "repository": "https://github.com/theskumar/python-dotenv",
+      "pull_request": "https://github.com/theskumar/python-dotenv/pull/680",
+      "license": "BSD-3-Clause",
+      "base_commit": "751f8c148222e58aa173c83c4e5e6cfccb2cc124",
+      "fix_commit": "f7b18d9c72d1abcc2ad4023424b84f5bee30d266",
+      "manifest_sha256": "9d4128c0b7d8bb459b1be658ed3e25fc4c495be9eb226ca5ccdb06b554fc2aca",
+      "snapshot_sha256": "1ca07211ab0b6d1b1828b8113b46ee38e4b8566d073d7124fcf63192d3887e4f",
+      "hidden_sha256": "d474085fef1aee0b150d7a1a844735f1014a1d48908573dd5361ad31b115afb3"
+    },
+    {
+      "task_id": "schema_348",
+      "repository": "https://github.com/keleshev/schema",
+      "pull_request": "https://github.com/keleshev/schema/pull/348",
+      "license": "MIT",
+      "base_commit": "27e268d4fc36a169b9a3296fe03d3b897fc0bf2f",
+      "fix_commit": "310a1239b62f500284ce3bd91b7dabf70467f23e",
+      "manifest_sha256": "d24c100e7666180924617d1dd8ab5e1309744a3e7e3a147ff62998c59b52f89a",
+      "snapshot_sha256": "ddfe08425c39ded9bb3d2a14f5807c6b5180acfd836c9a5b2b47c3f843603ff9",
+      "hidden_sha256": "9667b0ab0983845737ed516625f031b0f82da3d45b2ded6934029aa1f649eaa9"
+    },
+    {
+      "task_id": "sqlparse-867",
+      "repository": "https://github.com/andialbrecht/sqlparse",
+      "pull_request": "https://github.com/andialbrecht/sqlparse/pull/867",
+      "license": "BSD-3-Clause",
+      "base_commit": "4b7de7ac9f9b0960cc109ed79b9a0334862225dd",
+      "fix_commit": "cd4c1b66cb0a148b40f742d435c527f27cf0a9fb",
+      "manifest_sha256": "55a6007f771069b1a4c4494f1ca2b24d67040e6aafdeecd7974aeb4d77f61054",
+      "snapshot_sha256": "f03e4f2d7fe414431d56ca53816d8a55aeb38fb923363030491d830fa67a2e26",
+      "hidden_sha256": "0d3dd6215204ba4abf62752f1043f9a0013bb82dd87d801c3204cc258e3f1524"
+    },
+    {
+      "task_id": "tabulate-337",
+      "repository": "https://github.com/astanin/python-tabulate",
+      "pull_request": "https://github.com/astanin/python-tabulate/pull/337",
+      "license": "MIT",
+      "base_commit": "c576b072819bb5010125dd6e746e0c9ac69fa8f9",
+      "fix_commit": "067271664fe1d2845550ca3e86739bc237785eec",
+      "manifest_sha256": "5760fe2be93bb20f8d11193694a0f60101ca0b50e23f02c29ba099b041ea6f36",
+      "snapshot_sha256": "f11de663eadcc199c22a037a235a110740ae45242875a04e72fd974f637c2d78",
+      "hidden_sha256": "b9da76dc721f971e1de8cafa7b3cf7342bd655f7c6de9046276e73e97188b1f5"
+    },
+    {
+      "task_id": "tenacity-741",
+      "repository": "https://github.com/jd/tenacity",
+      "pull_request": "https://github.com/jd/tenacity/pull/741",
+      "license": "Apache-2.0",
+      "base_commit": "4a74682e0186b5f2d25906aa190cd639c705a958",
+      "fix_commit": "b6201eceedfc719e996dcbc3f6c17f21011fb236",
+      "manifest_sha256": "2d29134330dd61bdc6567be63a0f34af29c14500fe563fa75324d07c35c7f7e3",
+      "snapshot_sha256": "5426718a7b6f9286af045ca75300c0afd5c5c2e0e72e26c63c1f70c249e63c0c",
+      "hidden_sha256": "3abd15114fe691c351f863f9a1a920b852d6e3b14b9c792d340cc79da84e97da"
+    },
+    {
+      "task_id": "tomlkit_759",
+      "repository": "https://github.com/sdispater/tomlkit",
+      "pull_request": "https://github.com/sdispater/tomlkit/pull/759",
+      "license": "MIT",
+      "base_commit": "38ef24895ffc04b7c51bbd14c663ac2c42f4b885",
+      "fix_commit": "a1d1c7e4aa09ee1b911ed26c5284362d31af58b6",
+      "manifest_sha256": "0479473ab81aa7c34bde9a7a5e6467c984a5c83e8a33da39a168c25013d061b2",
+      "snapshot_sha256": "6b88164170e62c592295bb451d5eb18368e54d5f820cdacd3bebb0f4684fb6fb",
+      "hidden_sha256": "9d40b398303e873456e5bd906ef005a4f1b5000f1ff018c5e51a001c137b5604"
+    },
+    {
+      "task_id": "validators_464",
+      "repository": "https://github.com/python-validators/validators",
+      "pull_request": "https://github.com/python-validators/validators/pull/464",
+      "license": "MIT",
+      "base_commit": "d23d964f83a2161c3d3a0cf26d189c19a59c63f0",
+      "fix_commit": "db19ffe77ae4e83ead37b64bd9ccbac9b5b17a2e",
+      "manifest_sha256": "996ba6b0dbe6439ab23fc6336646bbbaf7a049083305cefc0ab72de0c6e87ded",
+      "snapshot_sha256": "6aa9f4036abc5775c6d8e26b9d697f10ed0d73cfc27ab566445034bf65c7a0d7",
+      "hidden_sha256": "df824cb07340ca45aa0d0b8b18b1808517d147feca28d75b76f19c1968f9a64a"
+    }
+  ],
+  "ground_truth_sha256": "7882ab443a6d5e974b4243e67d49be83597ca371fdc582b30d93597169d6b9ad",
+  "providers": {
+    "deepseek-v4.1-flash-1214": {
+      "api_mode": "auto",
+      "endpoint_digest": "3f95e6e7327484af569c2ce11f8146c2beb6d8383a3c2f3e05d2f1cc932e6fe2"
+    },
+    "gpt-6.3-astra": {
+      "api_mode": "auto",
+      "endpoint_digest": "68a56a0457ffdc524917fac609f465b450ff674be572fa106474bed96fe25af4"
+    }
+  },
+  "models": [
+    "deepseek-v4.1-flash-1214",
+    "gpt-6.3-astra"
+  ],
+  "modes": [
+    "miniswe",
+    "static",
+    "dynamic"
+  ],
+  "max_steps": 16,
+  "max_tokens": 96000,
+  "context_char_budget": 32000,
+  "cmd_timeout_sec": 35,
+  "usd_to_cny": 7.2,
+  "pricing_basis": "common_reference_not_billed",
+  "pricing_usd_per_1m": {
+    "deepseek-v4.1-flash-1214": {
+      "input": 2.0,
+      "output": 8.0
+    },
+    "gpt-6.3-astra": {
+      "input": 2.0,
+      "output": 8.0
+    }
+  },
+  "pricing_cny_per_1m": {
+    "deepseek-v4.1-flash-1214": {
+      "input": 14.4,
+      "output": 57.6
+    },
+    "gpt-6.3-astra": {
+      "input": 14.4,
+      "output": 57.6
+    }
+  },
+  "order": "task-sorted, alternating model and mode order"
+}

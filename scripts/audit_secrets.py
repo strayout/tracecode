@@ -58,6 +58,7 @@ def main() -> int:
         ROOT / "benchmarks" / "upstream" / "evidence",
         ROOT / "benchmarks" / "holdout",
         ROOT / "benchmarks" / "holdout_v34",
+        ROOT / "benchmarks" / "holdout_v341",
         ROOT / "期末作业交付",
     ]
     all_hits: list[str] = []
