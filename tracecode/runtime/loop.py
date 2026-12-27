@@ -334,6 +334,13 @@ class AgentRuntime:
             effective_system_prompt = system_prompt_override
             if effective_system_prompt is None:
                 effective_system_prompt = SYSTEM_PROMPT
+                if all(tool_registry.get(name) is not None for name in ("repo_map", "find_references")):
+                    effective_system_prompt += (
+                        "\nFor cross-file Python issues, use `repo_map` to locate relevant modules, then "
+                        "call `find_references` on the affected symbol before editing to check callers, "
+                        "imports and subclasses. Inspect the relevant hits with `read_file`. "
+                        "Skip this search for clearly local changes.\n"
+                    )
                 if use_run_python and tool_registry.get("run_python") is not None:
                     effective_system_prompt = effective_system_prompt.replace(
                         "6. After editing, run `run_tests` to verify your fix and check for regressions.",
