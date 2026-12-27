@@ -1,0 +1,115 @@
+{
+  "parent": "4f9f4c8dc8797ebe57a134d4cfabeb55e9505c7483c86152787abfb71891ca34",
+  "runtime": "9e41140fad5702ebd9ff0c9fd4e307a4a42a189481dda29e76089036a547be71",
+  "runner": "9ba2a774ba174a1c2f324b30d29e39f85022fec8302b97cc3991589d1fa22bef",
+  "model": "deepseek-v4.1-flash-1214",
+  "provider": {
+    "api_mode": "auto",
+    "endpoint_digest": "3f95e6e7327484af569c2ce11f8146c2beb6d8383a3c2f3e05d2f1cc932e6fe2"
+  },
+  "image_id": "sha256:26100a989b5efedf111e71a0ffd11f566f1f2ff21240b61e0430d135422f378e",
+  "tasks": [
+    {
+      "task_id": "distro_319",
+      "mode": "dynamic",
+      "original": "v34-distro_319__deepseek-v4.1-flash-1214__dynamic",
+      "patch_sha256": "8de0f992c2635eb8eb7a4d8ae894c78d17caf0f83afa521e4b623b2f0e3695e9",
+      "prefix": {
+        "steps": 13,
+        "usage": {
+          "prompt_tokens": 86664,
+          "completion_tokens": 3592,
+          "total_tokens": 90256,
+          "cached_prompt_tokens": 71808,
+          "cache_creation_tokens": 0
+        },
+        "decisions_sha256": "156298d49e0e096edb3f6fdb9f6a1df4d2b5ec0c3303f888bba283b167a9bc9d"
+      },
+      "order": [
+        false,
+        true
+      ]
+    },
+    {
+      "task_id": "marshmallow_3016",
+      "mode": "dynamic",
+      "original": "v34-marshmallow_3016__deepseek-v4.1-flash-1214__dynamic",
+      "patch_sha256": "a685bf7cc2b4ab6e5fc503cecbb2d80699d9eefd0923f94fa462fa8fb372c846",
+      "prefix": {
+        "steps": 11,
+        "usage": {
+          "prompt_tokens": 73594,
+          "completion_tokens": 14158,
+          "total_tokens": 87752,
+          "cached_prompt_tokens": 54784,
+          "cache_creation_tokens": 0
+        },
+        "decisions_sha256": "820136b56ab4feb2cf6e9fb681636b044c4a936e75997377022dceefad8130fd"
+      },
+      "order": [
+        true,
+        false
+      ]
+    },
+    {
+      "task_id": "pyflakes_907",
+      "mode": "static",
+      "original": "v34-pyflakes_907__deepseek-v4.1-flash-1214__static",
+      "patch_sha256": "2a0c9b94034a398bd1239c8532545f2107b1467d43489518f5a2c04a443974af",
+      "prefix": {
+        "steps": 13,
+        "usage": {
+          "prompt_tokens": 86979,
+          "completion_tokens": 5626,
+          "total_tokens": 92605,
+          "cached_prompt_tokens": 69632,
+          "cache_creation_tokens": 0
+        },
+        "decisions_sha256": "70e6efa2ac73135cf3ff2ed80acaf4fff01997b7174d17b7c1cba11aa2d683ba"
+      },
+      "order": [
+        false,
+        true
+      ]
+    },
+    {
+      "task_id": "validators_464",
+      "mode": "static",
+      "original": "v34-validators_464__deepseek-v4.1-flash-1214__static",
+      "patch_sha256": "081d2e812b37be95dc995aa3b96f474e475de1d3660831c35d32a53b865d2bf5",
+      "prefix": {
+        "steps": 11,
+        "usage": {
+          "prompt_tokens": 67634,
+          "completion_tokens": 22026,
+          "total_tokens": 89660,
+          "cached_prompt_tokens": 57856,
+          "cache_creation_tokens": 0
+        },
+        "decisions_sha256": "975429f691cf624f305551cd98dd054711d7f20db3ad86fef25ec0826d93688d"
+      },
+      "order": [
+        true,
+        false
+      ]
+    }
+  ],
+  "limits": {
+    "max_steps": 16,
+    "max_tokens": 96000,
+    "context_char_budget": 32000,
+    "cmd_timeout_sec": 35
+  },
+  "cny_per_million": {
+    "input": 14.4,
+    "output": 57.6
+  },
+  "factor": "enable_grace_turn",
+  "cohorts": [
+    "fresh",
+    "prefix"
+  ],
+  "trials_per_arm": 1,
+  "primary": "completed normally AND independent regression_pass",
+  "frozen_at": "2026-12-27T17:11:31.305900+00:00"
+}

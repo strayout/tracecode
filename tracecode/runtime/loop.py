@@ -149,6 +149,7 @@ class AgentRuntime:
         enable_run_python: bool | None = None,
         enable_dynamic_escalation: bool = False,
         enable_reference_tools: bool = True,
+        enable_grace_turn: bool = True,
     ) -> None:
         self.llm = llm
         self.max_steps = max_steps
@@ -168,6 +169,7 @@ class AgentRuntime:
         self.enable_run_python = enable_run_python
         self.enable_dynamic_escalation = enable_dynamic_escalation
         self.enable_reference_tools = enable_reference_tools
+        self.enable_grace_turn = enable_grace_turn
 
         default_art, default_tr = _default_artifact_roots()
         self.compactor = ContextCompactor(
@@ -427,7 +429,7 @@ class AgentRuntime:
                 estimate = forecast.estimate(size)
                 previous = trace.steps[-1] if trace.steps else None
                 verified = (
-                    self.enable_v2_features and not self.goal_judge
+                    self.enable_grace_turn and self.enable_v2_features and not self.goal_judge
                     and self.permission_mode != "plan_readonly" and not task.allow_test_edits_in_sandbox
                     and edited_any_source and ran_tests_after_edit and last_test_passed
                     and ended_with_tests(previous)
