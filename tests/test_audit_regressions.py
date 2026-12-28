@@ -36,7 +36,7 @@ def test_h1_diff_capture_failure_marks_run_failed():
 
 
 def test_h2_crlf_patch_roundtrip_local():
-    repo = Path("D:/tracecode/benchmarks/tasks/task_01_interval_scheduler/repo")
+    repo = TASK1_DIR / "repo"
     sb1 = LocalTempSandbox()
     sb2 = LocalTempSandbox()
     try:
